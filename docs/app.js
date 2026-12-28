@@ -28,7 +28,7 @@ function showBird(index) {
   $('bird').textContent = t(en, cs);
   $('latin').textContent = latin;
   $('current').textContent = '0' + (birdIndex + 1);
-  $('home').dataset.bird = birdIndex;
+  $('gallery').dataset.bird = birdIndex;
   $('portrait').alt = t('AI illustration of a ' + en, 'Ilustrace AI – ' + cs);
   const src = 'assets/' + file + '.png';
   if ($('portrait').getAttribute('src') !== src) {
@@ -68,31 +68,91 @@ document.addEventListener('focusin', event => {
 // A prediction never enters the log or the public summary.
 function clockFace() {
   const ns = 'http://www.w3.org/2000/svg';
+  const ticks = $('ticks');
   for (let i = 0; i < 96; i++) {
     const mark = document.createElementNS(ns, 'line');
+    const major = i % 4 === 0;
     for (const [key, value] of Object.entries({
-      x1: 150, x2: 150, y1: 20, y2: i % 4 === 0 ? 34 : 26,
-      transform: 'rotate(' + i * 3.75 + ' 150 150)', opacity: i % 4 === 0 ? 1 : 0.35
+      x1: 300, x2: 300, y1: 20, y2: major ? 44 : i % 2 === 0 ? 34 : 29,
+      transform: 'rotate(' + i * 3.75 + ' 300 300)',
+      'stroke-width': major ? 2 : 1, opacity: major ? 1 : 0.6
     })) mark.setAttribute(key, value);
-    $('ticks').append(mark);
-    if (i % 12 === 0) {
+    ticks.append(mark);
+    if (i % 8 === 0) {
       const label = document.createElementNS(ns, 'text');
       const angle = i * Math.PI / 48;
-      label.setAttribute('x', 150 + 94 * Math.sin(angle));
-      label.setAttribute('y', 150 - 94 * Math.cos(angle));
+      label.setAttribute('x', 300 + 237 * Math.sin(angle));
+      label.setAttribute('y', 300 - 237 * Math.cos(angle));
       label.textContent = hour(i / 4).slice(0, 2);
-      $('ticks').append(label);
+      ticks.append(label);
     }
   }
 }
+
 function guess() {
   const h = Number($('guess').value);
-  $('hand').setAttribute('transform', 'rotate(' + h * 15 + ' 150 150)');
-  $('guess-value').value = hour(h);
-  $('until').textContent = t('until ', 'do ') + hour(h + 1);
-  $('guess').setAttribute('aria-valuetext', interval(h));
+  const time = interval(h);
+  $('hand').setAttribute('transform', 'rotate(' + h * 15 + ' 300 300)');
+  $('guess-value').value = time;
+  $('dial-time').textContent = time;
+  $('guess').setAttribute('aria-valuetext', time);
+  if (!report?.rows.length) {
+    $('comparison').textContent = '';
+    $('compare-label').textContent = t('Compare predictions', 'Porovnat tipy');
+    return;
+  }
+  $('compare-label').textContent = t('Compare with results', 'Porovnat s výsledky');
+  const mean = meanLabel(report.means[h]);
+  let finding = '';
+  if (report.peaks.includes(h)) {
+    finding = report.peaks.length === 1 ?
+      t(' That was the busiest hour.', ' Byla to nejrušnější hodina.') :
+      t(' That hour shared the lead.', ' Tato hodina patřila k nejrušnějším.');
+  }
+  $('comparison').textContent = t(
+    'The hour on the dial (' + time + ') averaged ' + mean + ' visits per day.',
+    'V hodině na ciferníku (' + time + ') byl průměrný počet návštěv za den ' + mean + '.'
+  ) + finding;
 }
+function setHour(value) {
+  const next = (value + 24) % 24;
+  if (Number($('guess').value) === next) return;
+  $('guess').value = next;
+  guess();
+}
+const ring = $('ring');
+function dialFromPointer(event) {
+  const box = $('clock').getBoundingClientRect();
+  const x = event.clientX - box.left - box.width / 2;
+  const y = event.clientY - box.top - box.height / 2;
+  // Holding a pointer over the centre has no meaningful direction.
+  if (Math.hypot(x, y) < box.width / 5) return;
+  setHour(Math.round(Math.atan2(x, -y) * 12 / Math.PI));
+}
+ring.onpointerdown = event => {
+  if (!event.isPrimary || event.button !== 0) return;
+  ring.setPointerCapture(event.pointerId);
+  $('guess').focus({ preventScroll: true });
+  dialFromPointer(event);
+};
+ring.onpointermove = event => {
+  if (ring.hasPointerCapture(event.pointerId)) dialFromPointer(event);
+};
 $('guess').oninput = guess;
+$('guess').onkeydown = event => {
+  const step = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[event.key];
+  if (!step || event.altKey || event.ctrlKey || event.metaKey) return;
+  event.preventDefault();
+  setHour(Number($('guess').value) + step);
+};
+$('earlier').onclick = () => setHour(Number($('guess').value) - 1);
+$('later').onclick = () => setHour(Number($('guess').value) + 1);
+$('compare').onclick = () => {
+  if (report?.rows.length) {
+    $('inspect').value = $('guess').value;
+    inspect();
+  }
+};
 
 let report;
 let local = false;
@@ -146,6 +206,7 @@ function renderTables() {
   inspect();
 }
 function renderResults() {
+  guess();
   const hasData = Boolean(report?.rows.length);
   $('results').hidden = !hasData;
   $('planning').hidden = hasData;
@@ -369,8 +430,7 @@ function gallery() {
   } else if (publicPhotos.length) {
     status.textContent = t('Selected observations from my Birdfy feeder.', 'Vybraná pozorování z mého krmítka Birdfy.');
   } else {
-    status.textContent = t('There are no feeder photos here yet. The opening illustrations are separate from the observations.',
-      'Zatím tu nejsou snímky z krmítka. Úvodní ilustrace nejsou součástí pozorování.');
+    status.textContent = t('No feeder photos have been added yet.', 'Zatím tu nejsou snímky z krmítka.');
   }
   if (skippedMedia) status.textContent += t(
     ' Skipped ' + skippedMedia + '. Choose up to 12 JPG, PNG, WebP, MP4 or WebM files.',
@@ -446,11 +506,13 @@ if (film && [film.src, film.en, film.cs].every(approved)) {
 
 function translate() {
   document.documentElement.lang = language;
-  document.title = t('Daybreak — When do birds visit?', 'Daybreak — Kdy ptáci přilétají?');
+  document.title = t('Birds by the hour · Daybreak', 'Ptáci hodinu po hodině · Daybreak');
   for (const [el, en] of copy) el.textContent = t(en, el.dataset.cs);
   for (const lang of ['en', 'cs']) $(lang).setAttribute('aria-pressed', String(lang === language));
   $('navigation').setAttribute('aria-label', t('Main', 'Hlavní navigace'));
   document.querySelector('.language').setAttribute('aria-label', t('Language', 'Jazyk'));
+  $('earlier').setAttribute('aria-label', t('Previous hour', 'Předchozí hodina'));
+  $('later').setAttribute('aria-label', t('Next hour', 'Další hodina'));
   $('prev').setAttribute('aria-label', t('Previous illustration', 'Předchozí ilustrace'));
   $('next').setAttribute('aria-label', t('Next illustration', 'Další ilustrace'));
   $('inspect').setAttribute('aria-label', t('Inspect an hour', 'Vybrat hodinu'));
@@ -458,7 +520,6 @@ function translate() {
   clearErrors();
   $('feedback').textContent = '';
   showBird(birdIndex);
-  guess();
   renderResults();
   gallery();
 }
