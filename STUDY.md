@@ -37,7 +37,7 @@ This is a repeated **observational study**. Time passes naturally. I am choosing
 1. Open **Moments** for the same feeder each time. Check that the device clock matches local time. Use the complete history for each date. Birdfy Data can combine devices and Highlight selects clips. Smart Push can suppress repeat notifications. Neither an alert list nor a highlights reel is a complete log.
 2. Keep the first 14 days for which food was available and recording worked for all 24 hours. Verify power and recording coverage separately. No clips alone cannot confirm a quiet day. Skip uncertain days, outages, clock changes and empty-feeder days. Record each skipped date and the reason. Keep genuine low-activity days.
 3. Review bird clips, including unlabelled or uncertain ones. Use the AI labels as clues. Exclude squirrel-only clips and empty frames. Record each bird clip's start time once, even if it has several labels or two camera views. Preserve supporting clips privately. Birdfy describes a default retention period of 30 days, which can vary by plan.
-4. Open **Activity → Add observations**. Use **Read times from filenames** for downloaded clips with a usable date and time. The site reads only filenames in this step. It recognises endings such as `20270201_071005.mp4` or `2027-02-01 07-10-05.jpg`. Check the suggested times against Moments. A download date can be misleading. Fill in any missing records.
+4. Open **Observations → Add observations**. Use **Read times from filenames** for downloaded clips with a usable date and time. The site reads only filenames in this step. It recognises endings such as `20270201_071005.mp4` or `2027-02-01 07-10-05.jpg`. Check the suggested times against Moments. A download date can be misleading. Fill in any missing records.
 5. You can also paste a list or append a plain TXT or CSV file. Use the local 24-hour clock. Do not include an address, name, device ID, time zone suffix or password. The following **invented format example** is for practice only.
 
 ```text
@@ -75,7 +75,9 @@ Before the trial, choose three short time windows at different times of day when
 “I wanted to find out when our feeder gets the most visitors. The hard part was deciding what counts as a visit. If you see the same bird in two clips a minute apart, should you count it twice?”
 
 **Demonstration**  
-Show the three practice times on paper, then show the chart made from the real log. Point to a bar and explain its unit. Ask the audience to compare the busiest hour with the same hour on individual days.
+Before revealing my prediction, invite someone to choose an hour on the dial. They can tap a number, drag the gold marker or use the arrow keys. The dial starts at noon and never changes my original 07:00 prediction or any observations.
+
+Show the three practice times in **Method** and ask why they make two visits. If I have verified results, use **Compare with results** to highlight the chosen hour. Point to a bar and explain that its height is the average number of visit starts during that hour per complete day. Ask the audience to compare the busiest hour with the same hour on individual days. If I am still collecting data, use **Compare predictions** to discuss our guesses and explain what evidence is missing.
 
 **Conclusion to complete after collecting**  
 “Across ___ complete days, the camera recorded ___ apparent visits. The busiest hour or hours were ___, averaging ___ visits per day in that hour. My prediction was ___. I found ___ when I checked individual days. One limitation is ___. Next I would ___.”

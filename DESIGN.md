@@ -1,34 +1,28 @@
 # Daybreak
 
-A garden bird at eye level opens a student’s investigation. A visitor should remember the question and be able to explain what one bar means. The time of the first morning visit is a prediction until the evidence arrives.
+## Field journal
 
-## Composition
+- A visitor to the science fair picks an hour and compares it with a student's prediction for one Birdfy feeder.
+- The journal should feel curious, precise and personal.
+- A dark pine cover opens onto warm paper with ink rules, like a naturalist's illustrated notes.
+- A blue tit spreads its wings inside a working 24-hour dial. The next spread compares two predictions, or a prediction and recorded counts.
+- A gold mark on the time scale follows the visitor's choice. It never writes to the study.
 
-```
-desktop                                    mobile
-mark Daybreak      navigation       EN CS   mark          EN CS menu
-                                            bird portrait
-Field study        bird portrait
-When do                                     When do birds visit?
-birds visit?                                short introduction
-short introduction                          action
-action                                      arrows         caption
-arrows 01 — 03      species / illustration
-```
+## What changed in the exhibit
 
-The deliberately dark left half of each picture holds the whole question. A portrait phone gets its own crop, with the text below the bird. Use a single shared inset and a restrained rule. Two arrows step through three species examples on demand. Every illustration has a visible label. This is a field guide with a separate photo collection. A silent button for a film that does not exist would mislead the audience, so show the film control only after a captioned film is configured.
+The original opening photograph, tracked labels and wide pill took up a screen before anyone could interact with the study. A second question repeated the first. The clock below it used a separate slider and gave visitors no feedback about their guess. The portraits looked like camera stills, so the cover and the real gallery needed a clearer boundary.
 
-The second spread pairs the proposed hour with a visitor's interactive 24-hour clock. Replace the clock with measured results once records arrive. The methods spread explains the two variables, fair comparisons, predictions and limits. End at real feeder evidence and a printable report. Keep error recovery close to the data, with private files staying in the open tab.
+1. **Spacing**. One shared inset aligns the masthead, title, pages and footer. Controls and plate captions use a four-pixel spacing scale. Interactive targets start at 44 pixels.
+2. **Colour**. The dark cover and ink use pine green. Paper and type lean warm. One gold accent links the selected time to the printed scale. Data bars retain the accent for peak hours.
+3. **Icons**. The existing bird mark stays. Small arrows and tools share the same 18-pixel line style. Language buttons get a clear text selection.
+4. **Copy**. A short title and the student's question lead straight to a prediction. The result area distinguishes a guess, an empty study, a verified quiet day and an actual peak.
+5. **Type**. Local Newsreader carries the titles. DM Sans supports Czech diacritics and lines up times with tabular figures. Ordinary sentence case keeps the page close to a notebook.
+6. **Layout**. On a wide screen the prediction sits to the left of the illustrated dial. On a phone the dial sits between the question and its controls. The paper spread explains the study and doubles as its printable report.
+7. **Details**. Visitors can drag the dial, tap an hour or use keyboard controls. A three-clip example shows how an empty minute separates two visits. The example stays out of the results.
+8. **Visuals**. A hand-coloured engraving style connects the bird and the clock. The three earlier portraits are now a labelled field guide. Real files have their own captions, previews and clearing controls. See [the prompts and type credits](docs/assets/credits.md).
+9. **Motion**. The clock tracks a pointer directly. Only deliberate actions change a time, illustration or section. Reduced motion disables smooth scrolling and transitions. A film control appears when an approved film and its caption tracks exist.
 
-## Tokens
-
-- Forest #101b15 and pine #20382c hold photos and dark-on-paper text.
-- Paper #f6f5eb and white #fffef7 give a school handout the contrast to print.
-- Yellow #ffcf54 marks actions, selected controls and the logo. Fern #516257 is secondary text on paper.
-- Newsreader brings the scale of a nature documentary title to the question. DM Sans carries the controls, English and Czech prose, and aligned counts. Use local Latin and extended fonts.
-- Spacing follows a 4 px rhythm, with 44 px minimum targets, a 6 px radius for fields, round arrows and a single pill for the primary action.
-- Prefer native scrolling with a short transition on an explicit action. Respect reduced motion. No autoplay, scroll hijacking, WebGL, remote scripts or package installation. Keep keyboard navigation and a readable first frame even if JavaScript fails.
-- Use native HTML controls and simple custom symbols. Omit third-party component registries and motion libraries to keep the private analysis offline. Avoid filler metrics, placeholder video frames, and empty dashboard cards.
+Use native controls and local assets. The exhibit must work from disk without scripts from a third party, a network connection or uploaded visitor data. The example diagram, visitor's selected time and illustrations have no role in calculating a single visit.
 
 ## Design references
 

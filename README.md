@@ -1,10 +1,10 @@
 # Daybreak
 
-**When do birds visit?** An English and Czech science fair project comparing the busiest hours at one Birdfy feeder. The study is ready for its first verified observation. The three opening bird portraits are labelled AI artwork.
+**Birds by the hour** is an English and Czech science fair project about the busiest hour at one Birdfy feeder. The study is ready for its first verified observation. The cover and field guide are labelled AI illustrations.
 
 [Open Daybreak in English](https://frantisek111.github.io/Science-Fair-Birds/) · [Otevřít česky](https://frantisek111.github.io/Science-Fair-Birds/?lang=cs) · [Study and presentation guide](STUDY.md)
 
-![Desktop preview of Daybreak with a European robin](preview.jpg)
+![Desktop preview of Daybreak with a blue tit inside the 24-hour dial](preview.jpg)
 
 [View the mobile layout](mobile-preview.jpg)
 
@@ -13,7 +13,8 @@
 Open `docs/index.html` in a current desktop browser. Keep the whole `docs` folder together. There is no build, dependency install, account, analytics service or external font request. The page also works at a GitHub Pages project subpath.
 
 - Choose **EN** or **CS**. Add `?lang=cs` to an HTTP link to open in Czech.
-- Select **Explore the study** to make a prediction, then **Add observations** to enter real records. The project computes visit starts, mean visits per hour, ties, daily counts and a downloadable spreadsheet.
+- Turn the 24-hour dial, tap the hour marks or use the arrow keys to make a prediction. Noon is the starting position. Select **Compare predictions** to see how this compares with the student’s guess. Once records exist, **Compare with results** highlights the selected hour in the chart. The dial never changes the counts.
+- Select **Observations → Add observations** to enter real records. The project computes visit starts, mean visits per hour, ties, daily counts and a downloadable spreadsheet.
 - Use **Save private log** to keep your original timestamps on your own device. Reopen this file in a fresh tab when adding another day. Closing or refreshing the page clears local inputs.
 - Choose **Method → Print the study** to expand the method and print the available findings.
 - Select **Gallery → Preview my files** to look at photos and clips without sending them anywhere.
