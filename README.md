@@ -1,6 +1,6 @@
 # Daybreak
 
-**Birds by the hour** is an English and Czech science fair project about the busiest hour at one Birdfy feeder. The study is ready for its first verified observation. The cover and field guide are labelled AI illustrations. Turn the clock to see the light change over the woodland.
+**Birds by the hour** is an English and Czech science fair project about the busiest hour at one Birdfy feeder. The study is ready for its first verified observation. The cover and field guide are labelled AI illustrations. Turn the clock to change the light across the whole woodland. The report follows your device’s light or dark appearance.
 
 [Open Daybreak in English](https://frantisek111.github.io/Science-Fair-Birds/) · [Otevřít česky](https://frantisek111.github.io/Science-Fair-Birds/?lang=cs) · [Study and presentation guide](STUDY.md)
 
@@ -12,13 +12,15 @@
 
 Open `docs/index.html` in a current desktop browser. Keep the whole `docs` folder together. There is no build, dependency install, account, analytics service or external font request. The page also works at a GitHub Pages project subpath.
 
+- The five section links sit at the top on desktop and at the bottom on phones. **Data** opens the observation area, and **Count** opens the practice exercise.
 - Choose **EN** or **CS**. Add `?lang=cs` to an HTTP link to open in Czech.
-- Turn the 24-hour dial, tap the hour marks or use the arrow keys to make a prediction. Noon is the starting position. The changing sky is artwork and uses no location, weather or actual sunrise data. Select **Compare predictions** to see how this compares with the student’s guess. Once records exist, **Compare with results** highlights the selected hour in the chart. The dial never changes the counts.
+- Turn the 24-hour dial, tap the hour marks or use the arrow keys to make a prediction. Noon is the starting position. The changing sky is artwork and uses no location, weather or actual sunrise data. Select **Compare predictions** to see how this compares with the student’s guess. Once records exist, the clock shows the mean visits for the selected hour. **Compare with results** highlights that hour in the chart. The dial never changes the counts.
 - Open **Try counting**. The first three practice clips make two visits. Switch on **Include a clip at 09:01** to close the gap and watch the count fall to one. The same calculation runs on a separate practice input that never reaches the study.
 - Select **Observations → Add observations** to enter real records. The project computes visit starts, mean visits per hour, ties, daily counts and a downloadable spreadsheet.
 - Use **Save private log** to keep your original timestamps on your own device. Reopen this file in a fresh tab when adding another day. Closing or refreshing the page clears local inputs.
 - Choose **Method → Print the study** to expand the method and print the available findings.
-- Select **Gallery → Preview my files** to look at photos and clips without sending them anywhere. Below the gallery, select an illustration to enlarge it and use the arrows to compare the markings of three example birds.
+- Select the blue tit’s name under the clock to find it in the [illustrated field guide](https://frantisek111.github.io/Science-Fair-Birds/#gallery). Choose **Highlight marking** to find its eye stripe. Use the arrows to see each of the three birds, or tap the illustration to enlarge it.
+- Below the guide, select **From the feeder → Preview my files** to look at your own photos and clips without sending them anywhere.
 - Before sharing the device, save any private notes and use **Clear private data** to remove the open log, local results and media previews from the tab.
 
 The site counts repeat visits. Neither a video count nor an AI species label gives the number of unique birds. The [study guide](STUDY.md) explains full-day coverage, quiet days, duplicate clips, hypotheses and an independent camera check.

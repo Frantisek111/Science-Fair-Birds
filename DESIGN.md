@@ -1,62 +1,86 @@
 # Daybreak
 
-## Field journal
+A visitor at the science fair should be able to pick the busiest hour for one Birdfy feeder, understand the counting rule and compare their prediction with evidence. The interactive field journal runs as local HTML, CSS and JavaScript. The same files serve English and Czech on GitHub Pages.
 
-- A visitor to the science fair picks an hour and compares it with a student's prediction for one Birdfy feeder.
-- The journal should feel curious, precise and personal.
-- A dark pine cover opens onto warm paper with ink rules, like a naturalist's illustrated notes.
-- A blue tit flies above a changing woodland sky inside the 24-hour dial. The next spread compares the selected hour with a prediction or real recorded counts.
-- A gold mark on the time scale follows the visitor's choice. It never writes to the study.
+## Design review
 
-## Reading order and composition
+### Summary
 
-The visitor should be able to answer one question on the first screen. Which hour will be busiest at this feeder? Place the bird, the scale and the changing light in a single instrument. Make it clear that the rim can be tapped or dragged. The neighbouring arrows must support the same choices.
+The earlier journal at [9f2c536](https://github.com/Frantisek111/Science-Fair-Birds/tree/9f2c536911f126ad3a3eb81960e3a7187c898000) was good at explaining the study. A flying blue tit inside a working clock made the time comparison memorable. The phone cover hid all the sections in a menu and the gallery introduced a blank photo area before visitors reached anything they could explore.
+
+### Improvements
+
+- **Navigation, high priority.** The header left the screen as soon as the visitor compared predictions. Keep all five destinations in reach and indicate the current one. These are links to sections in a single document, so use real anchors with history, an active state and a skip link. This is a web adaptation of [layout.md › Visual hierarchy](https://github.com/dickwu/apple-design-skill/blob/1a49b2289d23e34be196334786c8d176827586a5/references/hig/layout.md#visual-hierarchy), which recommends “Order content by relative importance.”
+- **Reading, high priority.** The earlier pages forced a light appearance and used a second dark surface for every chart. Follow the device appearance for the paper, chart, grouped rows and forms. Keep a dark foreground behind light text on the illustrated cover. See [dark-mode.md › Best practices](https://github.com/dickwu/apple-design-skill/blob/1a49b2289d23e34be196334786c8d176827586a5/references/hig/dark-mode.md#best-practices) and [color.md › Inclusive color](https://github.com/dickwu/apple-design-skill/blob/1a49b2289d23e34be196334786c8d176827586a5/references/hig/color.md#inclusive-color).
+- **Field guide, medium priority.** A student may know what an eye stripe is without knowing where to look for one. Let them reveal a marker on the illustration. The identifying clue always stays available in words. Keep the three examples clearly separated from actual camera files.
+
+### What works
+
+The sky belongs to the hour a visitor chooses. Let that light reach the woodland at the edge of the screen. The illustrated sun and moon have no relationship to measured sunrise, weather or the feeder location. Keep the visitor's choice, the student's 07:00 prediction and the actual hourly counts separate. Noon is a neutral starting position.
+
+## Layout and signature
+
+The key screen pairs a large question and a time choice with a blue tit about to land over an engraved valley. On a phone the bird and clock sit between the question and the controls.
 
 ```text
-Wide cover                              Phone cover
-Daybreak      study links    EN CS      Daybreak       EN CS menu
-                                        Question
-Title           clock face              Illustrated clock
-Question        illustrated woodland    Choose an hour
-Choose an hour  and blue tit            Compare predictions
-Compare         species and credit
+Regular width                                   Compact width
+Daybreak   Five chapter links   EN CS           Daybreak      EN CS
+                                                Question
+Question                Clock and bird          Clock and bird
+Study in one sentence   Woodland and sky        Illustration caption
+Time · Compare          Illustration caption    Time · Compare
+                                                Five chapter links
 ```
 
-The previous dial was easy to mistake for decoration and all times looked much the same. The new clock uses a whole interval on its rim and a different sky for each hour. The colours describe an illustrated day. Never imply a weather reading or a calculated sunrise. Keep estimates separate from evidence even when a visitor's choice matches a recorded peak.
+The desktop toolbar keeps both columns available for the artwork and question. A permanent sidebar would reduce the space needed by the 24-hour scale. On compact widths a labelled bottom bar brings the five destinations within reach. Its links remain keyboard accessible. A single segmented language control replaces the slash separator. The controls use the site's own line icons and standard browser buttons, links, ranges, disclosure elements and dialogs. No SF Symbols or embedded system fonts are needed.
 
-Use a dark pine cover (#102b26), warm ivory type (#fbf7e9), a golden hour marker (#f4c656), paper (#f6f3e8) and ink (#183931). Let the sky and plumage bring their own colours. Give the main question room in Newsreader and set numeric labels in DM Sans with aligned figures. The outer ring, two parallel time scales and the minute example share a measuring scale, with a specific unit in each case.
+## Colour and typography
 
-## Teaching through the controls
+The palette is a project choice drawn from the green valley, the yellow bird and cool morning light. These are web colours, independent of Apple's native system colours. The [Apple Design Skill](DESIGN-TOOLS.md) supplied the naming convention, web spacing and radius suggestions. The site uses a 4 px rhythm with 10, 14 and 22 px radii and circular controls.
 
-A visitor can compare two predicted hours on the same pair of 24-hour scales, then change the time and try again. Once the student adds a verified day, the comparison opens the hourly chart. Stated units and the detailed tables remain necessary even when the picture is clear.
+| Role | Light | Dark |
+| --- | --- | --- |
+| Page | `#f5f6f5` | `#0b1514` |
+| Grouped content | `#ffffff` | `#14211f` |
+| Inset fill | `#e6ece9` | `#223632` |
+| Text | `#122c28` | `#f5f8f6` |
+| Supporting text | `#455f59` | `#b6c8c3` |
+| Action | `#12644c` | `#82e1be` |
 
-The counting exercise demonstrates how changing one minute changes the number of visits. The worked example has its own local input to the same counting function used by the log. It cannot append to the log, change a reported number or become a public record. The paper report always shows the original three-clip example. The field guide names a visual feature to look for on each illustrated bird, apart from the real camera gallery.
+Use local DM Sans for display and aligned numbers, a system stack for controls and a restrained Newsreader accent in the field guide. The web scale uses 1.0625rem for body text, 0.9375rem for subheads and 0.8125rem for small labels. These use the skill’s conversion of the mobile defaults in [typography.md › Specifications](https://github.com/dickwu/apple-design-skill/blob/1a49b2289d23e34be196334786c8d176827586a5/references/hig/typography.md#specifications). Larger headings are a journal design choice. Keep line heights relative to text size and reflow at larger sizes.
 
-## Exhibit details
+### Measured contrast
 
-The original opening photograph, tracked labels and wide pill took up a screen before anyone could interact with the study. A second question repeated the first. The clock below it used a separate slider and gave visitors no feedback about their guess. The portraits looked like camera stills, so the cover and the real gallery needed a clearer boundary.
+The Windows reviewer computed the following WCAG ratios to 1 from the final solid pairs using relative luminance. Each row lists the foreground, then the ratios over the three backgrounds in the order shown. The project's 4.5:1 target for every text size follows [web-build.md › Verify](https://github.com/dickwu/apple-design-skill/blob/1a49b2289d23e34be196334786c8d176827586a5/references/web-build.md#verify). It is stricter for large text than the minimum in [accessibility.md › Vision](https://github.com/dickwu/apple-design-skill/blob/1a49b2289d23e34be196334786c8d176827586a5/references/hig/accessibility.md#vision).
 
-1. **Spacing**. One shared inset aligns the masthead, title, pages and footer. Controls and plate captions use a four-pixel spacing scale. Interactive targets start at 44 pixels.
-2. **Colour**. The dark cover and ink use pine green. Paper and type lean warm. One gold accent links the selected time to the printed scale. Data bars retain the accent for peak hours.
-3. **Icons**. The existing bird mark stays. Small arrows and tools share the same 18-pixel line style. Language buttons get a clear text selection.
-4. **Copy**. A short title and the student's question lead straight to a prediction. The result area distinguishes a guess, an empty study, a verified quiet day and an actual peak.
-5. **Type**. Local Newsreader carries the titles. DM Sans supports Czech diacritics and lines up times with tabular figures. Ordinary sentence case keeps the page close to a notebook.
-6. **Layout**. On a wide screen the prediction sits to the left of the illustrated dial. On a phone the dial sits between the question and its controls. The paper spread explains the study and doubles as its printable report.
-7. **Details**. Visitors can drag the dial, tap an hour or use keyboard controls. An interactive three-clip example shows how one empty minute separates two visits. The example stays out of the results.
-8. **Visuals**. A hand-coloured engraving style connects the bird and the clock. The three earlier portraits are now a labelled field guide. Real files have their own captions, previews and clearing controls. See [the prompts and type credits](docs/assets/credits.md).
-9. **Motion**. The clock tracks a pointer directly. Only deliberate actions change a time, illustration or section. Reduced motion disables smooth scrolling and transitions. A film control appears when an approved film and its caption tracks exist.
+| Foreground | Page | Grouped content | Inset |
+| --- | ---: | ---: | ---: |
+| Light text colour #122c28 | 13.68 | 14.82 | 12.38 |
+| Light secondary #455f59 | 6.39 | 6.92 | 5.78 |
+| Light action #12644c | 6.56 | 7.11 | 5.94 |
+| Light error #aa2e20 | 6.21 | 6.73 | 5.62 |
+| Dark text colour #f5f8f6 | 17.36 | 15.50 | 11.96 |
+| Dark secondary #b6c8c3 | 10.64 | 9.50 | 7.33 |
+| Dark action #82e1be | 11.90 | 10.63 | 8.20 |
+| Dark error #ff9d8e | 9.25 | 8.26 | 6.37 |
 
-Use native controls and local assets. The exhibit must work from disk without scripts from a third party, a network connection or uploaded visitor data. The example diagram, visitor's selected time and illustrations have no role in calculating a single visit.
+| Cover foreground | #061916 | #324844 | #112e29 |
+| --- | ---: | ---: | ---: |
+| #fbfcf8 | 17.59 | 9.50 | 14.09 |
+| #dee9e2 | 14.55 | 7.86 | 11.65 |
+| #ffd45e | 12.80 | 6.91 | 10.25 |
 
-## Design references
+On the primary buttons #102520 reads at 11.34 on #ffd45e and 12.82 on #ffe492. White on #12644c and #122c28 reads at 7.11 and 14.82 respectively. The solid swatches cover 37 combinations. Text crossing variable artwork also needs a rendered check.
 
-[Anthropic’s frontend-design skill](https://github.com/anthropics/skills/tree/719bc4d770751e89b8937629f83a2f87bcdef070/skills/frontend-design) informed the visual hierarchy and the choice to lead with one bird and a research question. [Vercel’s web-design-guidelines skill](https://github.com/vercel-labs/agent-skills/tree/18e8440f8e9eebe072fe1617bf19af957e942a97/skills/web-design-guidelines) informed the keyboard, focus, form, responsive and reduced-motion review. Both are authoring references. The exhibit loads neither tool.
+### What the phone check caught
 
-The [author guide](DESIGN-TOOLS.md) identifies four Codex skills used to refine the journal. They add no runtime scripts or tracking to the site.
+At 320 × 640, the first layout put the comparison action behind the bottom navigation. At 320 × 568, the extra Czech line left even less room. On short phones the full interval and the compact **Compare** button share a row. Its longer accessible name still distinguishes a prediction from actual results. The touch area of the SVG rim extends inward as the available diameter shrinks.
 
-| Skill | Use in this project |
-| --- | --- |
-| [Taste Skill](https://github.com/Leonxlnx/taste-skill/tree/033b4aa63209158a6a8dd90c8a20bc2e782efbca/skills/taste-skill) | Keep the illustrated instrument central, put the action where it can be seen and recompose the screen for a phone. |
-| [Unslop by Damir Sokolovsky](https://github.com/heydamir/unslop/tree/86c7e48a902b3ebab404a79489efdf16ae068773/skills/unslop) | Audit the opening composition, copy, rhythm and use of illustrations. |
-| [Impeccable](https://github.com/pbakaus/impeccable/tree/5b8a57f563a217cdae9328ffe7adaae972be7b5c/.agents/skills/impeccable) | Check what a visitor notices first, what they can do and which elements compete for attention. |
-| [UI UX Pro Max](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill/tree/336a501bafa5d34c3d91f39b45d35636d410252b/.claude/skills/ui-ux-pro-max) | Review time-series graphics, touch targets, type and colour accessibility. |
+Inspect the picture behind individual clock numbers. A long tick crossed the edge of 04 in the Czech view even though all solid pairs passed. Shorter ticks leave room for enlarged numbers. The bright morning landscape also reached 4.48 to 1 under part of 08. The compact dial now extends the shaded area beneath the inner edge of the numerals. Check again if the artwork, type, SVG radius or phone crop changes.
+
+## Interaction
+
+- Use a 44 by 44 CSS pixel target for each action at the default size, adapting [buttons.md › Best practices](https://github.com/dickwu/apple-design-skill/blob/1a49b2289d23e34be196334786c8d176827586a5/references/hig/buttons.md#best-practices) to the web. Keep an alternative to dragging and a visible focus indication. The clock accepts taps on the rim while the centre permits normal scrolling. The previous and next hour buttons and the keyboard operate the same range.
+- The coordinated change in the sky and woodland is the one expressive movement. It follows the selected hour. With reduced motion it is immediate. Navigation is the only layer that can use backdrop blur. Use solid material with reduced transparency or increased contrast. See [motion.md › Best practices](https://github.com/dickwu/apple-design-skill/blob/1a49b2289d23e34be196334786c8d176827586a5/references/hig/motion.md#best-practices) and [materials.md › Liquid Glass](https://github.com/dickwu/apple-design-skill/blob/1a49b2289d23e34be196334786c8d176827586a5/references/hig/materials.md#liquid-glass).
+- The two time scales become an hourly chart when a complete day is available. The readout, actual table headings and tied peaks need to be understandable without colour. The visitor can inspect a different hour without changing any record. See [charting-data.md › Designing effective charts](https://github.com/dickwu/apple-design-skill/blob/1a49b2289d23e34be196334786c8d176827586a5/references/hig/charting-data.md#designing-effective-charts).
+- The extra clip at 09:01 is an isolated example. The report always prints the three-clip baseline. Keep raw times and private media in the local tab. The [study guide](STUDY.md) gives the full rules. See the [artwork and type credits](docs/assets/credits.md) for illustration provenance.
