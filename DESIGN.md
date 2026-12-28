@@ -33,3 +33,11 @@ The second spread pairs the proposed hour with a visitor's interactive 24-hour c
 ## Design references
 
 [Anthropic’s frontend-design skill](https://github.com/anthropics/skills/tree/719bc4d770751e89b8937629f83a2f87bcdef070/skills/frontend-design) informed the visual hierarchy and the choice to lead with one bird and a research question. [Vercel’s web-design-guidelines skill](https://github.com/vercel-labs/agent-skills/tree/18e8440f8e9eebe072fe1617bf19af957e942a97/skills/web-design-guidelines) informed the keyboard, focus, form, responsive and reduced-motion review. Both are authoring references. The exhibit loads neither tool.
+
+The second design review draws on three additional tools. These skills live in the author's Codex installation. They add no runtime scripts or tracking to the site.
+
+| Skill | Use in this project |
+| --- | --- |
+| [Unslop by Damir Sokolovsky](https://github.com/heydamir/unslop/tree/86c7e48a902b3ebab404a79489efdf16ae068773/skills/unslop) | Audit the opening composition, copy, rhythm and use of illustrations. |
+| [Impeccable](https://github.com/pbakaus/impeccable/tree/5b8a57f563a217cdae9328ffe7adaae972be7b5c/.agents/skills/impeccable) | Check what a visitor notices first, what they can do and which elements compete for attention. |
+| [UI UX Pro Max](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill/tree/336a501bafa5d34c3d91f39b45d35636d410252b/.claude/skills/ui-ux-pro-max) | Review time-series graphics, touch targets, type and colour accessibility. |
