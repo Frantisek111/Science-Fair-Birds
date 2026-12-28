@@ -72,6 +72,12 @@ The Windows reviewer computed the following WCAG ratios to 1 from the final soli
 
 On the primary buttons #102520 reads at 11.34 on #ffd45e and 12.82 on #ffe492. White on #12644c and #122c28 reads at 7.11 and 14.82 respectively. The solid swatches cover 37 combinations. Text crossing variable artwork also needs a rendered check.
 
+### What the phone check caught
+
+At 320 × 640, the first layout put the comparison action behind the bottom navigation. At 320 × 568, the extra Czech line left even less room. On short phones the full interval and the compact **Compare** button share a row. Its longer accessible name still distinguishes a prediction from actual results. The touch area of the SVG rim extends inward as the available diameter shrinks.
+
+Inspect the picture behind individual clock numbers. A long tick crossed the edge of 04 in the Czech view even though all solid pairs passed. Shorter ticks leave room for enlarged numbers. The bright morning landscape also reached 4.48 to 1 under part of 08. The compact dial now extends the shaded area beneath the inner edge of the numerals. Check again if the artwork, type, SVG radius or phone crop changes.
+
 ## Interaction
 
 - Use a 44 by 44 CSS pixel target for each action at the default size, adapting [buttons.md › Best practices](https://github.com/dickwu/apple-design-skill/blob/1a49b2289d23e34be196334786c8d176827586a5/references/hig/buttons.md#best-practices) to the web. Keep an alternative to dragging and a visible focus indication. The clock accepts taps on the rim while the centre permits normal scrolling. The previous and next hour buttons and the keyboard operate the same range.

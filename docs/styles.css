@@ -867,7 +867,11 @@ form .actions { margin: 20px 0 12px }
   .panorama img { bottom: 32%; width: max(106%, min(145vw, 66svh)) }
 }
 @media screen and (max-width: 23.125em), screen and (max-width: 34em) and (max-height: 43.75em) {
-  /* The larger numerals need clear space inside the SVG's 19-unit ticks. */
+  /* At the smallest scale, extend the shaded band to the inner edges of the numerals. */
+  .dial::before {
+    background: radial-gradient(circle closest-side, transparent 41%, #06191614 46%, #061916cc 53%, #061916bd 71%, transparent 97%);
+  }
+  /* Leave clear space inside the SVG's 19-unit ticks. */
   #ticks line { stroke-dasharray: 11 10 }
   #ticks line[opacity="0.7"] { stroke-dasharray: 7 8 }
   #hand path + path { stroke-dasharray: 18 10 }
