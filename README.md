@@ -1,6 +1,6 @@
 # Daybreak
 
-**Birds by the hour** is an English and Czech science fair project about the busiest hour at one Birdfy feeder. The study is ready for its first verified observation. The cover and field guide are labelled AI illustrations.
+**Birds by the hour** is an English and Czech science fair project about the busiest hour at one Birdfy feeder. The study is ready for its first verified observation. The cover and field guide are labelled AI illustrations. Turn the clock to see the light change over the woodland.
 
 [Open Daybreak in English](https://frantisek111.github.io/Science-Fair-Birds/) · [Otevřít česky](https://frantisek111.github.io/Science-Fair-Birds/?lang=cs) · [Study and presentation guide](STUDY.md)
 
@@ -13,11 +13,12 @@
 Open `docs/index.html` in a current desktop browser. Keep the whole `docs` folder together. There is no build, dependency install, account, analytics service or external font request. The page also works at a GitHub Pages project subpath.
 
 - Choose **EN** or **CS**. Add `?lang=cs` to an HTTP link to open in Czech.
-- Turn the 24-hour dial, tap the hour marks or use the arrow keys to make a prediction. Noon is the starting position. Select **Compare predictions** to see how this compares with the student’s guess. Once records exist, **Compare with results** highlights the selected hour in the chart. The dial never changes the counts.
+- Turn the 24-hour dial, tap the hour marks or use the arrow keys to make a prediction. Noon is the starting position. The changing sky is artwork and uses no location, weather or actual sunrise data. Select **Compare predictions** to see how this compares with the student’s guess. Once records exist, **Compare with results** highlights the selected hour in the chart. The dial never changes the counts.
+- Open **Try counting**. The first three practice clips make two visits. Switch on **Include a clip at 09:01** to close the gap and watch the count fall to one. The same calculation runs on a separate practice input that never reaches the study.
 - Select **Observations → Add observations** to enter real records. The project computes visit starts, mean visits per hour, ties, daily counts and a downloadable spreadsheet.
 - Use **Save private log** to keep your original timestamps on your own device. Reopen this file in a fresh tab when adding another day. Closing or refreshing the page clears local inputs.
 - Choose **Method → Print the study** to expand the method and print the available findings.
-- Select **Gallery → Preview my files** to look at photos and clips without sending them anywhere.
+- Select **Gallery → Preview my files** to look at photos and clips without sending them anywhere. Below the gallery, select an illustration to enlarge it and use the arrows to compare the markings of three example birds.
 - Before sharing the device, save any private notes and use **Clear private data** to remove the open log, local results and media previews from the tab.
 
 The site counts repeat visits. Neither a video count nor an AI species label gives the number of unique birds. The [study guide](STUDY.md) explains full-day coverage, quiet days, duplicate clips, hypotheses and an independent camera check.
@@ -47,4 +48,4 @@ The film and music are reserved for a later brief. When the original film, music
 
 - [analysis.js](docs/analysis.js) groups bird-positive minutes and validates daily summaries. [app.js](docs/app.js) renders the bilingual exhibit and manages temporary local previews and file downloads. [styles.css](docs/styles.css) includes print and reduced-motion layouts.
 - On the approved Windows checkout run `node --test tests/analysis.test.js`. The tests use artificial inputs separate from the exhibit. Verify keyboard interaction, both languages, narrow screens, offline use, print expansion, image previews, CSV and day summaries in a browser.
-- [Design direction](DESIGN.md) and [artwork and font credits](docs/assets/credits.md) document the visual decisions and asset sources. Typography is local Newsreader and DM Sans under their included SIL Open Font Licenses. This is a student project independent of Birdfy.
+- [Design direction](DESIGN.md), [design tools](DESIGN-TOOLS.md) and [artwork and font credits](docs/assets/credits.md) document the visual decisions and asset sources. Typography is local Newsreader and DM Sans under their included SIL Open Font Licenses. This is a student project independent of Birdfy.

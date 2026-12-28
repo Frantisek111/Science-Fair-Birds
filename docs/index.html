@@ -20,6 +20,7 @@
     <symbol id="camera" viewBox="0 0 24 24"><path d="M3 7h4l2-3h6l2 3h4a1 1 0 0 1 1 1v11H2V8a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/></symbol>
     <symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
     <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></symbol>
+    <symbol id="expand" viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></symbol>
     <symbol id="chevron" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
   </svg>
   <a class="skip" href="#activity" data-cs="Přejít na pozorování">Skip to observations</a>
@@ -30,6 +31,7 @@
         <nav id="navigation" aria-label="Main">
           <a href="#activity" data-cs="Pozorování">Observations</a>
           <a href="#method" data-cs="Metoda">Method</a>
+          <a href="#counting" data-cs="Příklad">Try counting</a>
           <a href="#gallery" data-cs="Galerie">Gallery</a>
         </nav>
         <div class="mast-actions interactive">
@@ -46,34 +48,60 @@
       <div class="cover wrap">
         <div class="intro">
           <h1 id="question"><span data-cs="Ptáci hodinu">Birds by</span> <span data-cs="po hodině">the hour</span></h1>
-          <p class="dek" data-cs="Kdy je u našeho krmítka nejrušněji? Po dobu 14 celých dnů budu počítat návštěvy ptáků pomocí kamery Birdfy.">When is my garden feeder busiest? I’m counting bird visits with one Birdfy camera over 14 full days.</p>
+          <p class="dek" data-cs="Kdy je u našeho krmítka nejrušněji? Záznamy z kamery Birdfy budu porovnávat hodinu po hodině po dobu 14 celých dnů.">When is my garden feeder busiest? I’m comparing bird visits hour by hour over 14 full days with one Birdfy camera.</p>
         </div>
         <figure class="instrument">
           <div class="dial">
+            <div class="sky" id="sky" aria-hidden="true">
+              <svg viewBox="0 0 400 400" class="sky-light">
+                <defs>
+                  <linearGradient id="light" x1="0" x2="0" y1="0" y2="1">
+                    <stop id="zenith" stop-color="#7eb5c1"/>
+                    <stop id="horizon" offset=".69" stop-color="#fbe7b4"/>
+                  </linearGradient>
+                </defs>
+                <rect width="400" height="400" fill="url(#light)"/>
+                <g id="stars" opacity="0" fill="#fff6da">
+                  <circle cx="117" cy="52" r="1.5"/><circle cx="82" cy="81" r="1"/>
+                  <circle cx="62" cy="161" r="1.6"/><circle cx="304" cy="73" r="1.6"/>
+                  <circle cx="129" cy="117" r="1"/><circle cx="211" cy="126" r="1.6"/>
+                  <circle cx="217" cy="21" r="1"/><circle cx="282" cy="113" r="1"/>
+                  <circle cx="231" cy="83" r="1.2"/><circle cx="155" cy="81" r="1.2"/>
+                  <circle cx="342" cy="176" r="1.4"/><circle cx="261" cy="42" r="1.4"/>
+                  <circle cx="337" cy="122" r="1"/><circle cx="90" cy="196" r="1"/>
+                </g>
+                <g id="sun" transform="translate(200 66)" fill="#fff6cf">
+                  <circle r="30"/>
+                  <circle r="35" fill="none" stroke="#fff6cf" opacity=".8"/>
+                </g>
+                <path id="moon" fill="#fff6da" opacity="0" d="M8 -24A25 25 0 1 0 24 8A24 24 0 0 1 8 -24Z"/>
+              </svg>
+              <img src="assets/woodland.webp" alt="" width="1536" height="1024" draggable="false" fetchpriority="high">
+            </div>
             <input id="guess" class="interactive" name="guess" type="range" min="0" max="23" value="12" step="1" aria-describedby="hint">
             <svg id="clock" viewBox="0 0 600 600" aria-hidden="true">
               <circle class="bezel" cx="300" cy="300" r="286"/>
-              <circle class="bezel inner" cx="300" cy="300" r="216"/>
+              <circle class="bezel inner" cx="300" cy="300" r="215"/>
               <g id="ticks"></g>
               <g id="hand" class="interactive">
                 <path d="M300 14a286 286 0 0 1 74.025 9.745" fill="none" stroke-width="5"/>
                 <path d="M300 14v36" stroke-width="3"/>
-                <circle cx="300" cy="14" r="10"/>
+                <circle cx="300" cy="14" r="12"/>
               </g>
               <circle class="interactive" id="ring" cx="300" cy="300" r="246" stroke-width="108"/>
             </svg>
-            <img class="flight" src="assets/flight.png" alt="" width="1536" height="1024" fetchpriority="high" draggable="false">
+            <img class="flight" src="assets/flight.webp" alt="" width="1536" height="1024" fetchpriority="high" draggable="false">
           </div>
           <figcaption><span data-cs="Sýkora modřinka">Eurasian blue tit</span> <i lang="la">Cyanistes caeruleus</i> <span data-cs="Ilustrace AI">AI illustration</span></figcaption>
         </figure>
         <div class="prediction interactive">
-          <label for="guess" data-cs="Kterou hodinu tipuješ?">Which hour would you pick?</label>
+          <label for="guess" data-cs="Klepni na ciferník, táhni nebo použij šipky">Tap or drag the dial, or use the arrows</label>
           <div class="time-controls">
-            <output id="guess-value" for="guess">12:00–13:00</output>
             <button type="button" class="step" id="earlier" aria-label="Previous hour"><svg class="icon back" aria-hidden="true"><use href="#chevron"/></svg></button>
+            <output id="guess-value" for="guess">12:00–13:00</output>
             <button type="button" class="step" id="later" aria-label="Next hour"><svg class="icon" aria-hidden="true"><use href="#chevron"/></svg></button>
           </div>
-          <span id="hint" class="sr-only" data-cs="Vyber hodinu na ciferníku nebo pomocí šipek. Tvůj tip se nezapočítá do výsledků.">Pick an hour on the dial or use the arrow keys. This prediction stays separate from the results.</span>
+          <span id="hint" class="sr-only" data-cs="Klepni na okraj ciferníku nebo táhni značkou. Tvůj tip se nezapočítá do výsledků.">Tap the edge of the dial or drag the marker. Your prediction stays separate from the results.</span>
           <div class="actions">
             <a href="#activity" class="button gold" id="compare"><span id="compare-label" data-cs="Porovnat tipy">Compare predictions</span><svg class="icon down" aria-hidden="true"><use href="#arrow"/></svg></a>
             <button type="button" id="play" class="text-button" hidden><span data-cs="Přehrát upoutávku">Watch trailer</span></button>
@@ -92,14 +120,24 @@
           <div>
             <h2 id="activity-title" data-cs="Tipuji sedmou ráno">My guess is 7 am</h2>
             <p class="lead" data-cs="Myslím, že po noci budou ptáci brzy hledat potravu. Nejvíc návštěv čekám mezi 07:00 a 08:00.">After a night without feeding, I think birds will come looking for food early. I expect the most visits between 07:00 and 08:00.</p>
-            <a class="text-link" href="#method"><span data-cs="Jak počítám návštěvy">How I count visits</span><svg class="icon down" aria-hidden="true"><use href="#arrow"/></svg></a>
+            <p class="notice" id="empty" data-cs="Zatím nemám žádná ověřená pozorování. Graf a tabulky se zobrazí po prvním úplném dni.">I haven’t added a complete day yet. The first verified day will bring up the chart and tables.</p>
+            <a class="text-link" href="#counting"><span data-cs="Vyzkoušet počítání návštěv">Try counting visits</span><svg class="icon down" aria-hidden="true"><use href="#arrow"/></svg></a>
           </div>
           <div>
             <dl class="guesses interactive">
-              <div><dt><a href="#guess"><span data-cs="Na ciferníku">On the dial</span><svg class="icon up" aria-hidden="true"><use href="#arrow"/></svg></a></dt><dd id="dial-time"></dd></div>
-              <div><dt data-cs="Můj tip">My prediction</dt><dd>07:00–08:00</dd></div>
+              <div>
+                <dt><a href="#guess"><span data-cs="Tvůj tip">Your pick</span><svg class="icon up" aria-hidden="true"><use href="#arrow"/></svg></a></dt>
+                <dd id="dial-time"></dd>
+                <dd class="hour-track" id="visitor-track" aria-hidden="true"></dd>
+              </div>
+              <div>
+                <dt data-cs="Můj tip">My prediction</dt>
+                <dd>07:00–08:00</dd>
+                <dd class="hour-track" id="student-track" aria-hidden="true"></dd>
+              </div>
             </dl>
-            <p class="notice" id="empty" data-cs="Zatím nemám žádná ověřená pozorování. Jakmile přidám první úplný den, zobrazí se tu hodinový graf a tabulky.">No verified visits yet. After the first complete day, this page will show an hourly chart and tables.</p>
+            <div class="day-axis interactive" aria-hidden="true"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>
+            <p id="difference" class="interactive"></p>
           </div>
         </div>
         <noscript>To enter times, see results or switch to Czech, turn on JavaScript in your browser.</noscript>
@@ -163,18 +201,6 @@
           </div>
           <div class="notebook">
             <details open>
-              <summary data-cs="Co je jedna návštěva?">What counts as a visit?</summary>
-              <p data-cs="U jedné kamery projdu všechny záznamy Moment s ptáky. Záznamy ve stejné minutě a v minutách těsně po sobě spojím. Novou návštěvu započítám po celé minutě bez záznamu ptáka.">I review all bird Moments from one camera. I group recordings in the same or consecutive clock minutes. One whole minute without a bird recording separates visits.</p>
-              <figure class="example-strip">
-                <figcaption data-cs="Příklad počítání návštěv">Counting example</figcaption>
-                <div class="minutes" aria-hidden="true">
-                  <span>08:59</span><span>09:00</span><span class="quiet">09:01</span><span>09:02</span>
-                  <span class="run" data-cs="1. návštěva">Visit 1</span><span data-cs="Bez záznamu">No clip</span><span class="run" data-cs="2. návštěva">Visit 2</span>
-                </div>
-              </figure>
-              <p data-cs="Záznamy v 08:59, 09:00 a 09:02 znamenají dvě návštěvy. První počítám k 08:00, druhou k 09:00. Stejný pták se může vrátit.">Clips at 08:59, 09:00 and 09:02 count as two visits. One starts in the 08:00 hour and one in the 09:00 hour. A bird can return many times.</p>
-            </details>
-            <details>
               <summary data-cs="Proměnné a stejné podmínky">Variables and controls</summary>
               <dl class="terms">
                 <dt data-cs="Nezávislá proměnná (IV)">Explanatory variable (IV)</dt>
@@ -198,6 +224,29 @@
             </details>
           </div>
         </div>
+        <div class="pair counting" id="counting">
+          <div>
+            <h3 data-cs="Co je jedna návštěva?">What counts as one visit?</h3>
+            <p data-cs="U jedné kamery projdu všechny záznamy Moment s ptáky. Záznamy ve stejné minutě a v minutách těsně po sobě spojím. Novou návštěvu započítám po celé minutě bez záznamu ptáka.">I review all bird clips in Moments from one camera. Clips in the same or consecutive minutes belong to one visit. A full minute with no bird clip separates visits.</p>
+            <p id="count-reason" aria-live="polite" data-cs="Záznamy v 08:59 a 09:00 patří k sobě. V 09:01 je mezera, takže záznamem v 09:02 začíná druhá návštěva. Jeden pták se může vrátit.">The 08:59 and 09:00 clips belong together. With a gap at 09:01, the 09:02 clip starts a second visit. The same bird might have come back.</p>
+          </div>
+          <figure class="example-strip" id="example-strip">
+            <figcaption>
+              <span data-cs="Příklad">Example</span>
+              <strong id="clip-total" data-cs="3 záznamy, 2 návštěvy">3 clips, 2 visits</strong>
+            </figcaption>
+            <div class="minutes" aria-hidden="true">
+              <span>08:59</span><span>09:00</span><span class="gap">09:01</span><span>09:02</span>
+              <span class="first-run" data-cs="1. návštěva">Visit 1</span>
+              <span class="no-clip" data-cs="Mezera">No clip</span>
+              <span class="second-run" data-cs="2. návštěva">Visit 2</span>
+            </div>
+            <button type="button" class="interactive" id="fill-gap" role="switch" aria-checked="false" aria-describedby="clip-total">
+              <span class="lever" aria-hidden="true"></span>
+              <span data-cs="Přidat záznam v 09:01">Include a clip at 09:01</span>
+            </button>
+          </figure>
+        </div>
       </div>
     </section>
 
@@ -219,16 +268,20 @@
           </div>
         </div>
         <div id="frames"></div>
+        <div class="guide-head">
+          <h3 data-cs="Obrazový atlas">Illustrated field guide</h3>
+          <p data-cs="Tyto tři ilustrace vytvořila AI. Do pozorování se nepočítají.">These three AI illustrations are examples. They don’t count as sightings.</p>
+        </div>
         <figure class="guide">
           <div class="art">
-            <img id="portrait" src="assets/robin.png" width="1672" height="941" loading="lazy" alt="AI illustration of a European robin on a mossy branch">
+            <img id="portrait" src="assets/robin.webp" width="1672" height="941" loading="lazy" alt="AI illustration of a European robin on a mossy branch">
+            <button type="button" id="enlarge" class="interactive" aria-label="Enlarge illustration"><svg class="icon" aria-hidden="true"><use href="#expand"/></svg></button>
           </div>
           <figcaption>
-            <h3 data-cs="Obrazový atlas">Illustrated field guide</h3>
-            <p data-cs="Tito tři ptáci jsou příklady. Do pozorování se nepočítají.">These three species are examples. They don’t count as sightings.</p>
             <div class="caption" aria-live="polite" aria-atomic="true">
               <strong id="bird">European robin</strong>
-              <span><i id="latin" lang="la">Erithacus rubecula</i> · <span data-cs="Ilustrace AI">AI illustration</span></span>
+              <i id="latin" lang="la">Erithacus rubecula</i>
+              <p id="feature">Look at the patch of orange. It runs from the face down to the chest.</p>
             </div>
             <div class="pager interactive">
               <button type="button" id="prev" class="round" aria-label="Previous illustration"><svg class="icon back" aria-hidden="true"><use href="#arrow"/></svg></button>
