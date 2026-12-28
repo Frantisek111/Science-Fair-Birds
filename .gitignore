@@ -1,0 +1,14 @@
+# Personal feeder exports must stay outside the published docs/ directory.
+private/
+*.csv
+*.log
+*.mov
+*.mp4
+*.heic
+*.webm
+daybreak-*.txt
+daybreak-*.json
+.env*
+.DS_Store
+Thumbs.db
+node_modules/
