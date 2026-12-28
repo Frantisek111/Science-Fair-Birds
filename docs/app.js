@@ -17,26 +17,40 @@ function node(tag, value) {
 }
 
 const birds = [
-  ['robin', 'European robin', 'Červenka obecná', 'Erithacus rubecula'],
-  ['blue-tit', 'Eurasian blue tit', 'Sýkora modřinka', 'Cyanistes caeruleus'],
-  ['woodpecker', 'Great spotted woodpecker', 'Strakapoud velký', 'Dendrocopos major']
+  ['robin', 'European robin', 'Červenka obecná', 'Erithacus rubecula',
+    'Look at the patch of orange. It runs from the face down to the chest.',
+    'Všimni si oranžové skvrny. Táhne se od tváře až na hruď.'],
+  ['blue-tit', 'Eurasian blue tit', 'Sýkora modřinka', 'Cyanistes caeruleus',
+    'A dark stripe runs through the eye, just below the blue cap. Look for the bright yellow belly.',
+    'Pod modrou čepičkou vede přes oko tmavý proužek. Všimni si zářivě žlutého bříška.'],
+  ['woodpecker', 'Great spotted woodpecker', 'Strakapoud velký', 'Dendrocopos major',
+    'Follow the rows of white spots down the black wing. Can you see the red patch under the tail?',
+    'Na černém křídle si všimni řad bílých skvrn. Vidíš i červenou skvrnu pod ocasem?']
 ];
 let birdIndex = 0;
 function showBird(index) {
   birdIndex = (index + birds.length) % birds.length;
-  const [file, en, cs, latin] = birds[birdIndex];
+  const [file, en, cs, latin, clueEn, clueCs] = birds[birdIndex];
   $('bird').textContent = t(en, cs);
   $('latin').textContent = latin;
+  $('feature').textContent = t(clueEn, clueCs);
+  $('enlarge').setAttribute('aria-label', t('Enlarge AI illustration of a ' + en, 'Zvětšit ilustraci AI – ' + cs));
   $('current').textContent = '0' + (birdIndex + 1);
   $('gallery').dataset.bird = birdIndex;
   $('portrait').alt = t('AI illustration of a ' + en, 'Ilustrace AI – ' + cs);
-  const src = 'assets/' + file + '.png';
+  const src = 'assets/' + file + '.webp';
   if ($('portrait').getAttribute('src') !== src) {
     $('portrait').src = src;
-    $('portrait').hidden = false;
+    $('portrait').hidden = $('enlarge').hidden = false;
   }
 }
-$('portrait').onerror = () => { $('portrait').hidden = true; };
+$('portrait').onerror = () => { $('portrait').hidden = $('enlarge').hidden = true; };
+$('enlarge').onclick = () => {
+  const image = node('img');
+  image.alt = $('portrait').alt;
+  image.src = $('portrait').src;
+  view(image.alt, image);
+};
 $('prev').onclick = () => showBird(birdIndex - 1);
 $('next').onclick = () => showBird(birdIndex + 1);
 document.querySelector('.pager').onkeydown = event => {
@@ -89,12 +103,59 @@ function clockFace() {
   }
 }
 
+// A symbolic day inside the dial. No location, weather or camera time is used.
+const skyPalette = [
+  ['#111e39', '#44616e'], ['#152747', '#486476'], ['#202f54', '#536c86'],
+  ['#323959', '#726b83'], ['#455376', '#d3937b'], ['#61677a', '#f4ab69'],
+  ['#9a8d85', '#ffcc75'], ['#c5b4a1', '#ffe2a1'], ['#a4b9b1', '#ffe5ae'],
+  ['#93b7ba', '#fce8b6'], ['#85b1b8', '#fce8b6'], ['#749fae', '#f9e5b3'],
+  ['#719fae', '#fae8b9'], ['#78a7b3', '#f4e3ba'], ['#83a8b1', '#f5e3b4'],
+  ['#9baca5', '#ffdea2'], ['#b2a497', '#ffd495'], ['#ad8171', '#ffba67'],
+  ['#826070', '#fca761'], ['#565975', '#e28865'], ['#384565', '#aa7883'],
+  ['#202e52', '#677593'], ['#152a48', '#586e7b'], ['#11213b', '#4a6672']
+];
+function illustrateHour(h) {
+  const [high, low] = skyPalette[h];
+  $('zenith').setAttribute('stop-color', high);
+  $('horizon').setAttribute('stop-color', low);
+  const sunUp = h >= 6 && h <= 18;
+  const phase = ((h + (sunUp ? 0 : 12)) % 24 - 12) * Math.PI / 12;
+  const x = 200 + Math.sin(phase) * 142;
+  const y = 206 - Math.cos(phase) * 140;
+  const light = Math.max(0, Math.min(1, (8 - Math.abs(12 - h)) / 4));
+  $(sunUp ? 'sun' : 'moon').setAttribute('transform', 'translate(' + x + ' ' + y + ')');
+  $('moon').setAttribute('opacity', sunUp ? 0 : 1);
+  $('sun').setAttribute('opacity', sunUp ? 1 : 0);
+  $('stars').setAttribute('opacity', 1 - light);
+  $('sky').style.setProperty('--forest-light', 0.4 + light * 0.6);
+}
+
+function predictionTracks() {
+  for (const id of ['student-track', 'visitor-track']) {
+    $(id).replaceChildren(...Array.from({ length: 24 }, () => node('span')));
+  }
+  $('student-track').children[7].className = 'picked';
+}
+function compareHours(h) {
+  const track = $('visitor-track');
+  track.querySelector('.picked')?.classList.remove('picked');
+  track.children[h].className = 'picked';
+  const distance = Math.abs(h - 7);
+  const en = distance + (distance === 1 ? ' hour' : ' hours');
+  const cs = distance + (distance === 1 ? ' hodinu' : distance < 5 ? ' hodiny' : ' hodin');
+  $('difference').textContent = h === 7 ? t('We picked the same hour.', 'Máme stejný tip.') :
+    t('Your pick is ' + en + (h > 7 ? ' later.' : ' earlier.'),
+      'Tvůj tip je o ' + cs + (h > 7 ? ' později.' : ' dříve.'));
+}
+
 function guess() {
   const h = Number($('guess').value);
   const time = interval(h);
   $('hand').setAttribute('transform', 'rotate(' + h * 15 + ' 300 300)');
   $('guess-value').value = time;
   $('dial-time').textContent = time;
+  illustrateHour(h);
+  compareHours(h);
   $('guess').setAttribute('aria-valuetext', time);
   if (!report?.rows.length) {
     $('comparison').textContent = '';
@@ -249,6 +310,25 @@ function loadPublished() {
   $('inspect').value = report?.peaks[0] ?? 7;
   renderResults();
 }
+
+// The example uses the real counting rule, isolated from the visitor's report.
+function countExample(include) {
+  const times = include ? '08:59 09:00 09:01 09:02' : '08:59 09:00 09:02';
+  const { visits, minutes } = analyse('2000-01-01 ' + times);
+  $('fill-gap').setAttribute('aria-checked', String(include));
+  $('example-strip').classList.toggle('joined', include);
+  $('clip-total').textContent = t(
+    minutes + ' clips, ' + visits + (visits === 1 ? ' visit' : ' visits'),
+    minutes + ' záznamy, ' + visits + (visits === 1 ? ' návštěva' : ' návštěvy')
+  );
+  $('count-reason').textContent = include ?
+    t('With the extra clip at 09:01, all four minutes connect. That makes one visit starting at 08:59, even though the hour changes.',
+      'Se záznamem v 09:01 na sebe všechny čtyři minuty navazují. Je to jediná návštěva od 08:59, i když se mezitím změnila hodina.') :
+    t('The 08:59 and 09:00 clips belong together. With a gap at 09:01, the 09:02 clip starts a second visit. The same bird might have come back.',
+      'Záznamy v 08:59 a 09:00 patří k sobě. V 09:01 je mezera, takže záznamem v 09:02 začíná druhá návštěva. Jeden pták se může vrátit.');
+}
+const gapFilled = () => $('fill-gap').getAttribute('aria-checked') === 'true';
+$('fill-gap').onclick = () => countExample(!gapFilled());
 
 function download(name, text, type) {
   const url = URL.createObjectURL(new Blob([text], { type }));
@@ -520,6 +600,7 @@ function translate() {
   clearErrors();
   $('feedback').textContent = '';
   showBird(birdIndex);
+  countExample(gapFilled());
   renderResults();
   gallery();
 }
@@ -534,16 +615,21 @@ for (const lang of ['en', 'cs']) {
 }
 
 let folded = [];
+let restoreGap = false;
 $('print').onclick = () => window.print();
 window.addEventListener('beforeprint', () => {
+  restoreGap = gapFilled();
+  if (restoreGap) countExample(false);
   folded = [...document.querySelectorAll('main details:not([open])')];
   for (const item of folded) item.open = true;
 });
 window.addEventListener('afterprint', () => {
   for (const item of folded) item.open = false;
+  if (restoreGap) countExample(true);
 });
 
 clockFace();
+predictionTracks();
 loadPublished();
 translate();
 document.documentElement.classList.add('js');

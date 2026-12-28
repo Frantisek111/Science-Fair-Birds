@@ -75,9 +75,11 @@ Before the trial, choose three short time windows at different times of day when
 “I wanted to find out when our feeder gets the most visitors. The hard part was deciding what counts as a visit. If you see the same bird in two clips a minute apart, should you count it twice?”
 
 **Demonstration**  
-Before revealing my prediction, invite someone to choose an hour on the dial. They can tap a number, drag the gold marker or use the arrow keys. The dial starts at noon and never changes my original 07:00 prediction or any observations.
+Before revealing my prediction, invite someone to choose an hour on the dial. They can tap a number, drag the gold marker or use the arrow keys. The changing sky illustrates the time they chose. The camera has not measured the light shown in the picture. The dial starts at noon and never changes my original 07:00 prediction or any observations.
 
-Show the three practice times in **Method** and ask why they make two visits. If I have verified results, use **Compare with results** to highlight the chosen hour. Point to a bar and explain that its height is the average number of visit starts during that hour per complete day. Ask the audience to compare the busiest hour with the same hour on individual days. If I am still collecting data, use **Compare predictions** to discuss our guesses and explain what evidence is missing.
+Open **Try counting** and ask why three practice clips make two visits. Ask what will happen if the camera also records a clip at 09:01. Switch on **Include a clip at 09:01**. All four clips now form a single visit, counted in the 08:00 hour because it started at 08:59. The example stays out of the results.
+
+If I have verified results, use **Compare with results** to highlight the chosen hour. Point to a bar and explain that its height is the average number of visit starts during that hour per complete day. Ask the audience to compare the busiest hour with the same hour on individual days. If I am still collecting data, use **Compare predictions** to discuss our guesses and explain what evidence is missing.
 
 **Conclusion to complete after collecting**  
 “Across ___ complete days, the camera recorded ___ apparent visits. The busiest hour or hours were ___, averaging ___ visits per day in that hour. My prediction was ___. I found ___ when I checked individual days. One limitation is ___. Next I would ___.”

@@ -29,6 +29,7 @@
 
 :root {
   --forest: #102b26;
+  --wing-shadow: #0f201d38;
   --pine: #183931;
   --fern: #4c6258;
   --yellow: #f4c656;
@@ -46,6 +47,7 @@
   --display: Newsreader, Georgia, serif;
   --gutter: clamp(24px, 6.65vw, 112px);
   --transition: 180ms ease-out;
+  caret-color: var(--gold-dark);
   color-scheme: dark;
   color: var(--white);
   background: var(--forest);
@@ -135,7 +137,7 @@ small { display: block; font-size: .875rem; line-height: 1.5 }
   padding-top: 4px;
 }
 .brand img { margin-top: -4px }
-nav { gap: clamp(24px, 3.2vw, 56px); font-size: 1rem }
+nav { gap: clamp(24px, 2.8vw, 48px); font-size: 1rem }
 nav a { display: inline-flex; min-height: 44px; align-items: center }
 nav a:hover, .language button:hover { color: var(--yellow) }
 .language { font-size: .875rem; font-weight: 500; color: var(--sage); margin-right: -12px }
@@ -151,19 +153,47 @@ nav a:hover, .language button:hover { color: var(--yellow) }
 }
 .intro { grid-area: intro; align-self: end }
 h1 {
-  font-size: clamp(4.25rem, min(9.4vw, 16svh), 10rem);
+  font-size: clamp(4.25rem, min(9.35vw, 15.5svh), 9.5rem);
   line-height: .91;
   letter-spacing: -.04em;
   margin-left: -.03em;
 }
 :lang(cs) h1 { font-size: clamp(3.75rem, min(7.25vw, 13svh), 8rem); line-height: 1 }
 h1 span { display: block }
-.dek { color: var(--text-light); font-size: clamp(1.0625rem, 1.45vw, 1.375rem); max-width: min(38ch, 94%); margin-top: 20px; line-height: 1.5 }
-.instrument { grid-area: instrument; align-self: center; justify-self: end; width: min(100%, max(72svh, 420px), 780px) }
+.dek { color: var(--text-light); font-size: clamp(1.0625rem, 1.45vw, 1.375rem); max-width: min(36ch, 94%); margin-top: 20px; line-height: 1.5 }
+.instrument { grid-area: instrument; align-self: center; justify-self: end; width: min(100%, max(73svh, 420px), 780px) }
 .dial { position: relative; aspect-ratio: 1; user-select: none; -webkit-user-select: none }
-#clock { display: block; width: 100%; height: 100%; color: var(--text-light); fill: none }
+.sky {
+  position: absolute;
+  inset: 14.5%;
+  overflow: hidden;
+  border-radius: 50%;
+  isolation: isolate;
+  pointer-events: none;
+}
+.sky-light { display: block; width: 100%; height: 100% }
+.sky img {
+  position: absolute;
+  width: 100%;
+  height: auto;
+  inset: auto 0 0;
+  filter: brightness(var(--forest-light, 1));
+}
+#zenith, #horizon { transition: stop-color var(--transition) }
+#stars { transition: opacity var(--transition) }
+/* The SVG sets the touch policy. Only the rim catches drags, so the centre can scroll. */
+#clock {
+  display: block;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  color: var(--text-light);
+  fill: none;
+  pointer-events: none;
+  touch-action: pinch-zoom;
+}
 .bezel { stroke: currentColor; stroke-opacity: .55 }
-.bezel.inner { stroke-opacity: .23 }
+.bezel.inner { stroke-opacity: .68 }
 #ticks line { stroke: currentColor }
 #ticks text {
   fill: currentColor;
@@ -174,29 +204,45 @@ h1 span { display: block }
 }
 #hand { stroke: var(--yellow) }
 #hand circle { fill: var(--yellow); stroke: var(--forest); stroke-width: 3 }
-#ring { stroke: transparent; pointer-events: stroke; cursor: grab; touch-action: pinch-zoom }
+#ring { stroke: transparent; pointer-events: stroke; cursor: grab }
 #ring:active { cursor: grabbing }
-.flight { position: absolute; width: 68%; height: auto; top: 29%; left: 15%; pointer-events: none }
-.instrument figcaption { display: flex; justify-content: center; flex-wrap: wrap; align-items: center; margin-top: 16px; font-size: .875rem; color: var(--sage); gap: 4px 12px }
+.flight {
+  position: absolute;
+  width: 68%;
+  height: auto;
+  top: 27%;
+  left: 15%;
+  pointer-events: none;
+  filter: drop-shadow(0 3px 4px var(--wing-shadow));
+}
+.instrument figcaption { display: flex; justify-content: center; flex-wrap: wrap; align-items: center; margin-top: 12px; font-size: .875rem; color: var(--sage); gap: 4px 12px }
 .instrument figcaption span:first-child { color: var(--text-light) }
 .instrument figcaption span:last-child { padding-left: 12px; border-left: 1px solid var(--line-light) }
-.prediction { grid-area: prediction; align-self: start; width: fit-content; max-width: 100%; margin-top: clamp(28px, 5svh, 52px) }
-.prediction label { color: var(--sage); cursor: pointer }
-.time-controls { display: flex; align-items: center; gap: 4px; padding-block: 8px 0 }
+.prediction { grid-area: prediction; align-self: start; width: min(100%, 312px); margin-top: clamp(24px, 4svh, 44px) }
+.prediction label { display: block; color: var(--text-light); cursor: pointer; font-size: .9375rem; text-wrap: balance }
+.time-controls {
+  display: grid;
+  grid-template-columns: 48px 1fr 48px;
+  align-items: center;
+  border: 1px solid var(--line-light);
+  border-radius: 4px;
+  margin-top: 12px;
+}
 #guess-value {
-  margin-right: 20px;
-  font-size: clamp(1.625rem, 2.45vw, 2.5rem);
-  line-height: 1.25;
+  text-align: center;
+  font-size: clamp(1.375rem, 1.95vw, 1.75rem);
+  line-height: 1.3;
   font-variant-numeric: tabular-nums;
-  letter-spacing: -.03em;
+  letter-spacing: -.02em;
   white-space: nowrap;
 }
-.step { display: grid; place-items: center; flex-shrink: 0; width: 44px; height: 44px; border: 1px solid var(--line-light); border-radius: 4px }
+.step { display: grid; place-items: center; min-height: 48px }
 .step:hover { background: var(--white); color: var(--forest) }
 .sr-only, #guess { position: absolute; width: 1px; height: 1px; overflow: hidden; white-space: nowrap; clip-path: inset(50%) }
 #guess { top: 50%; left: 50%; scroll-margin-top: 48svh }
 #guess:focus-visible + #clock { outline: 2px solid var(--yellow); outline-offset: 2px; border-radius: 50% }
-.prediction .actions { margin-top: 28px }
+.prediction .actions { margin-top: 12px }
+#compare { width: 100% }
 html:not(.js) .intro { grid-row: 1 / 3; align-self: center }
 
 /* The paper spread is also the school printout. */
@@ -210,23 +256,46 @@ html:not(.js) .intro { grid-row: 1 / 3; align-self: center }
 .notice, .notes p:not(.lead), dd { color: var(--fern); font-size: 1.05rem; line-height: 1.65; margin-top: 16px }
 .text-link { margin-top: 24px; gap: 16px }
 .guesses { font-variant-numeric: tabular-nums }
-.guesses div { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--line); padding-block: 12px }
-.guesses div:first-child { padding-top: 0 }
+.guesses div { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px 12px }
+.guesses div + div { margin-top: 24px }
 .guesses dt { display: flex; align-items: center; min-height: 44px; color: var(--fern) }
 .guesses a { display: inline-flex; align-items: center; min-height: 44px; color: var(--pine); gap: 8px }
 .guesses a:hover { text-decoration: underline; text-underline-offset: 4px }
 .guesses dd { margin: 0; color: var(--pine); font-size: clamp(1.25rem, 2.2vw, 2rem); line-height: 1.4; white-space: nowrap; letter-spacing: -.02em }
+.hour-track { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); gap: 3px; align-items: end; height: 28px }
+.hour-track span { background: var(--line); height: 16px }
+.hour-track span:nth-child(6n+1) { height: 20px }
+.hour-track span.picked { height: 100%; background: var(--pine) }
+#visitor-track .picked { background: var(--yellow); border-bottom: 3px solid var(--gold-dark) }
+.day-axis { display: flex; justify-content: space-between; font-size: .875rem; margin-top: 8px; color: var(--fern); font-variant-numeric: tabular-nums }
+#difference { margin-top: 20px }
 #comparison { margin-top: 24px; font-weight: 500 }
-.example-strip { margin-top: 24px; break-inside: avoid }
-.example-strip figcaption { margin-bottom: 12px; font-size: .875rem; color: var(--fern) }
-.minutes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px 4px; font-size: .875rem; font-variant-numeric: tabular-nums; text-align: center }
-.minutes span:nth-child(-n+4) { position: relative; padding-top: 16px }
-.minutes span:nth-child(-n+4)::before { content: ""; height: 1px; background: var(--line); position: absolute; top: 4px; inset-inline: -2px }
-.minutes span:nth-child(-n+4)::after { content: ""; width: 8px; height: 8px; background: var(--pine); border: 1px solid var(--pine); border-radius: 50%; position: absolute; top: 0; left: calc(50% - 5px) }
-.minutes span.quiet::after { background: var(--paper) }
-.minutes .run { border-top: 2px solid var(--pine); padding-top: 4px; font-weight: 500 }
-.minutes .run:nth-child(5) { grid-column: span 2 }
-.minutes .run + span { padding-top: 6px; color: var(--fern) }
+
+/* The worked example has its own controls and never writes to the log. */
+.counting { border-top: 1px solid var(--line); margin-top: clamp(40px, 6vw, 88px); padding-top: clamp(40px, 6vw, 88px); align-items: center; break-inside: avoid }
+.counting h3, .guide-head h3 { margin: 0; font: 400 clamp(2.125rem, 3.6vw, 4rem)/1.08 var(--display); letter-spacing: -.03em; text-wrap: balance }
+.counting p { color: var(--fern); margin-top: 16px; font-size: 1.0625rem; line-height: 1.6 }
+#count-reason { color: var(--pine) }
+.example-strip { padding: clamp(20px, 3vw, 40px); background: var(--pine); color: var(--white); break-inside: avoid }
+.example-strip figcaption { display: flex; align-items: baseline; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; color: var(--sage) }
+.example-strip strong { color: var(--white); font-size: clamp(1.125rem, 1.8vw, 1.625rem); font-weight: 500; font-variant-numeric: tabular-nums }
+.minutes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 4px; font-variant-numeric: tabular-nums; text-align: center; margin-block: 36px 24px }
+.minutes span:nth-child(-n+4) { position: relative; padding-top: 24px; font-size: clamp(.9375rem, 1.45vw, 1.25rem) }
+.minutes span:nth-child(-n+4)::before { content: ""; height: 1px; background: var(--line-light); position: absolute; top: 6px; inset-inline: -2px }
+.minutes span:nth-child(-n+4)::after { content: ""; width: 10px; height: 10px; background: var(--yellow); border: 1px solid var(--yellow); border-radius: 50%; position: absolute; top: 0; left: calc(50% - 6px) }
+.minutes span.gap::after { background: var(--pine); border-color: var(--sage) }
+.minutes .first-run, .minutes .second-run { border-top: 2px solid var(--yellow); padding-top: 8px }
+.minutes .first-run { grid-column: span 2 }
+.minutes .no-clip { padding-top: 10px; color: var(--sage) }
+.joined .minutes .first-run { grid-column: 1 / -1 }
+.joined .no-clip, .joined .second-run { display: none }
+.joined .minutes .gap::after { background: var(--yellow); border-color: var(--yellow) }
+#fill-gap { display: inline-flex; align-items: center; gap: 12px; min-height: 44px; text-align: left; font-size: .9375rem }
+#fill-gap:focus-visible { outline-color: var(--yellow) }
+.lever { display: inline-flex; flex: none; align-items: center; height: 24px; width: 44px; padding: 3px; border: 1px solid var(--sage); border-radius: 16px }
+.lever::before { content: ""; height: 16px; width: 16px; background: var(--white); border-radius: 50%; transition: transform var(--transition) }
+[aria-checked="true"] .lever { background: var(--yellow); border-color: var(--yellow) }
+[aria-checked="true"] .lever::before { background: var(--forest); transform: translateX(20px) }
 #inspect { width: 100%; height: 44px; cursor: pointer }
 .scope { margin-bottom: 24px; font-size: .95rem; font-weight: 500 }
 .results-head { display: flex; gap: 36px; justify-content: space-between; align-items: flex-start }
@@ -287,15 +356,27 @@ details[open] { padding-bottom: 24px }
 #frames video { object-fit: contain }
 #frames button:hover img { transform: scale(1.02) }
 #frames figcaption { margin-top: 12px; color: var(--text-light) }
-.guide { margin-top: clamp(48px, 6vw, 96px); padding-top: clamp(48px, 6vw, 96px); border-top: 1px solid var(--line-light); display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, .8fr); gap: 6vw; align-items: center }
-.art { width: 100%; aspect-ratio: 1.45; background: var(--shade) }
+.guide-head {
+  margin-block: clamp(48px, 6vw, 96px) 32px;
+  padding-top: clamp(48px, 6vw, 96px);
+  border-top: 1px solid var(--line-light);
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 12px 32px;
+}
+.guide-head p { color: var(--sage); max-width: 46ch }
+.guide { display: grid; grid-template-columns: minmax(0, 1.24fr) minmax(0, .76fr); gap: 6vw; align-items: center }
+.art { position: relative; width: 100%; aspect-ratio: 1.52; background: var(--shade) }
 .art img { width: 100%; height: 100%; display: block; object-fit: cover; object-position: 86% 45% }
-.guide h3 { font: 400 clamp(2.125rem, 3.5vw, 3.875rem)/1.08 var(--display); margin: 0; letter-spacing: -.03em }
-.guide p { color: var(--sage); margin-top: 12px; max-width: 40ch }
-.caption { margin-top: 32px }
-.caption strong { display: block; font-size: 1.25rem; font-weight: 500 }
-.caption span { font-size: .875rem; color: var(--text-light) }
-.pager { gap: 8px; margin-top: 20px }
+#enlarge { position: absolute; inset: 0; width: 100%; cursor: zoom-in }
+#enlarge .icon { position: absolute; right: 16px; bottom: 16px; width: 44px; height: 44px; padding: 12px; background: var(--forest); color: var(--white); border-radius: 4px }
+#enlarge:hover .icon { background: var(--white); color: var(--pine) }
+.caption strong { display: block; font: 400 clamp(2rem, 3.2vw, 3.625rem)/1.08 var(--display); letter-spacing: -.025em; text-wrap: balance }
+.caption i { display: block; margin-top: 4px; color: var(--sage) }
+#feature { color: var(--text-light); font-size: 1.0625rem; margin-top: 24px; max-width: 38ch }
+.pager { gap: 8px; margin-top: 28px }
 .position { margin-left: 16px; gap: 12px; color: var(--sage); font-size: .875rem; font-variant-numeric: tabular-nums }
 #current { color: var(--white); font-weight: 500 }
 .track { width: clamp(64px, 8vw, 144px); height: 2px; background: var(--line-light) }
@@ -343,6 +424,8 @@ form .actions { margin: 20px 0 12px }
   .instrument figcaption span:last-child { padding-left: 8px }
   #ticks text { font-size: 24px }
   .guide { gap: 4vw }
+  .example-strip { padding: 20px }
+  .minutes { font-size: .875rem }
   .art { aspect-ratio: 1.1 }
   footer .wrap { gap: 20px }
   footer .wrap > span { display: none }
@@ -365,18 +448,27 @@ form .actions { margin: 20px 0 12px }
   .instrument { justify-self: center; width: min(100%, max(292px, 43svh), 540px) }
   .instrument figcaption { margin-top: 8px; line-height: 1.4 }
   .instrument figcaption i { display: none }
-  .prediction { margin-top: 0; width: min(100%, 344px) }
+  .prediction { margin-top: 0; width: min(100%, 308px) }
   .prediction label { font-size: .9375rem }
-  .time-controls { justify-content: center; padding-top: 4px }
-  #guess-value { font-size: 1.625rem; margin-right: 12px }
-  .prediction .actions { margin-top: 16px; justify-content: center }
+  .time-controls { margin-top: 8px }
+  #guess-value { font-size: 1.5rem }
+  .prediction .actions { margin-top: 12px; justify-content: center }
   .pair { grid-template-columns: minmax(0, 1fr); gap: 32px }
   .chapter { margin-bottom: 32px; gap: 12px; font-size: .9375rem }
   .chapter .text-button { gap: 4px; font-size: .875rem }
   .stats dd { font-size: 2.25rem }
   .notebook { margin-top: 0 }
   .gallery-copy { gap: 20px }
+  .guide-head { margin-bottom: 24px }
   .guide { grid-template-columns: minmax(0, 1fr); gap: 24px }
+  .counting { gap: 24px }
+  .counting h3, .guide-head h3 { font-size: 2rem }
+  .example-strip { margin-inline: -8px }
+  .example-strip figcaption { font-size: .875rem }
+  .minutes { margin-block: 24px 16px }
+  .hour-track { gap: 2px }
+  .guesses div + div { margin-top: 16px }
+  #feature { margin-top: 16px }
   .art { aspect-ratio: 1.36 }
   .method .spread { padding-top: 12px }
   .button { min-height: 48px; font-size: 1rem; padding: 12px 20px }
@@ -391,6 +483,9 @@ form .actions { margin: 20px 0 12px }
   .mast-actions { gap: 0 }
   .cover { gap: 16px; padding-block: 24px }
   .instrument figcaption, .minutes { font-size: .8125rem }
+  .prediction label { font-size: .875rem }
+  .example-strip { padding: 16px }
+  .example-strip strong { font-size: 1rem }
   .pager { gap: 4px }
   .chapter { flex-wrap: wrap }
   .chapter .text-button { text-align: left }
@@ -424,7 +519,13 @@ form .actions { margin: 20px 0 12px }
   .lead, .notice, .notes p, .terms, .stats, .notebook, .plot { margin-top: 8px }
   .lead, .dek { font-size: 12pt }
   .notice, .notes p:not(.lead), dd { font-size: 10pt; line-height: 1.4 }
-  .example-strip { print-color-adjust: exact; max-width: 340px; margin-top: 12px }
+  .counting { margin-top: 16px; border: 0 }
+  .counting h3 { font-size: 18pt }
+  .counting p { font-size: 10pt; line-height: 1.4; margin-top: 8px }
+  .example-strip { --yellow: var(--pine); --sage: var(--fern); --line-light: var(--fern); print-color-adjust: exact; max-width: 340px; margin: 12px 0 0; padding: 0; color: var(--pine); background: white }
+  .example-strip strong { color: var(--pine); font-size: 11pt }
+  .minutes { margin: 12px 0 0; gap: 4px }
+  .minutes span.gap::after { background: white }
   .stats dd { font-size: 22pt }
   .plot { padding: 8px 0; print-color-adjust: exact }
   #bars { border-color: var(--pine); height: 120px }
