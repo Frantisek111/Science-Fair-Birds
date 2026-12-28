@@ -35,7 +35,7 @@ function showBird(index) {
   $('latin').textContent = latin;
   $('feature').textContent = t(clueEn, clueCs);
   $('enlarge').setAttribute('aria-label', t('Enlarge AI illustration of a ' + en, 'Zvětšit ilustraci AI – ' + cs));
-  $('current').textContent = '0' + (birdIndex + 1);
+  $('current').textContent = String(birdIndex + 1);
   $('gallery').dataset.bird = birdIndex;
   $('portrait').alt = t('AI illustration of a ' + en, 'Ilustrace AI – ' + cs);
   const src = 'assets/' + file + '.webp';
@@ -44,7 +44,17 @@ function showBird(index) {
     $('portrait').hidden = $('enlarge').hidden = false;
   }
 }
-$('portrait').onerror = () => { $('portrait').hidden = $('enlarge').hidden = true; };
+$('portrait').onerror = () => {
+  $('portrait').hidden = $('enlarge').hidden = $('mark').hidden = true;
+  markBird(false);
+};
+$('portrait').onload = () => { $('mark').hidden = false; };
+function markBird(visible) {
+  $('mark').setAttribute('aria-pressed', String(visible));
+  $('gallery').classList.toggle('marked', visible);
+}
+$('mark').onclick = () => markBird($('mark').getAttribute('aria-pressed') !== 'true');
+$('meet-tit').onclick = () => showBird(1);
 $('enlarge').onclick = () => {
   const image = node('img');
   image.alt = $('portrait').alt;
@@ -60,24 +70,40 @@ document.querySelector('.pager').onkeydown = event => {
   }
 };
 
-function setMenu(open) {
-  $('menu').setAttribute('aria-expanded', String(open));
-  $('navigation').classList.toggle('open', open);
-  if (open) $('navigation').querySelector('a').focus();
-}
-$('menu').onclick = () => setMenu(!$('navigation').classList.contains('open'));
-document.addEventListener('click', event => {
-  if (!event.target.closest('#menu')) setMenu(false);
-});
-document.addEventListener('keydown', event => {
-  if (event.key === 'Escape' && $('navigation').classList.contains('open')) {
-    setMenu(false);
-    $('menu').focus();
+// Use the same section links on the desktop toolbar and compact bottom bar.
+const chapters = Array.from($('navigation').querySelectorAll('a'), link => ({
+  link, section: document.getElementById(link.hash.slice(1))
+}));
+const mast = document.querySelector('.mast');
+let selectedChapter = '';
+let pendingFrame = false;
+function currentChapter() {
+  pendingFrame = false;
+  const line = Math.min(180, window.innerHeight * 0.32);
+  let current = chapters[0];
+  for (const chapter of chapters) {
+    if (chapter.section.getBoundingClientRect().top <= line) current = chapter;
   }
-});
-document.addEventListener('focusin', event => {
-  if (!event.target.closest('.mast')) setMenu(false);
-});
+  mast.classList.toggle('scrolled', window.scrollY > 24);
+  if (selectedChapter === current.section.id) return;
+  selectedChapter = current.section.id;
+  for (const { link } of chapters) {
+    if (link === current.link) link.setAttribute('aria-current', 'location');
+    else link.removeAttribute('aria-current');
+  }
+}
+function scheduleChapter() {
+  if (!pendingFrame) {
+    pendingFrame = true;
+    requestAnimationFrame(currentChapter);
+  }
+}
+window.addEventListener('scroll', scheduleChapter, { passive: true });
+window.addEventListener('resize', scheduleChapter);
+if ('ResizeObserver' in window) {
+  const sizeObserver = new ResizeObserver(scheduleChapter);
+  for (const { section } of chapters) sizeObserver.observe(section);
+}
 
 // A prediction never enters the log or the public summary.
 function clockFace() {
@@ -87,23 +113,23 @@ function clockFace() {
     const mark = document.createElementNS(ns, 'line');
     const major = i % 4 === 0;
     for (const [key, value] of Object.entries({
-      x1: 300, x2: 300, y1: 20, y2: major ? 44 : i % 2 === 0 ? 34 : 29,
+      x1: 300, x2: 300, y1: 21, y2: major ? 40 : i % 2 === 0 ? 33 : 28,
       transform: 'rotate(' + i * 3.75 + ' 300 300)',
-      'stroke-width': major ? 2 : 1, opacity: major ? 1 : 0.6
+      'stroke-width': major ? 2.5 : 1.5, 'stroke-linecap': 'round', opacity: major ? 1 : 0.7
     })) mark.setAttribute(key, value);
     ticks.append(mark);
     if (i % 8 === 0) {
       const label = document.createElementNS(ns, 'text');
       const angle = i * Math.PI / 48;
-      label.setAttribute('x', 300 + 237 * Math.sin(angle));
-      label.setAttribute('y', 300 - 237 * Math.cos(angle));
+      label.setAttribute('x', 300 + 241 * Math.sin(angle));
+      label.setAttribute('y', 300 - 241 * Math.cos(angle));
       label.textContent = hour(i / 4).slice(0, 2);
       ticks.append(label);
     }
   }
 }
 
-// A symbolic day inside the dial. No location, weather or camera time is used.
+// A symbolic day across the cover. No location, weather or camera time is used.
 const skyPalette = [
   ['#111e39', '#44616e'], ['#152747', '#486476'], ['#202f54', '#536c86'],
   ['#323959', '#726b83'], ['#455376', '#d3937b'], ['#61677a', '#f4ab69'],
@@ -116,8 +142,9 @@ const skyPalette = [
 ];
 function illustrateHour(h) {
   const [high, low] = skyPalette[h];
-  $('zenith').setAttribute('stop-color', high);
-  $('horizon').setAttribute('stop-color', low);
+  const lightStyle = $('home').style;
+  lightStyle.setProperty('--zenith', high);
+  lightStyle.setProperty('--horizon', low);
   const sunUp = h >= 6 && h <= 18;
   const phase = ((h + (sunUp ? 0 : 12)) % 24 - 12) * Math.PI / 12;
   const x = 200 + Math.sin(phase) * 142;
@@ -127,7 +154,7 @@ function illustrateHour(h) {
   $('moon').setAttribute('opacity', sunUp ? 0 : 1);
   $('sun').setAttribute('opacity', sunUp ? 1 : 0);
   $('stars').setAttribute('opacity', 1 - light);
-  $('sky').style.setProperty('--forest-light', 0.4 + light * 0.6);
+  lightStyle.setProperty('--forest-light', 0.35 + light * 0.65);
 }
 
 function predictionTracks() {
@@ -157,13 +184,17 @@ function guess() {
   illustrateHour(h);
   compareHours(h);
   $('guess').setAttribute('aria-valuetext', time);
-  if (!report?.rows.length) {
+  const reading = $('dial-result');
+  reading.hidden = !report?.rows.length;
+  if (reading.hidden) {
+    reading.textContent = '';
     $('comparison').textContent = '';
     $('compare-label').textContent = t('Compare predictions', 'Porovnat tipy');
     return;
   }
   $('compare-label').textContent = t('Compare with results', 'Porovnat s výsledky');
   const mean = meanLabel(report.means[h]);
+  reading.textContent = t('Mean visits at this hour · ', 'Průměrný počet návštěv v této hodině · ') + mean;
   let finding = '';
   if (report.peaks.includes(h)) {
     finding = report.peaks.length === 1 ?
@@ -222,9 +253,10 @@ function inspect() {
   const h = Number($('inspect').value);
   const mean = meanLabel(report.means[h]);
   const count = format(report.totals[h]);
+  const peak = report.peaks.includes(h) ? t('  ·  Peak hour', '  ·  Nejrušnější hodina') : '';
   $('inspect').setAttribute('aria-valuetext', interval(h));
   $('hour-readout').value = interval(h) + '  ·  ' +
-    t('Mean ' + mean + '  ·  Total visits ' + count, 'Průměr ' + mean + '  ·  Návštěvy celkem ' + count);
+    t('Mean ' + mean + '  ·  Total visits ' + count, 'Průměr ' + mean + '  ·  Návštěvy celkem ' + count) + peak;
   Array.from($('bars').children).forEach((el, i) => el.classList.toggle('selected', h === i));
 }
 $('inspect').oninput = inspect;
@@ -354,7 +386,7 @@ function clearPrivateData() {
   $('log').close();
   releasePreviews();
   gallery();
-  for (const id of ['peak', 'finding', 'scope', 'total', 'days', 'provisional', 'scale', 'bars', 'hourly', 'daily']) {
+  for (const id of ['dial-result', 'peak', 'finding', 'scope', 'total', 'days', 'provisional', 'scale', 'bars', 'hourly', 'daily']) {
     $(id).replaceChildren();
   }
   $('hour-readout').value = '';
@@ -633,3 +665,4 @@ predictionTracks();
 loadPublished();
 translate();
 document.documentElement.classList.add('js');
+scheduleChapter();
