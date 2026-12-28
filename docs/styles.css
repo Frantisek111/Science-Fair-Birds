@@ -386,6 +386,7 @@ h1 span { display: block }
 #guess { position: absolute; top: 50%; left: 50%; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); scroll-margin-top: 42svh }
 #guess:focus-visible + #clock { outline: 3px solid var(--yellow); outline-offset: 3px; border-radius: 50% }
 .prediction .actions { margin: 0 }
+#compare-short { display: none }
 #hint { color: var(--sage); font-weight: 400 }
 #dial-result { color: var(--white) }
 #play { color: var(--white) }
@@ -865,11 +866,26 @@ form .actions { margin: 20px 0 12px }
   .prediction { gap: 8px }
   .panorama img { bottom: 32%; width: max(106%, min(145vw, 66svh)) }
 }
-@media screen and (max-width: 34em) and (max-height: 37em) {
+@media screen and (max-width: 23.125em), screen and (max-width: 34em) and (max-height: 43.75em) {
+  /* The larger numerals need clear space inside the SVG's 19-unit ticks. */
+  #ticks line { stroke-dasharray: 11 10 }
+  #ticks line[opacity="0.7"] { stroke-dasharray: 7 8 }
+  #hand path + path { stroke-dasharray: 18 10 }
+}
+@media screen and (min-width: 19.0625em) and (max-width: 34em) and (max-height: 39em) {
   .cover { gap: 4px; padding-top: 4px }
   h1 { font-size: 2rem }
+  :lang(cs) h1 { font-size: clamp(1.5625rem, 8vw, 2rem) }
   .instrument figcaption { margin-top: -6px }
-  .prediction { gap: 6px }
+  .prediction { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 8px }
+  .time-controls { gap: 4px }
+  .step { width: 44px; height: 44px }
+  #guess-value { font-size: 1rem }
+  #compare { min-height: 44px; padding: 8px 6px; font-size: .9375rem }
+  #compare .icon { display: none }
+  #compare-short { display: inline }
+  #compare-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+  #hint, #dial-result { grid-column: 1 / -1 }
 }
 @media screen and (max-width: 19em) {
   :root { --dock: 0px; --mast: 0px }
