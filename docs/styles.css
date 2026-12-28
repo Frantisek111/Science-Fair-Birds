@@ -376,7 +376,7 @@ form .actions { margin: 20px 0 12px }
 }
 @media print {
   @page { margin: 15mm }
-  :root { --pine: #16271c; --fern: #2e3930; --paper: white; --white: white; color-scheme: light; font-size: 10pt }
+  :root { --pine: #16271c; --fern: #2e3930; --paper: white; --white: white; background: white; color-scheme: light; font-size: 10pt }
   body, .hero, #gallery, .plot { background: white; color: var(--pine) }
   .interactive, .art, .mast, .hero-foot, .actions, .text-link, .skip, .axis + input, .plot output, .predict, footer, dialog, #gallery, summary::after { display: none !important }
   .wrap { width: 100% }
@@ -387,8 +387,9 @@ form .actions { margin: 20px 0 12px }
   h2 { font-size: 22pt }
   .dek, p { max-width: none }
   .spread, .method .spread { padding-block: 20px }
-  .chapter { margin-bottom: 20px; padding-bottom: 8px }
-  .notes, .plot, .stats, tr, details:not(#table-panel):not(#days-panel) { break-inside: avoid }
+  .chapter { margin-bottom: 20px; padding-bottom: 8px; break-after: avoid }
+  .method, .plot, .stats, tr, details:not(#table-panel):not(#days-panel) { break-inside: avoid }
+  #results:not([hidden]) > details:first-of-type { break-before: page }
   .lead, .notice, .notes p, .terms, .stats, .notebook, .plot { margin-top: 12px }
   .stats dd { font-size: 22pt }
   .plot { padding: 8px 0; print-color-adjust: exact }
@@ -396,7 +397,7 @@ form .actions { margin: 20px 0 12px }
   #bars::after { border-color: var(--line) }
   #bars i, #bars .high i { background: var(--pine) }
   #bars div.selected { background: none }
-  .notes { break-before: auto }
+  h2, summary { break-after: avoid }
   summary { padding: 10px 0; font-size: 12pt }
   .notebook details[open] { padding-bottom: 8px }
   table { margin-bottom: 12px; font-size: 9pt }
