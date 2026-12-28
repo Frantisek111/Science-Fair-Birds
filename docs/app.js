@@ -1,0 +1,458 @@
+'use strict';
+
+const $ = id => document.getElementById(id);
+const { analyse, summarise, csv, snapshot, interval, filenameRecord, hour } = window.Daybreak;
+const exhibit = window.exhibit;
+let language = new URLSearchParams(location.search).get('lang') === 'cs' ? 'cs' : 'en';
+const t = (en, cs) => language === 'cs' ? cs : en;
+const copy = [...document.querySelectorAll('[data-cs]')].map(el => [el, el.textContent]);
+const format = (n, digits = 0) => new Intl.NumberFormat(language, {
+  maximumFractionDigits: digits, minimumFractionDigits: digits
+}).format(n);
+function node(tag, value) {
+  const item = document.createElement(tag);
+  if (value !== undefined) item.textContent = value;
+  return item;
+}
+
+const birds = [
+  ['robin', 'European robin', 'Červenka obecná', 'Erithacus rubecula'],
+  ['blue-tit', 'Eurasian blue tit', 'Sýkora modřinka', 'Cyanistes caeruleus'],
+  ['woodpecker', 'Great spotted woodpecker', 'Strakapoud velký', 'Dendrocopos major']
+];
+let birdIndex = 0;
+function showBird(index) {
+  birdIndex = (index + birds.length) % birds.length;
+  const [file, en, cs, latin] = birds[birdIndex];
+  $('bird').textContent = t(en, cs);
+  $('latin').textContent = latin;
+  $('current').textContent = '0' + (birdIndex + 1);
+  $('home').dataset.bird = birdIndex;
+  $('portrait').alt = t('AI illustration of a ' + en, 'Ilustrace AI – ' + cs);
+  const src = 'assets/' + file + '.png';
+  if ($('portrait').getAttribute('src') !== src) {
+    $('portrait').src = src;
+    $('portrait').hidden = false;
+  }
+}
+$('portrait').onerror = () => { $('portrait').hidden = true; };
+$('prev').onclick = () => showBird(birdIndex - 1);
+$('next').onclick = () => showBird(birdIndex + 1);
+document.querySelector('.pager').onkeydown = event => {
+  if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+    event.preventDefault();
+    showBird(birdIndex + (event.key === 'ArrowLeft' ? -1 : 1));
+  }
+};
+
+function setMenu(open) {
+  $('menu').setAttribute('aria-expanded', String(open));
+  $('navigation').classList.toggle('open', open);
+  if (open) $('navigation').querySelector('a').focus();
+}
+$('menu').onclick = () => setMenu(!$('navigation').classList.contains('open'));
+document.addEventListener('click', event => {
+  if (!event.target.closest('#menu')) setMenu(false);
+});
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && $('navigation').classList.contains('open')) {
+    setMenu(false);
+    $('menu').focus();
+  }
+});
+document.addEventListener('focusin', event => {
+  if (!event.target.closest('.mast')) setMenu(false);
+});
+
+// A prediction never enters the log or the public summary.
+function clockFace() {
+  const ns = 'http://www.w3.org/2000/svg';
+  for (let i = 0; i < 96; i++) {
+    const mark = document.createElementNS(ns, 'line');
+    for (const [key, value] of Object.entries({
+      x1: 150, x2: 150, y1: 20, y2: i % 4 === 0 ? 34 : 26,
+      transform: 'rotate(' + i * 3.75 + ' 150 150)', opacity: i % 4 === 0 ? 1 : 0.35
+    })) mark.setAttribute(key, value);
+    $('ticks').append(mark);
+    if (i % 12 === 0) {
+      const label = document.createElementNS(ns, 'text');
+      const angle = i * Math.PI / 48;
+      label.setAttribute('x', 150 + 94 * Math.sin(angle));
+      label.setAttribute('y', 150 - 94 * Math.cos(angle));
+      label.textContent = hour(i / 4).slice(0, 2);
+      $('ticks').append(label);
+    }
+  }
+}
+function guess() {
+  const h = Number($('guess').value);
+  $('hand').setAttribute('transform', 'rotate(' + h * 15 + ' 150 150)');
+  $('guess-value').value = hour(h);
+  $('guess').setAttribute('aria-valuetext', interval(h));
+}
+$('guess').oninput = guess;
+
+let report;
+let local = false;
+function inspect() {
+  if (!report?.rows.length) return;
+  const h = Number($('inspect').value);
+  const mean = format(report.means[h], 2);
+  const count = format(report.totals[h]);
+  $('inspect').setAttribute('aria-valuetext', interval(h));
+  $('hour-readout').value = interval(h) + '  ·  ' +
+    t('Mean ' + mean + '  ·  Total visits ' + count, 'Průměr ' + mean + '  ·  Návštěvy celkem ' + count);
+  Array.from($('bars').children).forEach((el, i) => el.classList.toggle('selected', h === i));
+}
+$('inspect').oninput = inspect;
+function rowOf(values) {
+  const row = node('tr');
+  const label = node('th', values[0]);
+  label.scope = 'row';
+  row.append(label, ...values.slice(1).map(value => node('td', value)));
+  return row;
+}
+function renderTables() {
+  const max = Math.max(1, ...report.totals);
+  $('hourly').replaceChildren();
+  $('daily').replaceChildren();
+  $('bars').replaceChildren();
+  report.totals.forEach((value, i) => {
+    const slot = node('div');
+    const bar = node('i');
+    bar.style.height = (100 * value / max) + '%';
+    slot.append(bar);
+    slot.onclick = () => {
+      $('inspect').value = i;
+      inspect();
+    };
+    const row = rowOf([interval(i), format(value), format(report.means[i], 2), format(report.active[i])]);
+    if (report.peaks.includes(i)) {
+      slot.className = 'high';
+      row.className = 'high';
+    }
+    $('bars').append(slot);
+    $('hourly').append(row);
+  });
+  report.rows.forEach((values, i) => {
+    const high = Math.max(...values);
+    const hours = values.flatMap((v, h) => v === high ? [hour(h)] : []);
+    const busiest = high ? (hours.length === 24 ? t('All hours', 'Všechny hodiny') : hours.join(', ')) : '—';
+    $('daily').append(rowOf([i + 1, format(values.reduce((a, b) => a + b, 0)), busiest]));
+  });
+  inspect();
+}
+function renderResults() {
+  const hasData = Boolean(report?.rows.length);
+  $('results').hidden = !hasData;
+  $('planning').hidden = hasData;
+  $('activity').setAttribute('aria-labelledby', hasData ? 'peak' : 'activity-title');
+  if (!hasData) {
+    if (!report) $('empty').textContent = t('The published counts could not be read. You can still add a local log.', 'Zveřejněná data nelze přečíst. Můžeš vložit místní záznamy.');
+    return;
+  }
+  const { visits, peaks, means, rows } = report;
+  $('total').textContent = format(visits);
+  $('days').textContent = format(rows.length);
+  $('scope').textContent = local ? t('Private results in this tab', 'Soukromé výsledky v této kartě') :
+    t('Published observations', 'Zveřejněná pozorování');
+  $('reset').hidden = !local;
+  $('summary').hidden = !local;
+  const peak = peaks[0];
+  const mean = peaks.length ? format(means[peak], 2) : '';
+  if (!visits) {
+    $('peak').textContent = t('No recorded visits', 'Žádné zaznamenané návštěvy');
+    $('finding').textContent = t('All observed hours were quiet. There is no busiest hour.', 'Ve všech sledovaných hodinách byl klid. Žádná hodina nebyla nejrušnější.');
+  } else {
+    const tied = peaks.length > 1;
+    const label = peaks.length === 24 ? t('All hours', 'Všechny hodiny') : peaks.map(interval).join(', ');
+    $('peak').textContent = tied ? t('A tie for first', 'Shoda na prvním místě') : label;
+    const result = t('The highest average was ' + mean + ' visits in an hour.', 'Nejvyšší průměrný počet návštěv za hodinu byl ' + mean + '.');
+    $('finding').textContent = (tied ? label + '. ' : '') + result + ' ' + (peak === 7 && !tied ?
+      t('That matches my 07:00 prediction.', 'To odpovídá mému tipu na 07:00.') :
+      peaks.includes(7) ? t('My 07:00 prediction shared the lead.', 'Můj tip na 07:00 je mezi nejrušnějšími hodinami.') :
+        t('I had predicted 07:00.', 'Můj původní tip byl 07:00.'));
+  }
+  $('provisional').textContent = (rows.length < 14 ? t('Early results. ', 'Průběžné výsledky. ') : '') +
+    t('Each hour uses the same ' + rows.length + '-day sample. These counts describe visits. A returning bird may account for several of them.',
+      'Počet úplných dnů pro každou hodinu je ' + rows.length + '. Jeden pták se může vrátit a přispět k více návštěvám.');
+  renderTables();
+}
+function loadPublished() {
+  local = false;
+  try { report = summarise(exhibit?.snapshot); }
+  catch { report = null; }
+  $('inspect').value = report?.peaks[0] ?? 7;
+  renderResults();
+}
+
+function download(name, text, type) {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const link = node('a');
+  link.href = url;
+  link.download = name;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
+}
+$('export').onclick = () => download('daybreak-tables.csv', csv(report), 'text/csv;charset=utf-8');
+$('summary').onclick = () => download('daybreak-summary.json', snapshot(report), 'application/json');
+$('reset').onclick = () => {
+  loadPublished();
+  $('open-log').focus();
+};
+$('open-log').onclick = () => $('log').showModal();
+document.querySelectorAll('.dismiss').forEach(button => {
+  button.onclick = () => button.closest('dialog').close();
+});
+
+const entries = $('entries');
+const messages = {
+  format: ['Use YYYY-MM-DD followed by times or 0.', 'Zadej RRRR-MM-DD a časy nebo 0.'],
+  date: ['Check the calendar date.', 'Zkontroluj datum.'],
+  time: ['Use local 24-hour times such as 07:25 or 07:25:10.', 'Zadej místní čas ve formátu 07:25 nebo 07:25:10.'],
+  conflict: ['A day with visits cannot also be marked 0.', 'Den s návštěvou nemůže mít také označení 0.'],
+  empty: ['Add at least one full day.', 'Přidej alespoň jeden celý den.'],
+  size: ['Use a log up to 2 MB and 366 days.', 'Použij deník do 2 MB a 366 dnů.'],
+  file: ['Choose a readable TXT or CSV file.', 'Vyber čitelný soubor TXT nebo CSV.'],
+  check: ['Confirm that all days were complete.', 'Potvrď, že všechny dny byly úplné.']
+};
+let dirty = false;
+function changed() {
+  $('problem').textContent = '';
+  $('feedback').textContent = '';
+  $('complete').checked = false;
+  dirty = Boolean(entries.value.trim());
+}
+entries.oninput = changed;
+window.addEventListener('beforeunload', event => {
+  if (dirty) {
+    event.preventDefault();
+    event.returnValue = true;
+  }
+});
+function fail(error) {
+  const { line, message } = error;
+  $('problem').textContent = (line ? t('Line ', 'Řádek ') + line + '. ' : '') +
+    t(...(messages[message] || messages.format));
+  if (message === 'check') {
+    $('complete').focus();
+  } else {
+    entries.focus();
+    if (line) {
+      const rows = entries.value.split('\n');
+      const start = rows.slice(0, line - 1).reduce((sum, row) => sum + row.length + 1, 0);
+      entries.setSelectionRange(start, start + rows[line - 1].length);
+    }
+  }
+}
+function appendLog(text) {
+  const next = [entries.value.trim(), text.trim()].filter(Boolean).join('\n');
+  if (next.length > entries.maxLength) throw Error('size');
+  entries.value = next;
+  changed();
+}
+$('load-text').onclick = () => $('text-file').click();
+$('text-file').onchange = async event => {
+  const file = event.target.files[0];
+  event.target.value = '';
+  if (!file) return;
+  if (file.size > 2000000) return fail(Error('size'));
+  if (!/\.(csv|txt)$/i.test(file.name)) return fail(Error('file'));
+  try {
+    const input = (await file.text()).trim().replace(/^(date[,;\t]time|timestamp)\r?\n/i, '');
+    if (!input) throw Error('empty');
+    appendLog(input);
+    $('feedback').textContent = t('File added. Review the times before calculating.', 'Soubor byl přidán. Před výpočtem zkontroluj časy.');
+  } catch (error) { fail(messages[error.message] ? error : Error('file')); }
+};
+$('load-clips').onclick = () => $('clip-files').click();
+$('clip-files').onchange = event => {
+  const files = Array.from(event.target.files);
+  event.target.value = '';
+  const found = files.map(file => filenameRecord(file.name)).filter(Boolean).sort();
+  const skipped = files.length - found.length;
+  try {
+    if (found.length) appendLog(found.join('\n'));
+    $('feedback').textContent = t(
+      'Suggested times ' + found.length + '. Skipped files ' + skipped + '. Check the times in Moments and enter missing ones by hand.',
+      'Navržené časy ' + found.length + '. Přeskočené soubory ' + skipped + '. Zkontroluj časy v aplikaci Moment a doplň chybějící údaje.'
+    );
+  } catch (error) { fail(error); }
+};
+$('records').onsubmit = event => {
+  event.preventDefault();
+  try {
+    const next = analyse(entries.value);
+    if (!$('complete').checked) return fail(Error('check'));
+    report = next;
+    local = true;
+    $('problem').textContent = '';
+    $('inspect').value = next.peaks[0] ?? 7;
+    renderResults();
+    $('log').close();
+    $('peak').focus({ preventScroll: true });
+    $('activity').scrollIntoView();
+  } catch (error) { fail(error); }
+};
+$('save-log').onclick = () => {
+  if (!entries.value.trim()) return fail(Error('empty'));
+  download('daybreak-private.txt', entries.value, 'text/plain;charset=utf-8');
+  dirty = false;
+  $('feedback').textContent = t('Keep this private log off the public site.', 'Tento soukromý deník nepatří na veřejný web.');
+};
+
+// Media stays separate from counts, even when a file contains a readable timestamp.
+let previews = [];
+let skippedMedia = 0;
+const mediaType = /^(image\/(jpeg|webp|png)|video\/(mp4|webm))$/;
+const approved = path => typeof path === 'string' && /^assets\/[a-zA-Z0-9_-]+\.(?:png|webp|jpe?g|mp4|vtt)$/.test(path);
+function releasePreviews() {
+  for (const file of previews) URL.revokeObjectURL(file.src);
+  previews = [];
+  skippedMedia = 0;
+}
+function videoPlayer(src) {
+  const video = node('video');
+  video.src = src;
+  video.controls = true;
+  video.preload = 'metadata';
+  video.playsInline = true;
+  video.muted = true;
+  return video;
+}
+function view(title, media) {
+  $('viewer-title').textContent = title;
+  $('view').replaceChildren(media);
+  $('viewer').showModal();
+}
+$('viewer').onclose = () => $('view').replaceChildren();
+function gallery() {
+  const publicPhotos = (exhibit?.photos || []).filter(p => approved(p.src) && p.en && p.cs);
+  const items = [...publicPhotos, ...previews];
+  const status = $('gallery-status');
+  $('forget').hidden = !previews.length && !skippedMedia;
+  $('frames').replaceChildren();
+  if (previews.length) {
+    status.textContent = t('Only you can see your local previews here.', 'Místní náhledy vidíš jen ty.');
+  } else if (publicPhotos.length) {
+    status.textContent = t('Selected observations from my Birdfy feeder.', 'Vybraná pozorování z mého krmítka Birdfy.');
+  } else {
+    status.textContent = t('There are no feeder photos here yet. The opening illustrations are separate from the observations.',
+      'Zatím tu nejsou snímky z krmítka. Úvodní ilustrace nejsou součástí pozorování.');
+  }
+  if (skippedMedia) status.textContent += t(
+    ' Skipped ' + skippedMedia + '. Choose up to 12 JPG, PNG, WebP, MP4 or WebM files.',
+    ' Přeskočeno ' + skippedMedia + '. Vyber až 12 souborů JPG, PNG, WebP, MP4 nebo WebM.'
+  );
+  for (const item of items) {
+    const figure = node('figure');
+    const label = t(item.en, item.cs);
+    const media = item.video ? videoPlayer(item.src) : node('img');
+    media.onerror = () => {
+      figure.replaceChildren(node('p', t('This file cannot be shown in this browser.', 'Tento soubor nelze v prohlížeči zobrazit.')));
+    };
+    if (item.video) {
+      media.setAttribute('aria-label', label);
+      figure.append(media);
+    } else {
+      media.alt = label;
+      media.loading = 'lazy';
+      media.width = 800;
+      media.height = 500;
+      media.src = item.src;
+      const button = node('button');
+      button.type = 'button';
+      button.append(media);
+      button.onclick = () => view(label, media.cloneNode());
+      figure.append(button);
+    }
+    figure.append(node('figcaption', label));
+    $('frames').append(figure);
+  }
+}
+$('choose').onclick = () => $('media').click();
+$('media').onchange = event => {
+  const files = Array.from(event.target.files);
+  event.target.value = '';
+  if (!files.length) return;
+  releasePreviews();
+  for (const file of files) {
+    if (previews.length >= 12 || !mediaType.test(file.type)) {
+      skippedMedia++;
+      continue;
+    }
+    const number = previews.length + 1;
+    previews.push({ src: URL.createObjectURL(file), video: file.type.startsWith('video/'),
+      en: 'Private preview ' + number, cs: 'Soukromý náhled ' + number });
+  }
+  gallery();
+};
+$('forget').onclick = () => {
+  releasePreviews();
+  gallery();
+  $('choose').focus();
+};
+const film = exhibit?.film;
+if (film && [film.src, film.en, film.cs].every(approved)) {
+  $('play').hidden = false;
+  $('play').onclick = () => {
+    const player = videoPlayer(film.src);
+    player.muted = false;
+    for (const lang of ['en', 'cs']) {
+      const track = node('track');
+      track.kind = 'captions';
+      track.label = lang === 'en' ? 'English' : 'Čeština';
+      track.srclang = lang;
+      track.src = film[lang];
+      track.default = language === lang;
+      player.append(track);
+    }
+    view(t('Daybreak trailer', 'Upoutávka Daybreak'), player);
+    player.play().catch(() => { /* The native play control remains available. */ });
+  };
+}
+
+function translate() {
+  document.documentElement.lang = language;
+  document.title = t('Daybreak — When do birds visit?', 'Daybreak — Kdy ptáci přilétají?');
+  for (const [el, en] of copy) el.textContent = t(en, el.dataset.cs);
+  for (const lang of ['en', 'cs']) $(lang).setAttribute('aria-pressed', String(lang === language));
+  $('navigation').setAttribute('aria-label', t('Main', 'Hlavní navigace'));
+  document.querySelector('.language').setAttribute('aria-label', t('Language', 'Jazyk'));
+  $('prev').setAttribute('aria-label', t('Previous illustration', 'Předchozí ilustrace'));
+  $('next').setAttribute('aria-label', t('Next illustration', 'Další ilustrace'));
+  $('inspect').setAttribute('aria-label', t('Inspect an hour', 'Vybrat hodinu'));
+  document.querySelectorAll('.dismiss').forEach(button => button.setAttribute('aria-label', t('Close', 'Zavřít')));
+  $('problem').textContent = '';
+  $('feedback').textContent = '';
+  showBird(birdIndex);
+  guess();
+  renderResults();
+  gallery();
+}
+for (const lang of ['en', 'cs']) {
+  $(lang).onclick = () => {
+    language = lang;
+    const url = new URL(location.href);
+    url.searchParams.set('lang', lang);
+    if (url.protocol !== 'file:') history.replaceState(null, '', url);
+    translate();
+  };
+}
+
+let folded = [];
+$('print').onclick = () => window.print();
+window.addEventListener('beforeprint', () => {
+  folded = [...document.querySelectorAll('main details:not([open])')];
+  for (const item of folded) item.open = true;
+});
+window.addEventListener('afterprint', () => {
+  for (const item of folded) item.open = false;
+});
+
+clockFace();
+loadPublished();
+translate();
+document.documentElement.classList.add('js');
