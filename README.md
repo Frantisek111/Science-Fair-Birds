@@ -2,7 +2,7 @@
 
 **When do birds visit?** An English and Czech science fair project comparing the busiest hours at one Birdfy feeder. The study is ready for its first verified observation. The three opening bird portraits are labelled AI artwork.
 
-[Read the English study and presentation guide](STUDY.md) · [Open the site source](docs/index.html) · [GitHub Pages settings](https://github.com/Frantisek111/Science-Fair-Birds/settings/pages)
+[Open Daybreak in English](https://frantisek111.github.io/Science-Fair-Birds/) · [Otevřít česky](https://frantisek111.github.io/Science-Fair-Birds/?lang=cs) · [Study and presentation guide](STUDY.md)
 
 ![Desktop preview of Daybreak with a European robin](preview.jpg)
 
@@ -29,7 +29,7 @@ The [Birdfy app guide](https://support.birdfy.com/birdfy-app/introduction-birdfy
 
 In [Settings → Pages](https://github.com/Frantisek111/Science-Fair-Birds/settings/pages), choose **Deploy from a branch**, select the reviewed branch that contains this site, choose **/docs** and click **Save**. While the Indy session is open, use `indy/start/session` after the reviewed files arrive. For long-term hosting, select `main` after the project owner finishes the session and merges the pull request. Confirm the green deployment status and use **Visit site**. The expected address is [frantisek111.github.io/Science-Fair-Birds/](https://frantisek111.github.io/Science-Fair-Birds/).
 
-GitHub Pages can expose site files publicly even with a private repository. [Check plan support](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages) if the option is missing. Keep the repository private. The offline version does not require Pages.
+Treat this repository and the website as public. A folder outside `docs` can still be visible on GitHub. Keep all personal notes and camera files outside the repository. [GitHub’s plan requirements](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages) apply if the repository becomes private. The offline version does not require Pages.
 
 ## Updating the reviewed public results
 

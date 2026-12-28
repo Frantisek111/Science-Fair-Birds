@@ -29,3 +29,7 @@ The second spread pairs the proposed hour with a visitor's interactive 24-hour c
 - Spacing follows a 4 px rhythm, with 44 px minimum targets, a 6 px radius for fields, round arrows and a single pill for the primary action.
 - Prefer native scrolling with a short transition on an explicit action. Respect reduced motion. No autoplay, scroll hijacking, WebGL, remote scripts or package installation. Keep keyboard navigation and a readable first frame even if JavaScript fails.
 - Use native HTML controls and simple custom symbols. Omit third-party component registries and motion libraries to keep the private analysis offline. Avoid filler metrics, placeholder video frames, and empty dashboard cards.
+
+## Design references
+
+[Anthropic’s frontend-design skill](https://github.com/anthropics/skills/tree/719bc4d770751e89b8937629f83a2f87bcdef070/skills/frontend-design) informed the visual hierarchy and the choice to lead with one bird and a research question. [Vercel’s web-design-guidelines skill](https://github.com/vercel-labs/agent-skills/tree/18e8440f8e9eebe072fe1617bf19af957e942a97/skills/web-design-guidelines) informed the keyboard, focus, form, responsive and reduced-motion review. Both are authoring references. The exhibit loads neither tool.
