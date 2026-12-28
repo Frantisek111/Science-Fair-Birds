@@ -24,7 +24,7 @@ The key screen pairs a large question and a time choice with a blue tit about to
 
 ```text
 Regular width                                   Compact width
-Daybreak   Five chapter links   EN CS           Daybreak      EN CS
+Daybreak  Five links  Present  EN CS            Daybreak  Present  EN CS
                                                 Question
 Question                Clock and bird          Clock and bird
 Study in one sentence   Woodland and sky        Illustration caption
@@ -84,3 +84,13 @@ Inspect the picture behind individual clock numbers. A long tick crossed the edg
 - The coordinated change in the sky and woodland is the one expressive movement. It follows the selected hour. With reduced motion it is immediate. Navigation is the only layer that can use backdrop blur. Use solid material with reduced transparency or increased contrast. See [motion.md › Best practices](https://github.com/dickwu/apple-design-skill/blob/1a49b2289d23e34be196334786c8d176827586a5/references/hig/motion.md#best-practices) and [materials.md › Liquid Glass](https://github.com/dickwu/apple-design-skill/blob/1a49b2289d23e34be196334786c8d176827586a5/references/hig/materials.md#liquid-glass).
 - The two time scales become an hourly chart when a complete day is available. The readout, actual table headings and tied peaks need to be understandable without colour. The visitor can inspect a different hour without changing any record. See [charting-data.md › Designing effective charts](https://github.com/dickwu/apple-design-skill/blob/1a49b2289d23e34be196334786c8d176827586a5/references/hig/charting-data.md#designing-effective-charts).
 - The extra clip at 09:01 is an isolated example. The report always prints the three-clip baseline. Keep raw times and private media in the local tab. The [study guide](STUDY.md) gives the full rules. See the [artwork and type credits](docs/assets/credits.md) for illustration provenance.
+
+## Presenting to a room
+
+The website serves two situations. A visitor can take their time with the clock, method and tables. A student at the front of a classroom needs one question at a time and control over when to reveal the answer. **Present** opens a full-window browser dialog with four scenes. The cover and report stay in place behind it. The top close button, Escape and the final checkmark end the presentation. If the class has voted, the student can cancel the request to clear the votes. This adapts [modality.md › Best practices](https://github.com/dickwu/apple-design-skill/blob/1a49b2289d23e34be196334786c8d176827586a5/references/hig/modality.md#best-practices).
+
+On a projector, keep the question on the left. The robin, woodpecker and blue tit face the text. On a phone, place the portrait above the question. The artwork carries its own credit. Use the existing locally stored pictures. Each reveal waits for a tap or keypress and remains readable with motion turned off.
+
+The bottom control shows four labelled stops at regular widths. Short screens and compact widths use the same four targets with accessible names and a mark for the current stop. The hour picker pairs a native range with a large interval and two buttons. Each tick samples the existing cover palette. See [page-controls.md › Best practices](https://github.com/dickwu/apple-design-skill/blob/1a49b2289d23e34be196334786c8d176827586a5/references/hig/page-controls.md#best-practices) and [sliders.md › Best practices](https://github.com/dickwu/apple-design-skill/blob/1a49b2289d23e34be196334786c8d176827586a5/references/hig/sliders.md#best-practices).
+
+Show predictions and observations in different scenes. Give each chart its unit and let the presenter read each of the 24 hours. An empty poll has no favourite. A missing study has no result. A verified quiet day still contributes to the denominator. Selecting a measured hour reveals how often it led on individual days, including ties. The chart for a private log requires an explicit reveal each time the presentation opens. The [presentation script](STUDY.md#presentation) gives the student a short version to practise.

@@ -9,9 +9,11 @@
   <title>Birds by the hour · Daybreak</title>
   <link rel="icon" href="assets/icon.svg">
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="presentation.css">
   <script defer src="analysis.js"></script>
   <script defer src="observations.js"></script>
   <script defer src="app.js"></script>
+  <script defer src="presentation.js"></script>
 </head>
 <body>
   <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -29,6 +31,9 @@
     <symbol id="gallery-icon" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="4"/><circle cx="8" cy="9" r="1.5"/><path d="m3 17 4-3 4 3 5-6 6 6"/></symbol>
     <symbol id="marker-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v5m0 10v5M2 12h5m10 0h5"/></symbol>
     <symbol id="print-icon" viewBox="0 0 24 24"><path d="M6 8V3h12v5M6 17H3V8h18v9h-3M6 14h12v7H6zM17 11h1"/></symbol>
+    <symbol id="easel" viewBox="0 0 24 24"><path d="M2 4h20M4 4v12h16V4M12 16v3m-5 2 5-2 5 2"/><path d="m10 7.5 4 2.5-4 2.5z"/></symbol>
+    <symbol id="undo" viewBox="0 0 24 24"><path d="m9 4-6 6 6 6M3 10h11a6 6 0 0 1 6 6v3"/></symbol>
+    <symbol id="done" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
   </svg>
   <a class="skip" href="#activity" data-cs="Přejít na pozorování">Skip to observations</a>
   <header class="mast">
@@ -41,9 +46,14 @@
         <a href="#counting"><svg class="icon" aria-hidden="true"><use href="#count-icon"/></svg><span class="wide" data-cs="Příklad">Try counting</span><span class="compact" data-cs="Příklad">Count</span></a>
         <a href="#gallery"><svg class="icon" aria-hidden="true"><use href="#gallery-icon"/></svg><span data-cs="Galerie">Gallery</span></a>
       </nav>
-      <div class="language interactive" role="group" aria-label="Language">
-        <button type="button" lang="en" aria-label="English" aria-pressed="true" id="en">EN</button>
-        <button type="button" lang="cs" aria-label="Čeština" aria-pressed="false" id="cs">CS</button>
+      <div class="journal-tools interactive">
+        <button type="button" id="present" aria-haspopup="dialog" aria-controls="presentation" hidden>
+          <svg class="icon" aria-hidden="true"><use href="#easel"/></svg><span data-cs="Promítat">Present</span>
+        </button>
+        <div class="language" role="group" aria-label="Language">
+          <button type="button" lang="en" aria-label="English" aria-pressed="true" id="en">EN</button>
+          <button type="button" lang="cs" aria-label="Čeština" aria-pressed="false" id="cs">CS</button>
+        </div>
       </div>
     </div>
   </header>
@@ -55,7 +65,7 @@
       <div class="cover wrap">
         <div class="intro">
           <h1 id="question"><span data-cs="Ptáci hodinu">Birds by</span> <span data-cs="po hodině">the hour</span></h1>
-          <p class="dek" data-cs="Kdy je u krmítka Birdfy nejrušněji? Návštěvy budu počítat 14 dní.">When is my Birdfy feeder busiest? I’ll count visits for 14 days.</p>
+          <p class="dek"><span data-cs="Kdy je u krmítka Birdfy nejrušněji?">When is my Birdfy feeder busiest?</span> <span id="study-coverage">I’ll count visits for 14 days.</span></p>
         </div>
         <figure class="instrument">
           <div class="dial">
@@ -173,9 +183,10 @@
               <div id="scale" aria-hidden="true"></div>
               <div id="bars" aria-hidden="true"></div>
               <div class="axis" aria-hidden="true"><span>00</span><span>04</span><span>08</span><span>12</span><span>16</span><span>20</span><span>24</span></div>
-              <input type="range" min="0" max="23" value="7" id="inspect" name="inspect" aria-label="Inspect an hour">
+              <input type="range" min="0" max="23" value="7" id="inspect" name="inspect" aria-label="Inspect an hour" aria-describedby="daily-pattern">
             </div>
             <output id="hour-readout" for="inspect"></output>
+            <p class="interactive" id="daily-pattern"></p>
           </figure>
           <div class="actions">
             <button type="button" class="button forest" id="export"><svg class="icon" aria-hidden="true"><use href="#download"/></svg><span data-cs="Stáhnout tabulky CSV">Download tables (CSV)</span></button>
@@ -320,6 +331,97 @@
       <a href="#home"><span data-cs="Nahoru">Back to top</span><svg class="icon up" aria-hidden="true"><use href="#arrow"/></svg></a>
     </div>
   </footer>
+
+  <dialog id="presentation" aria-labelledby="show-name">
+    <div class="show-top wrap">
+      <div class="brand"><img src="assets/icon.svg" width="32" height="32" alt=""><span id="show-name" data-cs="Ptáci hodinu po hodině">Birds by the hour</span></div>
+      <button id="end-show" type="button" class="step"><svg class="icon" aria-hidden="true"><use href="#close"/></svg></button>
+    </div>
+    <div id="show-scroll">
+      <div class="show-scene">
+        <figure id="show-art">
+          <img id="show-picture" alt="">
+          <figcaption class="wrap" id="show-credit"></figcaption>
+        </figure>
+        <div class="show-spread wrap">
+          <div class="show-copy">
+            <section id="vote-scene">
+              <p class="scene-name" data-cs="Hlasování publika">Audience vote</p>
+              <h2 tabindex="-1" data-cs="Kdy je u krmítka nejrušněji?">When is my feeder busiest?</h2>
+              <div class="vote-picker">
+                <div class="vote-stepper">
+                  <button class="step" type="button" id="vote-earlier"><svg class="icon back" aria-hidden="true"><use href="#chevron"/></svg></button>
+                  <output id="vote-time" for="vote-hour"></output>
+                  <button class="step" type="button" id="vote-later"><svg class="icon" aria-hidden="true"><use href="#chevron"/></svg></button>
+                </div>
+                <div class="daylight">
+                  <div id="daylight-ticks" aria-hidden="true"></div>
+                  <input type="range" min="0" max="23" value="12" id="vote-hour">
+                </div>
+              </div>
+              <div class="ballot">
+                <button class="button gold" type="button" id="cast-vote" aria-describedby="vote-time" data-cs="Hlasovat">Cast vote</button>
+                <span id="vote-count" role="status" aria-atomic="true"></span>
+                <button class="text-button" type="button" id="undo-vote" hidden>
+                  <svg class="icon" aria-hidden="true"><use href="#undo"/></svg><span data-cs="Zpět">Undo</span>
+                </button>
+              </div>
+              <small data-cs="Hlasujte postupně na tomto zařízení. Po zavření prezentace hlasy zmizí.">Take turns on this device. Closing the presentation clears the votes.</small>
+            </section>
+            <section id="puzzle-scene" hidden>
+              <p class="scene-name" data-cs="Příklad se třemi klipy">Three practice clips</p>
+              <h2 tabindex="-1" data-cs="Kolik návštěv vidíš?">How many visits?</h2>
+              <p class="show-lead" data-cs="Návštěvy od sebe dělí celá minuta bez záznamu ptáka.">A full minute without a bird clip separates visits.</p>
+              <div class="clip-sequence" aria-hidden="true">
+                <span>08:59</span><span>09:00</span><span class="blank">09:01</span><span>09:02</span>
+              </div>
+              <p class="spoken" data-cs="Klipy v 08:59 a 09:00, mezera v 09:01 a klip v 09:02.">Clips at 08:59 and 09:00, a gap at 09:01 and a clip at 09:02.</p>
+              <div id="answers" role="group">
+                <button type="button" value="1" data-cs="1 návštěva">1 visit</button>
+                <button type="button" value="2" data-cs="2 návštěvy">2 visits</button>
+                <button type="button" value="3" data-cs="3 návštěvy">3 visits</button>
+              </div>
+              <p id="explain-answer" role="status" aria-atomic="true"></p>
+            </section>
+            <section id="predictions-scene" hidden>
+              <p class="scene-name" data-cs="Moje předpověď">My prediction</p>
+              <h2 tabindex="-1" data-cs="Tipuji sedmou ráno">I picked 7 am</h2>
+              <p class="show-lead" data-cs="Po noci budou mít ptáci nejspíš hlad. Nejvíc návštěv čekám mezi 07:00 a 08:00.">I think the birds will be hungry after a night without food. I expect the most visits between 07:00 and 08:00.</p>
+              <p class="show-note" id="vote-finding"></p>
+              <button type="button" id="return-to-vote" class="text-button"><svg class="icon back" aria-hidden="true"><use href="#arrow"/></svg><span data-cs="Zpět k hlasování">Back to voting</span></button>
+            </section>
+            <section id="evidence-scene" hidden>
+              <p class="scene-name" id="evidence-source"></p>
+              <h2 id="evidence-title" tabindex="-1"></h2>
+              <p class="show-lead" id="evidence-main"></p>
+              <p class="show-note" id="evidence-note"></p>
+              <button class="button gold" id="reveal-local" type="button" hidden data-cs="Ukázat souhrn">Show summary</button>
+            </section>
+          </div>
+          <figure id="show-plot" hidden>
+            <figcaption id="show-metric"></figcaption>
+            <div class="show-chart">
+              <div id="show-scale" aria-hidden="true"></div>
+              <div id="show-bars" aria-hidden="true"></div>
+              <div class="day-axis" aria-hidden="true"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>
+              <input type="range" id="show-hour" min="0" max="23" value="7" aria-describedby="show-metric">
+            </div>
+            <output id="show-reading" for="show-hour"></output>
+          </figure>
+        </div>
+      </div>
+    </div>
+    <div class="show-bottom wrap">
+      <button id="show-back" type="button" class="step"><svg class="icon back" aria-hidden="true"><use href="#arrow"/></svg></button>
+      <div id="show-position" role="group">
+        <button type="button" aria-controls="vote-scene"><span data-cs="Hlasování">Vote</span></button>
+        <button type="button" aria-controls="puzzle-scene"><span data-cs="Počítání">Count</span></button>
+        <button type="button" aria-controls="predictions-scene"><span data-cs="Porovnání">Compare</span></button>
+        <button type="button" aria-controls="evidence-scene"><span data-cs="Výsledky">Evidence</span></button>
+      </div>
+      <button id="show-next" type="button" class="button"><span id="next-label"></span><svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></button>
+    </div>
+  </dialog>
 
   <dialog id="log" aria-labelledby="log-title">
     <div class="dialog-body">

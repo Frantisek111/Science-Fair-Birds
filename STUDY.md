@@ -59,6 +59,10 @@ In the invented example above, 08:59 and 09:00 belong to one visit. A blank 09:0
 
 Rank the unrounded totals since each hour has the same number of observation days. If several hours tie, report all of them. If there are no visits, there is no peak. Check the daily table and days-with-visits column to see whether one unusual day dominates the result. A lead of one visit over two weeks could easily be a chance difference. A descriptive peak alone is insufficient to reject H₀.
 
+**Was the busiest hour typical?** Select that hour on the graph. The line under the average shows how many days it led and how many of those leads were ties. A day with no visits stays in the denominator and gives no hour a lead. If two hours tie for first on a busy day, both earn a lead for that day.
+
+Imagine that four visits start between 07:00 and 08:00 on one day and none during that hour on the next three days. Its mean is one visit per day. Another hour could have a single visit on each of three days, with a lower mean of 0.75. The first hour wins on average even though the second is busy more often. This is a thought experiment. Use the actual table when explaining this feeder.
+
 ## Check the camera against what you can see
 
 Before the trial, choose three short time windows at different times of day when you can watch the feeder directly. For example, watch for ten minutes in the morning, at midday and in the afternoon. Stay in the same unobtrusive spot. Note every visible landing. Compare your direct notes with the camera groups from the same windows. Mark the visits already underway at the start. A small check gives examples of camera limitations and does not provide a correction factor for all days.
@@ -74,7 +78,21 @@ Before the trial, choose three short time windows at different times of day when
 **Opening**  
 “I wanted to find out when our feeder gets the most visitors. The hard part was deciding what counts as a visit. If you see the same bird in two clips a minute apart, should you count it twice?”
 
-**Demonstration**  
+### A short talk for a group
+
+Open [Present](https://frantisek111.github.io/Science-Fair-Birds/?present=1) or choose **Present** in the local copy. Pick a language on the journal before opening the presentation. If you have local results, use **Present** in that same tab so the last scene can use them.
+
+| Scene | What to say and do |
+| --- | --- |
+| Vote | “Think of one hour when the feeder would be busiest. What makes you think so?” Pass the device around, or ask for raised hands and enter the votes on one screen. Keep your own prediction a surprise. |
+| Count | “I start a new visit after a whole minute without a bird clip. Where is the gap?” Take answers, then choose one. Point out that 08:59 and 09:00 belong together even though the hour changes. |
+| Compare | “My guess was seven in the morning. I thought the birds would be hungry after the night.” Show the class vote. Ask what information the camera would need to collect to settle the question. |
+| Evidence | With verified results, use **Show summary** if prompted. Read the average and how often that hour led on individual days. Without records, ask “Could one very busy morning fool us?” Explain why you plan to watch the same 24 hours on 14 full days. |
+
+End the round with **Finish**. When the audience has voted, confirm that you want to clear the votes. Your observation log stays in the tab.
+
+### A demonstration for one visitor
+
 Before revealing my prediction, invite someone to choose an hour on the dial. They can tap a number, drag the gold marker or use the arrow keys. The changing sky illustrates the time they chose. The camera has not measured the light shown in the picture. The dial starts at noon and never changes my original 07:00 prediction or any observations. On a phone, the section links sit at the bottom. Choose **Data** for the observation area or **Count** for the practice example.
 
 Open **Try counting** and ask why three practice clips make two visits. Ask what will happen if the camera also records a clip at 09:01. Switch on **Include a clip at 09:01**. All four clips now form a single visit, counted in the 08:00 hour because it started at 08:59. The example stays out of the results.

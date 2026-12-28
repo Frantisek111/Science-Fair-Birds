@@ -2,7 +2,7 @@
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { analyse, summarise, csv, snapshot, interval, filenameRecord } = require('../docs/analysis.js');
+const { analyse, summarise, peakHours, csv, snapshot, interval, filenameRecord } = require('../docs/analysis.js');
 
 test('unordered clips, repeated minutes and runs spanning hours count once at the start', () => {
   const report = analyse('2027-02-01 09:00:15 08:59 09:02 09:03 09:00:59\n2027-02-01 09:02');
@@ -29,6 +29,50 @@ test('each confirmed quiet day counts once in the denominator', () => {
   assert.deepEqual(report.peaks, [7]);
   assert.deepEqual(analyse('2026-01-01 0').peaks, []);
   assert.equal(summarise({ version: 1, days: [] }).means[6], null);
+});
+
+test('a high mean can come from one busy day, and a daily tie counts once per hour', () => {
+  const report = analyse([
+    '2027-02-01 07:10 07:12 07:14 07:16',
+    '2027-02-02 09:00',
+    '2027-02-03 09:05 11:10',
+    '2027-02-04 0'
+  ].join('\n'));
+  assert.deepEqual(report.peaks, [7]);
+  assert.equal(report.means[7], 1);
+  assert.equal(report.dailyLeads[7], 1);
+  assert.equal(report.sharedLeads[7], 0);
+  assert.equal(report.dailyLeads[9], 2);
+  assert.equal(report.sharedLeads[9], 1);
+  assert.equal(report.dailyLeads[11], 1);
+  assert.equal(report.sharedLeads[11], 1);
+  assert.equal(report.dailyLeads[0], 0);
+  const data = JSON.parse(snapshot(report));
+  assert.deepEqual(Object.keys(data), ['version', 'days']);
+  const published = summarise(data);
+  assert.deepEqual(published.dailyLeads, report.dailyLeads);
+  assert.deepEqual(published.sharedLeads, report.sharedLeads);
+});
+
+test('all positive hours may share first place, but a quiet day has no leader', () => {
+  const day = value => Array(24).fill(value);
+  const report = summarise({ version: 1, days: [day(1), day(0)] });
+  assert.equal(report.peaks.length, 24);
+  assert.deepEqual(report.dailyLeads, day(1));
+  assert.deepEqual(report.sharedLeads, day(1));
+  const quiet = summarise({ version: 1, days: [day(0)] });
+  assert.deepEqual(quiet.dailyLeads, day(0));
+  assert.deepEqual(quiet.sharedLeads, day(0));
+});
+
+test('hour ranking also works for an audience poll without turning votes into visit records', () => {
+  const votes = Array(24).fill(0);
+  assert.deepEqual(peakHours(votes), []);
+  votes[23] = votes[0] = 45;
+  assert.deepEqual(peakHours(votes), [0, 23]);
+  votes[23]++;
+  assert.deepEqual(peakHours(votes), [23]);
+  assert.throws(() => summarise({ version: 1, days: [votes] }), /snapshot/);
 });
 
 test('valid local timestamps stay in the camera hour', () => {

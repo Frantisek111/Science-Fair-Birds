@@ -1,7 +1,7 @@
 'use strict';
 
 const $ = id => document.getElementById(id);
-const { analyse, summarise, csv, snapshot, interval, filenameRecord, hour } = window.Daybreak;
+const { analyse, summarise, peakHours, csv, snapshot, interval, filenameRecord, hour } = window.Daybreak;
 const exhibit = window.exhibit;
 let language = new URLSearchParams(location.search).get('lang') === 'cs' ? 'cs' : 'en';
 const t = (en, cs) => language === 'cs' ? cs : en;
@@ -248,6 +248,28 @@ $('compare').onclick = () => {
 
 let report;
 let local = false;
+function dayPattern(data, h) {
+  const days = data.rows.length;
+  const leads = data.dailyLeads[h];
+  const ties = data.sharedLeads[h];
+  if (days === 1) return t(
+    'One full day so far. I need more days to see if the pattern repeats.',
+    'Zatím mám jeden celý den. K ověření, zda se průběh opakuje, potřebuji víc dnů.'
+  );
+  if (!leads) return t(
+    'This hour didn’t lead on any of the ' + days + ' days.',
+    'Ani jednou za ' + days + (days < 5 ? ' dny' : ' dnů') + ' nebyla tato hodina nejrušnější.'
+  );
+  const summary = t(
+    'This hour led on ' + leads + ' of ' + days + ' days.',
+    'Tato hodina byla na prvním místě ' + leads + '× za ' + days + (days < 5 ? ' dny.' : ' dnů.')
+  );
+  return summary + (ties ? t(
+    ' That includes ' + ties + (ties === 1 ? ' tie.' : ' ties.'),
+    ' Z toho se o první místo dělila ' + ties + '×.'
+  ) : '');
+}
+
 function inspect() {
   if (!report?.rows.length) return;
   const h = Number($('inspect').value);
@@ -257,6 +279,7 @@ function inspect() {
   $('inspect').setAttribute('aria-valuetext', interval(h));
   $('hour-readout').value = interval(h) + '  ·  ' +
     t('Mean ' + mean + '  ·  Total visits ' + count, 'Průměr ' + mean + '  ·  Návštěvy celkem ' + count) + peak;
+  $('daily-pattern').textContent = dayPattern(report, h);
   Array.from($('bars').children).forEach((el, i) => el.classList.toggle('selected', h === i));
 }
 $('inspect').oninput = inspect;
@@ -291,15 +314,19 @@ function renderTables() {
     $('hourly').append(row);
   });
   report.rows.forEach((values, i) => {
-    const high = Math.max(...values);
-    const hours = values.flatMap((v, h) => v === high ? [hour(h)] : []);
-    const busiest = high ? (hours.length === 24 ? t('All hours', 'Všechny hodiny') : hours.join(', ')) : '—';
+    const hours = peakHours(values).map(hour);
+    const busiest = hours.length === 24 ? t('All hours', 'Všechny hodiny') : hours.join(', ') || '—';
     $('daily').append(rowOf([i + 1, format(values.reduce((a, b) => a + b, 0)), busiest]));
   });
   inspect();
 }
 function renderResults() {
   guess();
+  const days = report?.rows.length || 0;
+  $('study-coverage').textContent = days ? t(
+    'I have records for ' + days + (days === 1 ? ' full day.' : ' full days.'),
+    'Mám záznamy za ' + days + (days === 1 ? ' celý den.' : days < 5 ? ' celé dny.' : ' celých dnů.')
+  ) : t('I’ll count visits for 14 days.', 'Návštěvy budu počítat 14 dní.');
   const hasData = Boolean(report?.rows.length);
   $('results').hidden = !hasData;
   $('planning').hidden = hasData;
@@ -343,10 +370,13 @@ function loadPublished() {
   renderResults();
 }
 
-// The example uses the real counting rule, isolated from the visitor's report.
-function countExample(include) {
+// Both practice views use the real rule, isolated from the visitor's report.
+function practiceCount(include) {
   const times = include ? '08:59 09:00 09:01 09:02' : '08:59 09:00 09:02';
-  const { visits, minutes } = analyse('2000-01-01 ' + times);
+  return analyse('2000-01-01 ' + times);
+}
+function countExample(include) {
+  const { visits, minutes } = practiceCount(include);
   $('fill-gap').setAttribute('aria-checked', String(include));
   $('example-strip').classList.toggle('joined', include);
   $('clip-total').textContent = t(
@@ -390,6 +420,7 @@ function clearPrivateData() {
     $(id).replaceChildren();
   }
   $('hour-readout').value = '';
+  $('daily-pattern').textContent = '';
   $('inspect').removeAttribute('aria-valuetext');
   $('table-panel').open = $('days-panel').open = false;
   loadPublished();

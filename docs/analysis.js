@@ -74,6 +74,12 @@
     return { ...summarise({ version: 1, days: rows }), dates, minutes };
   }
 
+  // A quiet day stays in the denominator, but has no busiest hour.
+  function peakHours(counts) {
+    const high = Math.max(...counts);
+    return high ? counts.flatMap((n, i) => n === high ? [i] : []) : [];
+  }
+
   function summarise(snapshot) {
     const rows = snapshot?.days;
     // At most 30 distinct starts fit in an hour with a blank minute between visits.
@@ -84,17 +90,23 @@
     }
     const totals = emptyDay();
     const active = emptyDay();
+    const dailyLeads = emptyDay();
+    const sharedLeads = emptyDay();
     for (const row of rows) {
+      const top = peakHours(row);
+      for (const i of top) {
+        dailyLeads[i]++;
+        if (top.length > 1) sharedLeads[i]++;
+      }
       row.forEach((n, i) => {
         totals[i] += n;
         if (n > 0) active[i]++;
       });
     }
     const visits = totals.reduce((sum, n) => sum + n, 0);
-    const max = Math.max(...totals);
-    const peaks = max ? totals.flatMap((n, i) => n === max ? [i] : []) : [];
+    const peaks = peakHours(totals);
     const means = totals.map(n => rows.length ? n / rows.length : null);
-    return { rows, totals, active, means, visits, peaks };
+    return { rows, totals, active, means, visits, peaks, dailyLeads, sharedLeads };
   }
 
   // Strict filename recognition only. File modification times often describe a download.
@@ -126,7 +138,7 @@
     return JSON.stringify({ version: 1, days: report.rows });
   }
 
-  const api = { analyse, summarise, filenameRecord, hour, interval, csv, snapshot };
+  const api = { analyse, summarise, peakHours, filenameRecord, hour, interval, csv, snapshot };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else window.Daybreak = api;
 })();
