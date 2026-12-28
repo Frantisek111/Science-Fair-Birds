@@ -181,7 +181,17 @@ h1 span { display: block }
 }
 #zenith, #horizon { transition: stop-color var(--transition) }
 #stars { transition: opacity var(--transition) }
-#clock { display: block; position: relative; width: 100%; height: 100%; color: var(--text-light); fill: none }
+/* The SVG sets the touch policy. Only the rim catches drags, so the centre can scroll. */
+#clock {
+  display: block;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  color: var(--text-light);
+  fill: none;
+  pointer-events: none;
+  touch-action: pinch-zoom;
+}
 .bezel { stroke: currentColor; stroke-opacity: .55 }
 .bezel.inner { stroke-opacity: .68 }
 #ticks line { stroke: currentColor }
@@ -194,7 +204,7 @@ h1 span { display: block }
 }
 #hand { stroke: var(--yellow) }
 #hand circle { fill: var(--yellow); stroke: var(--forest); stroke-width: 3 }
-#ring { stroke: transparent; pointer-events: stroke; cursor: grab; touch-action: pinch-zoom }
+#ring { stroke: transparent; pointer-events: stroke; cursor: grab }
 #ring:active { cursor: grabbing }
 .flight {
   position: absolute;
