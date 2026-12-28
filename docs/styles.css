@@ -396,6 +396,11 @@ form .actions { margin: 20px 0 12px }
   .chapter .text-button { text-align: left }
   .guesses dt { font-size: .875rem }
 }
+@media screen and (max-width: 370px) {
+  /* Give “návštěvou” the space left by the shorter “Průměr za den” lines. */
+  #table-panel:lang(cs) thead th:nth-child(3) { width: 22% }
+  #table-panel:lang(cs) thead th:last-child { width: 28% }
+}
 @media (prefers-reduced-motion: reduce) {
   :root { --transition: 0s; scroll-behavior: auto }
   *, *::before, *::after { animation: none !important }
