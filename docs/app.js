@@ -9,6 +9,7 @@ const copy = [...document.querySelectorAll('[data-cs]')].map(el => [el, el.textC
 const format = (n, digits = 0) => new Intl.NumberFormat(language, {
   maximumFractionDigits: digits, minimumFractionDigits: digits
 }).format(n);
+const meanLabel = n => format(n, n > 0 && n < 0.01 ? 3 : 2);
 function node(tag, value) {
   const item = document.createElement(tag);
   if (value !== undefined) item.textContent = value;
@@ -88,6 +89,7 @@ function guess() {
   const h = Number($('guess').value);
   $('hand').setAttribute('transform', 'rotate(' + h * 15 + ' 150 150)');
   $('guess-value').value = hour(h);
+  $('until').textContent = t('until ', 'do ') + hour(h + 1);
   $('guess').setAttribute('aria-valuetext', interval(h));
 }
 $('guess').oninput = guess;
@@ -97,7 +99,7 @@ let local = false;
 function inspect() {
   if (!report?.rows.length) return;
   const h = Number($('inspect').value);
-  const mean = format(report.means[h], 2);
+  const mean = meanLabel(report.means[h]);
   const count = format(report.totals[h]);
   $('inspect').setAttribute('aria-valuetext', interval(h));
   $('hour-readout').value = interval(h) + '  ·  ' +
@@ -113,20 +115,21 @@ function rowOf(values) {
   return row;
 }
 function renderTables() {
-  const max = Math.max(1, ...report.totals);
+  const max = Math.max(...report.means) || 1;
+  $('scale').replaceChildren(...[meanLabel(max), meanLabel(max / 2), '0'].map(n => node('span', n)));
   $('hourly').replaceChildren();
   $('daily').replaceChildren();
   $('bars').replaceChildren();
   report.totals.forEach((value, i) => {
     const slot = node('div');
     const bar = node('i');
-    bar.style.height = (100 * value / max) + '%';
+    bar.style.height = (100 * report.means[i] / max) + '%';
     slot.append(bar);
     slot.onclick = () => {
       $('inspect').value = i;
       inspect();
     };
-    const row = rowOf([interval(i), format(value), format(report.means[i], 2), format(report.active[i])]);
+    const row = rowOf([interval(i), format(value), meanLabel(report.means[i]), format(report.active[i])]);
     if (report.peaks.includes(i)) {
       slot.className = 'high';
       row.className = 'high';
@@ -159,7 +162,7 @@ function renderResults() {
   $('reset').hidden = !local;
   $('summary').hidden = !local;
   const peak = peaks[0];
-  const mean = peaks.length ? format(means[peak], 2) : '';
+  const mean = peaks.length ? meanLabel(means[peak]) : '';
   if (!visits) {
     $('peak').textContent = t('No recorded visits', 'Žádné zaznamenané návštěvy');
     $('finding').textContent = t('All observed hours were quiet. There is no busiest hour.', 'Ve všech sledovaných hodinách byl klid. Žádná hodina nebyla nejrušnější.');
@@ -198,10 +201,28 @@ function download(name, text, type) {
 }
 $('export').onclick = () => download('daybreak-tables.csv', csv(report), 'text/csv;charset=utf-8');
 $('summary').onclick = () => download('daybreak-summary.json', snapshot(report), 'application/json');
-$('reset').onclick = () => {
+let logRevision = 0;
+function clearPrivateData() {
+  if (!window.confirm(t(
+    'Clear this tab’s log, results and media previews? Save your log first if you need it. Downloaded files are unchanged.',
+    'Smazat deník, výsledky a náhledy v této kartě? Pokud deník potřebuješ, nejdřív ho ulož. Stažené soubory zůstanou beze změny.'
+  ))) return;
+  logRevision++;
+  $('records').reset();
+  changed();
+  $('log').close();
+  releasePreviews();
+  gallery();
+  for (const id of ['peak', 'finding', 'scope', 'total', 'days', 'provisional', 'scale', 'bars', 'hourly', 'daily']) {
+    $(id).replaceChildren();
+  }
+  $('hour-readout').value = '';
+  $('inspect').removeAttribute('aria-valuetext');
+  $('table-panel').open = $('days-panel').open = false;
   loadPublished();
   $('open-log').focus();
-};
+}
+$('reset').onclick = $('clear-log').onclick = clearPrivateData;
 $('open-log').onclick = () => $('log').showModal();
 document.querySelectorAll('.dismiss').forEach(button => {
   button.onclick = () => button.closest('dialog').close();
@@ -219,8 +240,14 @@ const messages = {
   check: ['Confirm that all days were complete.', 'Potvrď, že všechny dny byly úplné.']
 };
 let dirty = false;
+function clearErrors() {
+  $('problem').textContent = $('coverage-problem').textContent = '';
+  entries.removeAttribute('aria-invalid');
+  $('complete').removeAttribute('aria-invalid');
+}
+$('complete').onchange = clearErrors;
 function changed() {
-  $('problem').textContent = '';
+  clearErrors();
   $('feedback').textContent = '';
   $('complete').checked = false;
   dirty = Boolean(entries.value.trim());
@@ -234,18 +261,19 @@ window.addEventListener('beforeunload', event => {
 });
 function fail(error) {
   const { line, message } = error;
-  $('problem').textContent = (line ? t('Line ', 'Řádek ') + line + '. ' : '') +
+  clearErrors();
+  const field = message === 'check' ? $('complete') : entries;
+  const problem = message === 'check' ? $('coverage-problem') : $('problem');
+  problem.textContent = (line ? t('Line ', 'Řádek ') + line + '. ' : '') +
     t(...(messages[message] || messages.format));
-  if (message === 'check') {
-    $('complete').focus();
-  } else {
-    entries.focus();
-    if (line) {
-      const rows = entries.value.split('\n');
-      const start = rows.slice(0, line - 1).reduce((sum, row) => sum + row.length + 1, 0);
-      entries.setSelectionRange(start, start + rows[line - 1].length);
-    }
+  field.setAttribute('aria-invalid', 'true');
+  field.focus({ preventScroll: true });
+  if (line) {
+    const rows = entries.value.split('\n');
+    const start = rows.slice(0, line - 1).reduce((sum, row) => sum + row.length + 1, 0);
+    entries.setSelectionRange(start, start + rows[line - 1].length);
   }
+  problem.scrollIntoView({ block: 'center', behavior: 'instant' });
 }
 function appendLog(text) {
   const next = [entries.value.trim(), text.trim()].filter(Boolean).join('\n');
@@ -260,8 +288,10 @@ $('text-file').onchange = async event => {
   if (!file) return;
   if (file.size > 2000000) return fail(Error('size'));
   if (!/\.(csv|txt)$/i.test(file.name)) return fail(Error('file'));
+  const revision = logRevision;
   try {
     const input = (await file.text()).trim().replace(/^(date[,;\t]time|timestamp)\r?\n/i, '');
+    if (revision !== logRevision) return;
     if (!input) throw Error('empty');
     appendLog(input);
     $('feedback').textContent = t('File added. Review the times before calculating.', 'Soubor byl přidán. Před výpočtem zkontroluj časy.');
@@ -288,7 +318,7 @@ $('records').onsubmit = event => {
     if (!$('complete').checked) return fail(Error('check'));
     report = next;
     local = true;
-    $('problem').textContent = '';
+    clearErrors();
     $('inspect').value = next.peaks[0] ?? 7;
     renderResults();
     $('log').close();
@@ -425,7 +455,7 @@ function translate() {
   $('next').setAttribute('aria-label', t('Next illustration', 'Další ilustrace'));
   $('inspect').setAttribute('aria-label', t('Inspect an hour', 'Vybrat hodinu'));
   document.querySelectorAll('.dismiss').forEach(button => button.setAttribute('aria-label', t('Close', 'Zavřít')));
-  $('problem').textContent = '';
+  clearErrors();
   $('feedback').textContent = '';
   showBird(birdIndex);
   guess();

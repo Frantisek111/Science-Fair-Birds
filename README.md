@@ -1,1 +1,49 @@
-# Science-Fair-Birds
+# Daybreak
+
+**When do birds visit?** An English and Czech science fair project comparing the busiest hours at one Birdfy feeder. The study is ready for its first verified observation. The three opening bird portraits are labelled AI artwork.
+
+[Read the English study and presentation guide](STUDY.md) · [Open the site source](docs/index.html) · [GitHub Pages settings](https://github.com/Frantisek111/Science-Fair-Birds/settings/pages)
+
+![Desktop preview of Daybreak with a European robin](preview.jpg)
+
+[View the mobile layout](mobile-preview.jpg)
+
+## Use the exhibit
+
+Open `docs/index.html` in a current desktop browser. Keep the whole `docs` folder together. There is no build, dependency install, account, analytics service or external font request. The page also works at a GitHub Pages project subpath.
+
+- Choose **EN** or **CS**. Add `?lang=cs` to an HTTP link to open in Czech.
+- Select **Explore the study** to make a prediction, then **Add observations** to enter real records. The project computes visit starts, mean visits per hour, ties, daily counts and a downloadable spreadsheet.
+- Use **Save private log** to keep your original timestamps on your own device. Reopen this file in a fresh tab when adding another day. Closing or refreshing the page clears local inputs.
+- Choose **Method → Print the study** to expand the method and print the available findings.
+- Select **Gallery → Preview my files** to look at photos and clips without sending them anywhere.
+- Before sharing the device, save any private notes and use **Clear private data** to remove the open log, local results and media previews from the tab.
+
+The site counts repeat visits. Neither a video count nor an AI species label gives the number of unique birds. The [study guide](STUDY.md) explains full-day coverage, quiet days, duplicate clips, hypotheses and an independent camera check.
+
+## Official Birdfy sources
+
+The [Birdfy app guide](https://support.birdfy.com/birdfy-app/introduction-birdfyapp/) documents Moments, AI labels, a collection and summary statistics. The [FAQ](https://support.birdfy.com/faq-troubleshooting/) describes downloading videos. I could not verify a documented public API, event webhook or automatic photo feed. This independent project uses records you choose from the official app. It has no Birdfy account connection. Filenames are optional suggestions that must be checked against the app. No password, access code or device share link belongs in this project.
+
+## Publishing on GitHub Pages
+
+In [Settings → Pages](https://github.com/Frantisek111/Science-Fair-Birds/settings/pages), choose **Deploy from a branch**, select the reviewed branch that contains this site, choose **/docs** and click **Save**. While the Indy session is open, use `indy/start/session` after the reviewed files arrive. For long-term hosting, select `main` after the project owner finishes the session and merges the pull request. Confirm the green deployment status and use **Visit site**. The expected address is [frantisek111.github.io/Science-Fair-Birds/](https://frantisek111.github.io/Science-Fair-Birds/).
+
+GitHub Pages can expose site files publicly even with a private repository. [Check plan support](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages) if the option is missing. Keep the repository private. The offline version does not require Pages.
+
+## Updating the reviewed public results
+
+1. After checking the private log, click **Save anonymous summary**. Open the downloaded JSON in a text editor. It contains only a version and one array of 24 hourly counts per day, in date order. Confirm that there are no dates, file names, locations or personal details.
+2. In [docs/observations.js](docs/observations.js), replace the object after `snapshot:` with the reviewed JSON object. Preserve the comma that follows it. Empty `days: []` means observations are pending. A confirmed quiet day has 24 zeros.
+3. Keep private source files outside the repository. For a public gallery, use only approved, cropped and metadata-free copies that do not show addresses, faces, reflections, device names, identifying landmarks or camera overlays. Save the edited files in `docs/assets/`. An entry in `photos` uses the shape `{ src: "assets/visit.jpg", en: "English description", cs: "Český popis" }`. Give each real image an accurate description.
+4. Review the offline copy before updating the selected Pages branch. An entry in the private browser form changes only the current tab. The public page never accepts visitor uploads.
+
+## Later Blender trailer
+
+The film and music are reserved for a later brief. When the original film, music rights and captions are ready, put a web-ready MP4 and two WebVTT tracks in `docs/assets/`. Use simple filenames and replace `film: null` with `film: { src: "assets/trailer.mp4", en: "assets/en.vtt", cs: "assets/cs.vtt" }`. The trailer button appears only with the three paths configured. Playback requires a click. Check the real file and both subtitle tracks on the presentation device before publishing.
+
+## Implementation and verification
+
+- [analysis.js](docs/analysis.js) groups bird-positive minutes and validates daily summaries. [app.js](docs/app.js) renders the bilingual exhibit and manages temporary local previews and file downloads. [styles.css](docs/styles.css) includes print and reduced-motion layouts.
+- On the approved Windows checkout run `node --test tests/analysis.test.js`. The tests use artificial inputs separate from the exhibit. Verify keyboard interaction, both languages, narrow screens, offline use, print expansion, image previews, CSV and day summaries in a browser.
+- [Design direction](DESIGN.md) and [artwork and font credits](docs/assets/credits.md) document the visual decisions and asset sources. Typography is local Newsreader and DM Sans under their included SIL Open Font Licenses. This is a student project independent of Birdfy.

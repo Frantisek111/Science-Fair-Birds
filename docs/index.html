@@ -91,7 +91,7 @@
                 <g id="ticks"></g>
                 <g id="hand"><path d="M150 31v21"/><circle cx="150" cy="33" r="6"/></g>
               </svg>
-              <div><label for="guess" data-cs="Tvůj tip">Your prediction</label><output id="guess-value" for="guess">07:00</output><span data-cs="začátek hodiny">hour starting</span></div>
+              <div><label for="guess" data-cs="Tvůj tip">Your prediction</label><output id="guess-value" for="guess">07:00</output><span id="until">until 08:00</span></div>
             </div>
             <input id="guess" name="guess" type="range" min="0" max="23" value="7" step="1" aria-describedby="hint">
             <small id="hint" data-cs="Posuvníkem vyber hodinu. Tvůj tip se nepočítá do výsledků.">Slide to pick an hour. Your guess stays separate from the results.</small>
@@ -113,15 +113,18 @@
           <p id="provisional" class="notice"></p>
           <figure class="plot">
             <figcaption data-cs="Průměrný počet návštěv v každé hodině místního času">Mean visits per hour of the day in local time</figcaption>
-            <div id="bars" aria-hidden="true"></div>
-            <div class="axis" aria-hidden="true"><span>00</span><span>04</span><span>08</span><span>12</span><span>16</span><span>20</span><span>24</span></div>
-            <input type="range" min="0" max="23" value="7" id="inspect" name="inspect" aria-label="Inspect an hour">
+            <div class="chart">
+              <div id="scale" aria-hidden="true"></div>
+              <div id="bars" aria-hidden="true"></div>
+              <div class="axis" aria-hidden="true"><span>00</span><span>04</span><span>08</span><span>12</span><span>16</span><span>20</span><span>24</span></div>
+              <input type="range" min="0" max="23" value="7" id="inspect" name="inspect" aria-label="Inspect an hour">
+            </div>
             <output id="hour-readout" for="inspect"></output>
           </figure>
           <div class="actions">
             <button type="button" class="button forest" id="export"><svg class="icon" aria-hidden="true"><use href="#download"/></svg><span data-cs="Stáhnout tabulky CSV">Download tables (CSV)</span></button>
             <button type="button" class="text-button" id="summary" data-cs="Uložit anonymní přehled">Save anonymous summary</button>
-            <button type="button" class="text-button" id="reset" data-cs="Zavřít místní výsledky">Close local results</button>
+            <button type="button" class="text-button" id="reset" data-cs="Smazat soukromá data">Clear private data</button>
           </div>
           <details id="table-panel">
             <summary data-cs="Hodinová tabulka">Hourly table</summary>
@@ -222,6 +225,7 @@
         <label for="entries" data-cs="Datum a místní časy záznamů s ptáky">Date and local times of bird recordings</label>
         <p id="example"><span data-cs="Jeden den na řádek, například">One day per line, for example</span> <code>2027-02-01 07:10 07:11 13:20</code>. <span data-cs="Pro ověřený den bez návštěvy napiš za datum 0.">For a verified quiet day, write 0 after the date.</span></p>
         <textarea name="entries" id="entries" rows="5" spellcheck="false" autocapitalize="off" maxlength="2000000" aria-describedby="example problem" dir="ltr"></textarea>
+        <p id="problem" role="alert"></p>
         <div class="file-actions">
           <button type="button" class="text-button" id="load-text" data-cs="Přidat TXT nebo CSV">Append TXT or CSV</button>
           <input type="file" id="text-file" name="text-file" accept=".txt,.csv,text/plain,text/csv" hidden>
@@ -234,11 +238,12 @@
           <p data-cs="Použij všechny klipy s ptáky ze sekce Moment u jednoho krmítka. Výběry a oznámení mohou některé návštěvy vynechat. Vlož vlastní seznam časů nebo tabulku se sloupci date,time.">Use all bird clips in Moments from one feeder. Highlights and alerts can miss visits. Paste your own list of times or use a spreadsheet with date,time columns.</p>
           <p data-cs="U souborů s názvem končícím na RRRRMMDD_HHMMSS zkontroluj čas podle aplikace. Datum stažení nepoužívej. Tohle je formát studie, nikoli oficiální export Birdfy.">A filename ending in YYYYMMDD_HHMMSS can suggest a time. Check it against the app. Never use download times. These formats belong to this study and are independent of Birdfy.</p>
         </details>
-        <label class="check"><input type="checkbox" name="full-days" id="complete"><span data-cs="Ověřil/a jsem časy a zahrnul/a jen celé 24hodinové dny s funkční kamerou a krmením, bez změny času.">I checked the times and included only complete 24-hour days with food, a working camera and no clock change.</span></label>
-        <p id="problem" role="alert"></p>
+        <label class="check"><input type="checkbox" name="full-days" id="complete" aria-describedby="coverage-problem"><span data-cs="Ověřil/a jsem časy a zahrnul/a jen celé 24hodinové dny s funkční kamerou a krmením, bez změny času.">I checked the times and included only complete 24-hour days with food, a working camera and no clock change.</span></label>
+        <p id="coverage-problem" role="alert"></p>
         <div class="actions">
           <button type="submit" class="button forest" data-cs="Spočítat návštěvy">Calculate visits</button>
           <button type="button" class="text-button" id="save-log" data-cs="Uložit soukromý deník">Save private log</button>
+          <button type="button" class="text-button" id="clear-log" data-cs="Smazat soukromá data">Clear private data</button>
         </div>
         <small data-cs="Pro další pozorování ulož deník do vlastního zařízení. Po obnovení stránky se zdejší data ztratí.">Save the log on your device to continue another day. Reloading clears local entries.</small>
       </form>
