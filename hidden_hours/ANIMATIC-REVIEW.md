@@ -29,6 +29,8 @@ I inspected paired source images on both sides of all 25 cuts and selected actio
 
 For each of 2,274 active pictures I projected 256 stroke samples from the saved 3D lettering onto the decoded movie. The first and last active pictures, 1 and 2875, measured median stroke luma 185 and 190. Both sides of the wing cut measured 232. The smallest margin occurs over pale snow at 668–673. At 668 the median stroke was 197 against 178 nearby, with a median difference of 36 to the darkest pixel within five pixels. That local difference rose to 50 at 669. Check this brief onset at viewing distance. The probes measure contrast and cannot establish how easily a viewer reads each word.
 
+At 05 offsets 65, 73 and 80 the median stroke stays at 219 while nearby luma falls from 168 to 141 to 117. The difference stays at least 51 through offset 83. Retain V8 for the native samples and include the first quarter-second of this page in the viewing pass.
+
 ## Editable timeline
 
 `Edit/Review.blend` is 52,683,344 bytes. Blender 5.1.2 built and reopened it in about 17 seconds. The 26 image strips use relative paths into `Frames/Review/`. Keep those folders together. The original recording excerpt and effects are separate packed strips. Both matched their WAVs by SHA-256 and were unmuted at unit volume. The reopened mix had zero sample delta and correlation 1.0 at all four probes, with RMS difference 6.89 × 10⁻⁸.
