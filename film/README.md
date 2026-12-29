@@ -1,14 +1,37 @@
-# Daybreak studies
+# Daybreak · From feeder to field log
 
-These eight-second night illustrations follow a blue tit from a camera feeder to a Birdfy live view and a hand-written field log. The mark demonstrates the act of recording a visit. It makes no claim about an observation, count or winning hour. See [the storyboard](STORYBOARD.md).
+How does a bird landing on a feeder become a mark on a page? Follow one blue tit from the bamboo perch into Birdfy and onto a student's field log. This is a demonstration of the recording method. The [storyboard](STORYBOARD.md) explains how it connects to the science fair question about the busiest hour at the feeder.
 
-| Study | Emphasis | Selected stills |
+## Pick an edit
+
+Start with **B · Matchcut**. Watch the bird’s eye as the camera reveals the phone. Then compare the landing in A and the pen stroke in C. Each preview runs eight seconds. Play the MP4s on the Windows PC or open [the comparison timeline](remotion/README.md) to scrub all three together.
+
+| Study | What to watch | Preview files on the PC |
 | --- | --- | --- |
-| `impact` | Fast approach, toe contact, camera recoil | [Landing](review/impact.jpg) |
-| `matchcut` | Follow the bird from the rail into the handset | [Live view](review/matchcut.jpg) |
-| `ink` | A closer view of the pen pausing and depositing ink | [Field log](review/ink.jpg) |
+| [A · Impact](review/impact.jpg) | The bird brakes, its toes grip the rail and the seeds jump. | `impact.mp4` · `impact-portrait.mp4` |
+| [B · Matchcut](review/matchcut.jpg) | The bird’s eye stays in place as the garden becomes the live view. | `matchcut.mp4` · `matchcut-portrait.mp4` |
+| [C · Ink](review/ink.jpg) | The nib pauses at the blank cell for four extra frames before the first stroke. | `ink.mp4` · `ink-portrait.mp4` |
 
-Each sheet shows six landscape frames in reading order, then four portrait frames. The offsets below start at zero. The stills omit the private lettering.
+![Matchcut, from the bamboo feeder at night to the phone and the checked Blue tit row. The lower strip shows the separate portrait framing.](review/matchcut.jpg)
+
+The shared stills omit the lyrics. Keep all captions, music, preview movies and listening projects on the owner's PC. To request a change, name the edit, screen shape, moment and change. For example, “B in portrait. Keep the eye match and hold the phone still a little longer.”
+
+## Find a moment in Blender
+
+Open the corresponding [listening copy](PROTOTYPES.md#scrub-the-music-in-blender) in Blender 5.1.2. It starts at frame 1. Press Space in the 3D viewport to play. The silent camera originals open on the landing at frame 57. Use solid view for fast scrubbing and rendered view to check the light on the feathers and bamboo.
+
+| Blender frame | Action |
+| --- | --- |
+| 1 | Empty feeder, first words behind the roof in captioned projects |
+| 57 | Toes meet the perch in every edit |
+| 96 → 97 | Last outdoor frame and first phone frame in Matchcut |
+| 152 → 172 | The hand releases the phone and the case settles beside the notebook |
+| 202 | The nib reaches the paper. Ink holds here through frame 206. |
+| 222 | The checkmark is complete |
+
+## Inspect the proof sheets
+
+Each sheet shows six landscape frames in reading order, then four portrait frames. These offsets use the editor's count from zero. Add one for Blender.
 
 | Study | Landscape offsets | Portrait offsets |
 | --- | --- | --- |
@@ -16,13 +39,9 @@ Each sheet shows six landscape frames in reading order, then four portrait frame
 | Matchcut | 0, 56, 95, 96, 178, 221 | 95, 96, 162, 178 |
 | Ink | 135, 162, 178, 200, 209, 221 | 0, 56, 178, 221 |
 
-Impact compresses the approach into 25 frames and kicks back at touchdown. Matchcut aligns the eye across the cut into the phone. Ink pushes closest to the nib and holds for four extra frames before writing.
+## Adjust the action
 
 The left hand starts releasing the case at offset 151. By 162 the fingers have cleared the underside. The case settles flat on the worktop at 171, with a gap to the notebook wire. Scrub **Phone grip** to adjust the release. **Handheld** and **Display tracking** must share the same transform so the live bird stays on the screen.
-
-## Open and edit
-
-Open a generated `.blend` file in Blender 5.1.2. The camera view starts on frame 57. Press Space to play frames 1–240 at 30 fps. Use rendered view to see depth of field, grain and lighting. Solid view is faster for scrubbing. No scripts, external textures or sound files are needed to play the keyed actions.
 
 The outliner groups the puppet, camera, prop, woods and lights. Select **Flight path** for travel, **Breast** for body tilt or **Neck** for head motion. **Shoulder**, **Wrist**, individual primaries and **Tail pitch** have separate actions. Change a small range with proportional editing in the Graph Editor, or adjust the pose functions in `shots.py` and rebuild into a fresh folder. Rebuilding writes over the named output. Keep hand edits in a separate copy.
 
@@ -36,12 +55,13 @@ From the repository root in PowerShell, choose a fresh local output directory. S
 
 ```powershell
 $blender = "$env:ProgramFiles/Blender Foundation/Blender 5.1/blender.exe"
-$out = Join-Path ([Environment]::GetFolderPath('MyVideos')) 'Daybreak'
+$out = Join-Path ([Environment]::GetFolderPath('MyVideos')) ('Daybreak/Rebuild-' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
+if (Test-Path -LiteralPath $out) { throw 'Choose a new build folder' }
 & $blender --background --factory-startup --python-exit-code 1 --python film/build.py -- --study matchcut --out $out
 & $blender --background --factory-startup --python-exit-code 1 --python film/build.py -- --study matchcut --out $out --portrait
 ```
 
-Substitute any study name from the table. The first command makes a 1920 × 1080 project. The second makes a separate 1080 × 1920 project with the suffix `-portrait`. The phone camera changes position, roll, lens and aim during the same action. Both use native geometry and Cycles. The relief on the phone uses the original keyed bird under a second transform at the camera cut. The phone display is an illustrated interpretation. No camera footage, network connection or application login is involved.
+Use `impact`, `matchcut` or `ink` after `--study`. The first command makes a 1920 × 1080 project. The second makes a separate 1080 × 1920 project with the suffix `-portrait`. The portrait camera changes position, roll, lens and aim during the same action. Both use native geometry and Cycles. The phone display uses the original keyed bird under a second transform at the camera cut. It is an illustrated interpretation. No camera footage, network connection or application login is involved.
 
 To bake editable type, add `--lyrics PATH` to the build command, passing a local JSON array of timed words. Each row has `text`, `startMs` and `endMs` relative to the eight-second clip. Omit the option for review sheets. Keep captions, captioned projects and exports outside the repository. The Windows builds use local system fonts when available.
 
