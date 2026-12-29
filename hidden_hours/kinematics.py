@@ -65,6 +65,7 @@ class Pose:
     pitch: float = 0.
     bank: float = 0.
     twist: float = 0.            # swivel above planted legs
+    neck: tuple = NECK
     look: tuple = (.12, -.05, 0.)  # bill pitch, turn, head cant
     blink: float = 0.
     gape: float = 0.
@@ -134,9 +135,12 @@ def _air(phase, tuck, brake=0., extend=0.):
                       .248*tuck + clearance*extend, .94*tuck,
                       (1 - .88*tuck,)*4)
                  for advance, clearance in ((.09, 0.), (.05, .026)))
+    # Lengthen the neck along the flight line as the feet tuck away. Return
+    # to the bind pivot before braking finishes and for every feeding pose.
+    neck = (NECK[0] + .056*tuck, NECK[1], NECK[2] - .027*tuck)
     return Pose(body=(.053 - .112*brake, 0., .64 + .037*cos(phase) + .01*brake),
                 pitch=.06 + .036*lag - .36*brake,
-                look=(.09 + .025*lag - .042*brake, -.05, 0.),
+                neck=neck, look=(.09 + .025*lag - .042*brake - .04*tuck, -.05, 0.),
                 lift=lift, lag=lag, fold=0.,
                 tail=.075*(1 - cos(phase)) + .096*brake,
                 fan=.74 - .49*tuck + .26*brake, feet=feet)
