@@ -23,3 +23,11 @@ node -e "const fs=require('node:fs'); fs.mkdirSync('.100x',{recursive:true}); fs
 ```
 
 The seeded error exists only in a temporary copy. Check that the ordinary run succeeds and that the changed copy fails for the expected reason. The ledger hashes the source and checker bytes. Preserve Git line endings when moving between computers. Keep all personal feeder files outside the checkout.
+
+## Replaying the classroom and journal
+
+The browser rows in the ledger use [controls.mjs](controls.mjs). On the approved Windows checkout, use an existing Playwright installation and Chromium build. Node must be able to resolve `require('playwright')`. If they are outside the project, point the process variables `NODE_PATH` at the directory containing the Playwright package and `CHROME_PATH` at the installed Chrome executable. Keep those machine-specific paths out of Git.
+
+Run `node verify/controls.mjs` to exercise the seven offline journeys, or append one name such as `transition` to check a single one. The browser opens the local site with artificial records and closes each isolated context afterwards. The checks include touch cancellation, keyboard focus, rejected entries, vote ties, consent, a private file reopened in another tab, corrected exports and the effect of clearing a media preview. They sample Chromium and do not predict every browser or physical device.
+
+For a fault rehearsal use the corresponding array from [control-defects.json](control-defects.json). Each browser ledger name starts with `ui-`. For example, `100x verify run ui-transition` checks the dial in the unmodified copy. The `ui-transition` fault leaves the last touched hour selected when the browser cancels a gesture. A correct check detects that change.

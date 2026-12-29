@@ -1,0 +1,58 @@
+{
+  "ui-state": [
+    {
+      "file": "docs/presentation.js",
+      "find": "picker.value = (h + 24) % 24;",
+      "replace": "picker.value = (h + 25) % 24;",
+      "why": "Shift the selected hour by one."
+    }
+  ],
+  "ui-transition": [
+    {
+      "file": "docs/app.js",
+      "find": "setHour(dialGesture.initial);",
+      "replace": "void 0;",
+      "why": "Keep the accidental selection after a cancelled gesture."
+    }
+  ],
+  "ui-precondition": [
+    {
+      "file": "docs/app.js",
+      "find": "if (!$('complete').checked) return fail(Error('check'));",
+      "replace": "if (false) return fail(Error('check'));",
+      "why": "Skip the full-day coverage confirmation."
+    }
+  ],
+  "ui-postcondition": [
+    {
+      "file": "docs/presentation.js",
+      "find": "const correct = practiceCount(false).visits;",
+      "replace": "const correct = practiceCount(true).visits;",
+      "why": "Score the three clips with the wrong practice input."
+    }
+  ],
+  "ui-invariant": [
+    {
+      "file": "docs/presentation.js",
+      "find": "votes.push(Number(picker.value));",
+      "replace": "votes.push(Number(picker.value)); $('guess').value = picker.value;",
+      "why": "Let a classroom vote move the journal dial."
+    }
+  ],
+  "ui-liveness": [
+    {
+      "file": "docs/presentation.js",
+      "find": "votes.length = 0;",
+      "replace": "void 0;",
+      "why": "Keep the vote tally between rounds."
+    }
+  ],
+  "ui-system": [
+    {
+      "file": "docs/app.js",
+      "find": "download('daybreak-summary.json', snapshot(report),",
+      "replace": "download('daybreak-summary.json', snapshot({ rows: [] }),",
+      "why": "Lose the corrected counts on export."
+    }
+  ]
+}

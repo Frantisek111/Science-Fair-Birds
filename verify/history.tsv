@@ -20,3 +20,10 @@ ts	id	event	commit	hash	note	result
 2026-12-29T13:19:04Z	invariant	mutate	2f9f184	48af82ec8603b18c	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/invariant.txt	killed 1 of 1
 2026-12-29T13:19:05Z	liveness	mutate	2f9f184	48af82ec8603b18c	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/liveness.txt	killed 1 of 1
 2026-12-29T13:19:06Z	system	mutate	2f9f184	48af82ec8603b18c	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/system.txt	killed 1 of 1
+2026-12-29T13:29:57Z	ui-state	add	f250bf3	6314eb4f9595a3c7	Each presentation opens at the chosen hour with a 24-hour scale, no votes, no undo and the first scene selected.	unchecked
+2026-12-29T13:29:57Z	ui-transition	add	f250bf3	6314eb4f9595a3c7	A tap or click selects six, arrows adjust and wrap, and a cancelled touch restores the preceding hour.	unchecked
+2026-12-29T13:29:57Z	ui-precondition	add	f250bf3	6314eb4f9595a3c7	Reject a malformed time, a conflicting quiet day or missing coverage in place while preserving the original text.	unchecked
+2026-12-29T13:29:58Z	ui-postcondition	add	f250bf3	6314eb4f9595a3c7	Undo restores the last selected time, the practice exercise highlights two starts and tied votes highlight both hours.	unchecked
+2026-12-29T13:29:58Z	ui-invariant	add	f250bf3	6314eb4f9595a3c7	Private data needs consent and the vote and example leave the anonymous report and journal hour unchanged.	unchecked
+2026-12-29T13:29:58Z	ui-liveness	add	f250bf3	6314eb4f9595a3c7	After finishing a round the presenter can reopen it, with votes cleared, study retained and consent renewed.	unchecked
+2026-12-29T13:29:58Z	ui-system	add	f250bf3	6314eb4f9595a3c7	From a saved private log, a second tab can correct one minute, recalculate and export without dates, previews or state from the other tab.	unchecked
