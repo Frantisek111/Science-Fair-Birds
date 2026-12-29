@@ -39,4 +39,6 @@ Before encoding, compare the eye on offsets 95 and 96 in Matchcut and 111 and 11
 
 Read `gates.json` for playback, motion and duration (G0), runs of more than three flat frames (G2), and the ending (G3). Allow at most 60 frames for the last shot and 42 for an unchanged hold. Check the loudness, especially the true peak, and listen for audible edge clicks.
 
-Inspect `sheet.jpg`, the cut strips and real-time playback for readable action (G1) and a single focal subject (G4). Can you follow the same bird from the garden to the phone? Can you read Birdfy and see the nib make contact before the mark appears? Check for clipped words, reflected faces and stray overlays by eye. HTML lint (G5) cannot evaluate Blender output. Record the measured numbers and visual findings in `NOTE.md`. The prototype screening ends with a choice of cut and tuning notes.
+Inspect `sheet.jpg`, the cut strips and real-time playback for readable action (G1) and a single focal subject (G4). Can you follow the same bird from the garden to the phone? Can you read Birdfy and see the nib make contact before the mark appears? Check for clipped words, reflected faces and stray overlays by eye. HTML lint (G5) cannot evaluate Blender output.
+
+The measured results and visual notes are in the [original screening report for A–C](NOTE.md) and the [Capture screening report](CAPTURE-REVIEW.md). Use the [local comparison grids](PLAYBACK.md) to choose an edit and record timing changes before the final render.

@@ -40,7 +40,7 @@ if (-not (Test-Path -LiteralPath $skill)) {
 
 The preload pins the renderer host and disables Webpack lazy compilation for this Node process. Without the second step, Webpack opened an additional IPv6 wildcard listener on an automatically selected port during the first Windows check. The fixed starter and Daybreak processes each had exactly one listener at `127.0.0.1:3000`. Both closed after Ctrl+C.
 
-The original starter played in local Chrome. The separate entry passed `tsc --noEmit` and played the real `A-Impact` movie through frame 122 with six files available. The embedded Indy browser loaded Studio but reported failed media requests. Use Chrome on the same PC if that happens. The four-way view still needs both Capture files.
+The original starter played in local Chrome. The separate entry passed `tsc --noEmit`. After the two Capture renders finished, Chrome played [all eight clips and both comparison grids](PLAYBACK.md). The embedded Indy browser loaded Studio but reported failed media requests. Use Chrome on the same PC for review.
 
 Run the local CLI with the repository's loopback preload. In a second PowerShell window check every listener owned by the Studio process. Stop with Ctrl+C if any listener uses an address other than `127.0.0.1`. The console may print a network address even when the process only listens locally.
 
@@ -63,4 +63,4 @@ if (-not (Test-Path -LiteralPath src/Daybreak.tsx)) {
 node node_modules/typescript/bin/tsc --noEmit
 ```
 
-Use the [screening instructions](remotion/README.md) to start the Daybreak entry with a separate media folder. Keep the recording, captions and Blender projects outside that folder. With only A–C available, open an individual composition such as `A-Impact`. Wait for both D files before comparing all four edits. At offset 56 compare the first three landings with the Capture glint. The Capture bird lands at 84. Check eye position at 95–96 in Matchcut, phone release at 162 and pen contact through 221. Record notes by cut, orientation and offset. Stop Studio after inspection.
+Use the [screening instructions](remotion/README.md) to start the Daybreak entry with a folder containing just the eight local preview movies. Open **Compare-Wide** or **Compare-Phone**. At offset 56 compare the first three landings with the Capture glint in the lower right. The Capture bird lands at 84. Check eye position at 95–96 in Matchcut and 111–112 in Capture, then the phone release at 162 and the completed mark at 221. Record notes by cut, orientation and offset. Stop Studio after inspection.

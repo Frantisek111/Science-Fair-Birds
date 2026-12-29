@@ -4,7 +4,7 @@
 
 A blue tit lands for an instant. How does that instant become a recorded visit? A student at the science fair sees the bird on the feeder, recognizes it in the Birdfy app and follows a pen to the very first mark on a page. Curiosity about the bird leads to curiosity about the experiment.
 
-The [field journal](https://github.com/Frantisek111/Science-Fair-Birds/tree/b53b3a2839f6bd61ae449bcfb3f69c9472d8d4cd) asks which local hour sees the most visit starts at one feeder over 14 complete days. The three cuts illustrate the act of observing. The mark is a demonstration. It never enters the study or claims an answer.
+The [field journal](https://github.com/Frantisek111/Science-Fair-Birds/tree/b53b3a2839f6bd61ae449bcfb3f69c9472d8d4cd) asks which local hour sees the most visit starts at one feeder over 14 complete days. All four edits illustrate the act of observing. The mark is a demonstration. It never enters the study or claims an answer.
 
 ## The visual language
 

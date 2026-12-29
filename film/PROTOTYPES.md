@@ -2,7 +2,7 @@
 
 The four eight-second edits share a musical accent at **1.867 seconds**, Blender **frame 57**. In [Capture](CAPTURE.md) the feeder catches the bird in midair at this moment. The bird slows, spreading its feathers before landing on frame **85**. In the first three studies the toes already touch down on frame **57**. Compare the weight of the landing in **Impact**, the transition into the handset in **Matchcut** and the pen stroke in **Ink**. Each has its own landscape and portrait camera.
 
-Play a first pass at normal speed. Then pause before and after the toes touch down. Check whether the eye, folded wing and fine feathers still read against the night trees. Check the first words behind the feeder and watch the same bird turn on the phone. Follow the nib as it touches the empty cell.
+Open [the eight clips and comparison grids](PLAYBACK.md) on the review PC. Play a first pass at normal speed. Then pause before and after the toes touch down. Check whether the eye, folded wing and fine feathers still read against the night trees. Check the first words behind the feeder and watch the same bird turn on the phone. Follow the nib as it touches the empty cell.
 
 To give tuning notes, include the cut, the shape of the screen and one thing to change or keep. For example, “Impact on the phone. Keep the wide wing pose but hold the landing a little longer.” The final render waits for the choice and any changes.
 
@@ -12,7 +12,7 @@ Use the [Windows Blender projects](README.md) made with local captions. Keep the
 
 ```powershell
 $blender = "$env:ProgramFiles/Blender Foundation/Blender 5.1/blender.exe"
-$projects = Read-Host 'Folder with the approved .blend files'
+$projects = Read-Host 'Folder with the approved captioned camera for this edit'
 $music = Read-Host 'Original local recording'
 $work = Read-Host 'Private folder for intermediate frames'
 $movies = Read-Host 'Private folder for the eight review movies'
@@ -30,12 +30,17 @@ Run the [screening checks](MOTIONMAXXING.md) for the original six movies. Add `-
 
 The private listening copies start on frame **1**. Open a copy, press Space in the 3D viewport and drag the timeline to hear the sound at the playhead. For contact, type **85** in Capture or **57** in the other studies. The [sound strip](https://docs.blender.org/manual/en/5.0/video_editing/edit/montage/strips/sound.html) sits on channel 1 in the Video Sequencer. Mute it there to study the animation in silence. Playback follows the audio and can skip viewport frames on a busy PC. Use the screened MP4 for a smooth preview of the full lighting and motion.
 
-To make a listening copy after screening, use the same Windows shell and paths as above. Use a fresh folder outside the movie directory. Each study takes its own eight-second mix from the corresponding local MP4, so the short fades and level match the screening. The [Blender sound packer](https://github.com/blender/blender/blob/v5.1.2/source/blender/makesrna/intern/rna_sound_api.cc) stores that sound inside the new project. Keep the copies private.
+The eight checked copies are already in the private `Listening` folder. To make a fresh set, use the same Windows shell, `$blender` and `$movies` as above. Select the original `Private` camera folder for A–C and `CaptureV3/Private` for D. Choose a new output folder outside the movie directory. Each study takes its own eight-second mix from the matching MP4, so the fades and level match the screening. The [Blender sound packer](https://github.com/blender/blender/blob/v5.1.2/source/blender/makesrna/intern/rna_sound_api.cc) stores that sound inside the new project. Keep the copies private.
 
 ```powershell
+$originals = Read-Host 'Captioned camera folder for Impact, Matchcut and Ink'
+$capture = Read-Host 'Revised captioned camera folder for Capture'
 $listening = Read-Host 'New folder for the private listening copies'
 foreach ($study in 'capture','capture-portrait','impact','impact-portrait','matchcut','matchcut-portrait','ink','ink-portrait') {
-    & $blender --background --factory-startup --disable-autoexec (Join-Path $projects "$study.blend") --python-exit-code 1 --python film/playback.py -- --movies "$movies" --out "$listening"
+    $folder = if ($study -like 'capture*') { $capture } else { $originals }
+    $camera = Join-Path $folder "$study.blend"
+    if (-not (Test-Path -LiteralPath $camera -PathType Leaf)) { throw "Missing camera for $study" }
+    & $blender --background --factory-startup --disable-autoexec $camera --python-exit-code 1 --python film/playback.py -- --movies "$movies" --out "$listening"
     if ($LASTEXITCODE -ne 0) { throw "Check the listening copy for $study" }
 }
 ```
