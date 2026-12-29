@@ -5,6 +5,12 @@
       "find": "picker.value = (h + 24) % 24;",
       "replace": "picker.value = (h + 25) % 24;",
       "why": "Shift the selected hour by one."
+    },
+    {
+      "file": "docs/presentation.js",
+      "find": "skyPalette.forEach(([, colour], h) => {",
+      "replace": "skyPalette.slice(0, 23).forEach(([, colour], h) => {",
+      "why": "Drop the last marker on the audience scale"
     }
   ],
   "ui-transition": [
@@ -13,6 +19,12 @@
       "find": "setHour(dialGesture.initial);",
       "replace": "void 0;",
       "why": "Keep the accidental selection after a cancelled gesture."
+    },
+    {
+      "file": "docs/app.js",
+      "find": "$('guess').focus({ preventScroll: true });",
+      "replace": "void 0;",
+      "why": "Leave the keyboard behind after selecting an hour"
     }
   ],
   "ui-precondition": [
@@ -21,6 +33,12 @@
       "find": "if (!$('complete').checked) return fail(Error('check'));",
       "replace": "if (false) return fail(Error('check'));",
       "why": "Skip the full-day coverage confirmation."
+    },
+    {
+      "file": "docs/app.js",
+      "find": "field.setAttribute('aria-invalid', 'true');",
+      "replace": "field.setAttribute('aria-invalid', 'true'); entries.value = '';",
+      "why": "Clear a malformed entry instead of letting the student fix it"
     }
   ],
   "ui-postcondition": [
@@ -29,6 +47,12 @@
       "find": "const correct = practiceCount(false).visits;",
       "replace": "const correct = practiceCount(true).visits;",
       "why": "Score the three clips with the wrong practice input."
+    },
+    {
+      "file": "docs/presentation.js",
+      "find": "visits. The gap at 09:01 separates them.",
+      "replace": "visits. A blank minute separates them.",
+      "why": "Remove the exact minute that explains the two visits"
     }
   ],
   "ui-invariant": [
@@ -37,6 +61,12 @@
       "find": "votes.push(Number(picker.value));",
       "replace": "votes.push(Number(picker.value)); $('guess').value = picker.value;",
       "why": "Let a classroom vote move the journal dial."
+    },
+    {
+      "file": "docs/presentation.js",
+      "find": "const hidden = local && !privateSummaryVisible;",
+      "replace": "const hidden = false;",
+      "why": "Reveal a private summary without permission"
     }
   ],
   "ui-liveness": [
@@ -45,6 +75,12 @@
       "find": "votes.length = 0;",
       "replace": "void 0;",
       "why": "Keep the vote tally between rounds."
+    },
+    {
+      "file": "docs/presentation.js",
+      "find": "\n    privateSummaryVisible = false;",
+      "replace": "\n    void 0;",
+      "why": "Treat consent for the first group as consent for the next group"
     }
   ],
   "ui-system": [
@@ -53,6 +89,12 @@
       "find": "download('daybreak-summary.json', snapshot(report),",
       "replace": "download('daybreak-summary.json', snapshot({ rows: [] }),",
       "why": "Lose the corrected counts on export."
+    },
+    {
+      "file": "docs/app.js",
+      "find": "download('daybreak-private.txt', entries.value,",
+      "replace": "download('daybreak-private.txt', entries.value.slice(0, -1),",
+      "why": "Truncate a private file before saving it"
     }
   ]
 }
