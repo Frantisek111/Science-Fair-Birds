@@ -946,6 +946,8 @@ form .actions { margin: 20px 0 12px }
 }
 @media screen and (max-width: 19em) {
   :root { --dock: 0px; --mast: 0px }
+  /* The wrapped header sits above the woodland at this width. */
+  .mast, .mast.scrolled { background: var(--forest) }
   .toolbar { flex-wrap: wrap; padding-block: 12px }
   nav { position: static; order: 2; translate: none; width: 100%; display: flex; flex-wrap: wrap; padding: 8px; gap: 8px; justify-content: center }
   nav a { min-width: 48px; padding-inline: 8px }
