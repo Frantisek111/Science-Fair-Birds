@@ -20,7 +20,7 @@ The sky belongs to the hour a visitor chooses. Let that light reach the woodland
 
 ## Layout and signature
 
-The key screen pairs a large question and a time choice with a blue tit about to land over an engraved valley. On a phone the bird and clock sit between the question and the controls.
+The key screen pairs a large question and a time choice with a blue tit about to land over an engraved valley. On a phone held upright the bird and clock sit between the question and the controls. Turn the phone sideways and the question and controls sit to the left of the bird.
 
 ```text
 Regular width                                   Compact width
@@ -76,6 +76,8 @@ On the primary buttons #102520 reads at 11.34 on #ffd45e and 12.82 on #ffe492. W
 
 At 320 × 640, the first layout put the comparison action behind the bottom navigation. At 320 × 568, the extra Czech line left even less room. On short phones the full interval and the compact **Compare** button share a row. Its longer accessible name still distinguishes a prediction from actual results. The touch area of the SVG rim extends inward as the available diameter shrinks.
 
+At 844 × 390 the portrait layout left most of the bird below the navigation. The landscape layout reserves space for the heading, navigation and illustration credit before sizing the dial. Each chapter icon sits beside its label to leave more room for the bird. At 568 × 320 check the interval between the arrows as well as the small dial numbers. All five destinations and the two hour buttons keep at least 44 px of height.
+
 Inspect the picture behind individual clock numbers. A long tick crossed the edge of 04 in the Czech view even though all solid pairs passed. Shorter ticks leave room for enlarged numbers. The bright morning landscape also reached 4.48 to 1 under part of 08. The compact dial now extends the shaded area beneath the inner edge of the numerals. Check again if the artwork, type, SVG radius or phone crop changes.
 
 ## Interaction
@@ -89,10 +91,12 @@ Inspect the picture behind individual clock numbers. A long tick crossed the edg
 
 The website serves two situations. A visitor can take their time with the clock, method and tables. A student at the front of a classroom needs one question at a time and control over when to reveal the answer. **Present** opens a full-window browser dialog with four scenes. The cover and report stay in place behind it. The top close button, Escape and the final checkmark end the presentation. If the class has voted, the student can cancel the request to clear the votes. This adapts [modality.md › Best practices](https://github.com/dickwu/apple-design-skill/blob/1a49b2289d23e34be196334786c8d176827586a5/references/hig/modality.md#best-practices).
 
-On a projector, keep the question on the left. The robin, woodpecker and blue tit face the text. On a phone, place the portrait above the question. The artwork carries its own credit. Use the existing locally stored pictures. Each reveal waits for a tap or keypress and remains readable with motion turned off.
+On a projector, keep the question on the left. The robin, woodpecker and blue tit face the text. On a phone held upright, place the portrait above the question. The artwork carries its own credit. Use the existing locally stored pictures. Each reveal waits for a tap or keypress and remains readable with motion turned off.
 
 The bottom control shows four labelled stops at regular widths. Short screens and compact widths use the same four targets with accessible names and a mark for the current stop. The hour picker pairs a native range with a large interval and two buttons. Each tick samples the existing cover palette. See [page-controls.md › Best practices](https://github.com/dickwu/apple-design-skill/blob/1a49b2289d23e34be196334786c8d176827586a5/references/hig/page-controls.md#best-practices) and [sliders.md › Best practices](https://github.com/dickwu/apple-design-skill/blob/1a49b2289d23e34be196334786c8d176827586a5/references/hig/sliders.md#best-practices).
 
 The counting example uses one gold line per visit. Answering reveals a line from 08:59 through 09:00 and another at 09:02. The empty minute in between gets a label. In the journal, adding the missing clip extends the first line through all four minutes. The labels and explanation update immediately. Reduced motion keeps the same endpoints, and printing returns to the original three clips.
 
 Show predictions and observations in different scenes. Give each chart its unit and let the presenter read each of the 24 hours. An empty poll has no favourite. A missing study has no result. A verified quiet day still contributes to the denominator. Selecting a measured hour reveals how often it led on individual days, including ties. The chart for a private log requires an explicit reveal each time the presentation opens. The [presentation script](STUDY.md#presentation) gives the student a short version to practise.
+
+An edit can change the answer. For example, moving a clip from 00:02 to 00:01 can join two visits across midnight. Keep the corrected times in the editor and withdraw the previous numbers from the dial, report, downloads, printout and last scene. Tell the student how to confirm the days and calculate again. The private text file remains available throughout.
