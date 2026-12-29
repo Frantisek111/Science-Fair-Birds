@@ -1,6 +1,12 @@
 # Eurasian robin import and landing
 
-The supplied model appears to match [Nestaeric’s Eurasian robin on Fab](https://www.fab.com/listings/41a8352b-d3cf-49bc-9364-8e8862ac1998). This is a provisional credit. The archive has no licence document, the FBX Author field is empty and the PNGs supplied no creator or rights entry in the metadata checked. Confirm provenance and terms before publishing. Keep the model, images and proofs private.
+## Model credit
+
+[Eurasian Robin (Free download)](https://sketchfab.com/3d-models/eurasian-robin-free-download-1fe1c2ba2c854eaca7703cce3c296b57) by **Nestaeric**. The matching model on Sketchfab carries a [Creative Commons Attribution 4.0 licence](https://creativecommons.org/licenses/by/4.0/). Daybreak retimes the native flight and landing, rebuilds the Cycles materials and curves the approach toward the round bamboo perch. This attribution covers the bird model alone. It appears in the robin movies' comment metadata and in the editable copies under **Daybreak | Robin attribution** in Blender's Text Editor.
+
+The [Sketchfab metadata](https://api.sketchfab.com/v3/models/1fe1c2ba2c854eaca7703cce3c296b57) names the creator and reports 33,298 triangles. The full supplied FBX gives that exact count in Blender. The body has 11,350 triangles, the wings 6,812 and the remaining feathers 15,090. The demonstration cylinder and plane add 44 and 2. Removing those props leaves 33,252 triangles in the film. The [creator's Fab page](https://www.fab.com/listings/41a8352b-d3cf-49bc-9364-8e8862ac1998) also lists the model.
+
+This is a strong match. The supplied archive has no licence document and the FBX Author field is empty. The download channel and terms for this specific copy remain unconfirmed. Keep the model, images and proofs private and confirm provenance before publication.
 
 ## Import in Blender 5.1.2
 

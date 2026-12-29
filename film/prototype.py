@@ -84,6 +84,10 @@ def encode(ffmpeg, folder, movie, recording, start, gain):
     duration = FRAMES / FPS
     audio = (f"atrim=start={start}:duration={duration},asetpts=PTS-STARTPTS,"
              f"volume={gain}dB,afade=t=in:d=0.015,afade=t=out:st={duration-.06}:d=0.06")
+    metadata = []
+    if movie.stem.removesuffix("-portrait") == "robin":
+        from robin_credit import CREDIT
+        metadata = ["-metadata", "comment=" + " ".join(CREDIT.splitlines())]
     # Publish the name locally only after a complete encode. Windows rename
     # refuses to overwrite a file that has appeared while we were rendering.
     with tempfile.TemporaryDirectory(dir=movie.parent.parent) as tmp:
@@ -96,7 +100,7 @@ def encode(ffmpeg, folder, movie, recording, start, gain):
             "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
             "-c:v", "libx264", "-preset", "slow", "-crf", "16", "-pix_fmt", "yuv420p",
             "-af", audio, "-c:a", "aac", "-b:a", "256k", "-ar", "48000",
-            "-movflags", "+faststart", str(output),
+            *metadata, "-movflags", "+faststart", str(output),
         ], check=True)
         output.rename(movie)
 

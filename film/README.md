@@ -8,7 +8,7 @@ On the Windows PC, open **Videos → Daybreak → Movies → robin.mp4**. For th
 
 In [the local viewer](remotion/README.md), choose **Robin** or **Robin-Phone** for a single film. **Birds-Wide** places the robin above the earlier blue tit. **Birds-Phone** places the robin on the left. Both comparisons use the same moment of music. Pause at frame 56 for capture, 66 for the raised wings or 84 for touchdown. Add one to those numbers in Blender.
 
-The [supplied model](ROBIN-ASSET.md) keeps its original animation, textures and feather outlines. Its source credit is provisional. Keep the model, recordings, projects and rendered movies private on the PC. The student can tune the flight, words or edit before the final render.
+The [supplied model](ROBIN-ASSET.md) matches Nestaeric's published Eurasian robin in name and triangle count. The projects retain the original rig, textures and feather outlines. Keep the model, recordings, projects and rendered movies private on the PC. The student can tune the flight, words or edit before the final render.
 
 ## Compare the earlier blue tit edits
 
