@@ -1,7 +1,7 @@
 # made by 100x verify mutate
 # command: node verify/controls.mjs system
-# defect: docs/app.js:419 edit: Lose the corrected counts on export.
+# defect: docs/app.js:421 edit: Lose the corrected counts on export.
 # exit: 1
-# digest: 0279d471b6c6ffc6
-FAIL  ui-system. a planted defect made the check fail at docs/app.js:419: edit: Lose the corrected counts on export. (exit 1)
+# digest: 48fb4b5772ea99fc
+FAIL  ui-system. a planted defect made the check fail at docs/app.js:421: edit: Lose the corrected counts on export. (exit 1)
 FAIL  system. Anonymous export after editing

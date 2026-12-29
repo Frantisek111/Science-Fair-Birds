@@ -62,3 +62,24 @@ ts	id	event	commit	hash	note	result
 2026-12-29T13:56:56Z	ui-invariant	sync	e32e874	6021d305d1a32781	Reviewed ab28358, wording changed only. Same inputs, consent, actions and exports.	holds
 2026-12-29T13:56:57Z	ui-liveness	sync	e32e874	6021d305d1a32781	Reviewed ab28358, wording changed only. Same inputs, consent, actions and exports.	holds
 2026-12-29T13:56:57Z	ui-system	sync	e32e874	6021d305d1a32781	Reviewed ab28358, wording changed only. Same inputs, consent, actions and exports.	holds
+2026-12-29T14:09:03Z	ui-liveness	run	c553dbd	330c4dedaeb303b5	exit 0, 2 s	holds
+2026-12-29T14:09:06Z	ui-state	run	c553dbd	330c4dedaeb303b5	exit 0, 1.7 s	holds
+2026-12-29T14:09:08Z	ui-transition	run	c553dbd	330c4dedaeb303b5	exit 0, 1.8 s	holds
+2026-12-29T14:09:10Z	ui-precondition	run	c553dbd	330c4dedaeb303b5	exit 0, 1.8 s	holds
+2026-12-29T14:09:11Z	ui-postcondition	run	c553dbd	330c4dedaeb303b5	exit 0, 1.8 s	holds
+2026-12-29T14:09:13Z	ui-invariant	run	c553dbd	330c4dedaeb303b5	exit 0, 2.1 s	holds
+2026-12-29T14:09:16Z	ui-system	run	c553dbd	330c4dedaeb303b5	exit 0, 2.3 s	holds
+2026-12-29T14:09:27Z	ui-state	mutate	c553dbd	330c4dedaeb303b5	killed 2, survived 0, invalid 0. 2 planted. Report in verify/mutation/ui-state.txt	killed 2 of 2
+2026-12-29T14:09:32Z	ui-transition	mutate	c553dbd	330c4dedaeb303b5	killed 2, survived 0, invalid 0. 2 planted. Report in verify/mutation/ui-transition.txt	killed 2 of 2
+2026-12-29T14:09:38Z	ui-precondition	mutate	c553dbd	330c4dedaeb303b5	killed 2, survived 0, invalid 0. 2 planted. Report in verify/mutation/ui-precondition.txt	killed 2 of 2
+2026-12-29T14:09:44Z	ui-postcondition	mutate	c553dbd	330c4dedaeb303b5	killed 2, survived 0, invalid 0. 2 planted. Report in verify/mutation/ui-postcondition.txt	killed 2 of 2
+2026-12-29T14:09:50Z	ui-invariant	mutate	c553dbd	330c4dedaeb303b5	killed 2, survived 0, invalid 0. 2 planted. Report in verify/mutation/ui-invariant.txt	killed 2 of 2
+2026-12-29T14:09:57Z	ui-liveness	mutate	c553dbd	330c4dedaeb303b5	killed 2, survived 0, invalid 0. 2 planted. Report in verify/mutation/ui-liveness.txt	killed 2 of 2
+2026-12-29T14:10:04Z	ui-system	mutate	c553dbd	330c4dedaeb303b5	killed 2, survived 0, invalid 0. 2 planted. Report in verify/mutation/ui-system.txt	killed 2 of 2
+2026-12-29T14:10:05Z	ui-state	sync	c553dbd	330c4dedaeb303b5	Checked 99a597f to e4bff96 for lesson labels and singular display, same votes, exports and consent.	holds
+2026-12-29T14:10:05Z	ui-transition	sync	c553dbd	330c4dedaeb303b5	Checked 99a597f to e4bff96 for lesson labels and singular display, same votes, exports and consent.	holds
+2026-12-29T14:10:05Z	ui-precondition	sync	c553dbd	330c4dedaeb303b5	Checked 99a597f to e4bff96 for lesson labels and singular display, same votes, exports and consent.	holds
+2026-12-29T14:10:05Z	ui-postcondition	sync	c553dbd	330c4dedaeb303b5	Checked 99a597f to e4bff96 for lesson labels and singular display, same votes, exports and consent.	holds
+2026-12-29T14:10:06Z	ui-invariant	sync	c553dbd	330c4dedaeb303b5	Checked 99a597f to e4bff96 for lesson labels and singular display, same votes, exports and consent.	holds
+2026-12-29T14:10:06Z	ui-liveness	sync	c553dbd	330c4dedaeb303b5	Checked 99a597f to e4bff96 for lesson labels and singular display, same votes, exports and consent.	holds
+2026-12-29T14:10:06Z	ui-system	sync	c553dbd	330c4dedaeb303b5	Checked 99a597f to e4bff96 for lesson labels and singular display, same votes, exports and consent.	holds

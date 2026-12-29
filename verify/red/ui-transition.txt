@@ -1,7 +1,7 @@
 # made by 100x verify mutate
 # command: node verify/controls.mjs transition
-# defect: docs/app.js:240 edit: Keep the accidental selection after a cancelled gesture.
+# defect: docs/app.js:242 edit: Keep the accidental selection after a cancelled gesture.
 # exit: 1
-# digest: 6f6237a1bd680f34
-FAIL  ui-transition. a planted defect made the check fail at docs/app.js:240: edit: Keep the accidental selection after a cancelled gesture. (exit 1)
+# digest: be797c69d14b6b35
+FAIL  ui-transition. a planted defect made the check fail at docs/app.js:242: edit: Keep the accidental selection after a cancelled gesture. (exit 1)
 FAIL  transition. A cancelled touch restores the preceding hour
