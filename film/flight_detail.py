@@ -68,18 +68,26 @@ def _vane(feather, index):
     ventral = _SMOKE.lerp(_SILVER, .56-.31*outer)
     if kind == "Secondary":
         ventral = _BLUE.lerp(_SMOKE, .57)
+        # The innermost pair lies against the rump. Keep its narrow tips
+        # from coming back through the curved underside of the breast.
+        inner = _smooth(2.4, 0, index)
+        sweep += .055*inner
+        length *= 1-.16*inner
     if tail:
         # Feather X points across the tail. Mirror the narrow outer vane
         # about the middle rectrix instead of hooking the whole fan sideways.
         side = (4-index)/4
         bias, sweep = .15*side, .022*side
-        dorsal = _BLUE.lerp(_TEAL, .21+.14*abs(side))
+        dorsal = _SLATE.lerp(_BLUE, .52+.25*abs(side))
         ventral = _SLATE.lerp(_BLUE, .39+.28*abs(side))
 
     # Keep neighbouring tips in order. The small variations in grain and
     # width can change faster than the bend across the fan.
     bend = .004*sin(.62*index)
-    twist = .022*sin(.62*index+.6) + .068*outer
+    twist = .022*sin(.62*index+.6) + .026*outer
+    # On a raised wing the leading and trailing edges cross in projection.
+    # A shallow camber preserves their physical order under changing flex.
+    camber = .018 if tail else (.005 if kind == "Primary" else .010)
     vertices, grain, tint = [], [], []
     for u, broad, narrow in _SECTIONS:
         spread = broad + (narrow-broad)*outer
@@ -88,7 +96,7 @@ def _vane(feather, index):
         mid = length*(sweep*u*u + .078*outer*u**5)
         z = .043*sin(pi*u) - .062*u*u + bend*u**3
         if kind == "Primary":
-            z -= .005*index*u*u
+            z -= .010*index*u
         roll = twist*u*u
         thickness = .001 + .010*sqrt(spread)*(1-.54*u)
         # Round the narrow side first. Bring the shaft back towards the
@@ -97,7 +105,7 @@ def _vane(feather, index):
         shift = radius*bias*(1-.80*tip)
         for j, q in enumerate(_RING):
             offset = (radius*q-shift*abs(q))*(1-.19*tip*max(0, side*q))
-            crown = z - .018*spread*q*q + roll*offset
+            crown = z - camber*spread*q*q + roll*offset
             lower = j < 5
             h = thickness*sqrt(1-q*q)
             vertices.append((mid+shift+offset, y, crown-h if lower else crown+h))
@@ -114,7 +122,7 @@ def _vane(feather, index):
                 light = .12*_smooth(.39, .87, u) if kind == "Primary" else .065*u
                 color = ventral.lerp(_TEAL if tail else _PEARL, light)
             else:
-                color = dorsal.lerp(_TEAL, .38*max(q, 0))
+                color = dorsal.lerp(_TEAL, (.13 if tail else .38)*max(q, 0))
             shade = .91 + .08*u + .045*sin(phase) + .05*abs(q)
             tint.extend((*(color*shade), 1))
 
@@ -122,7 +130,7 @@ def _vane(feather, index):
     if tail:
         # plumage._wing_barbs only prepares the two wings.
         _attributes(data, grain, tint)
-        data.materials[0] = palette["Flight vanes"]
+        data.materials[0] = palette["Tail vanes"]
     else:
         data.attributes[_FLOW].data.foreach_set("vector", grain)
         data.attributes[_TINT].data.foreach_set("color", tint)
@@ -224,6 +232,13 @@ def _wings(b):
     paint("Quill", "435969", rough=.40)
     paint("Vane edge", "67899e", rough=.52)
     paint("Shoulder down", "224e77", rough=.56, texture=71)
+    # The long blue rim reflects almost directly off the spread tail during
+    # the arc. Keep its grain and use a broader, weaker highlight there.
+    tail = palette["Tail vanes"] = palette["Flight vanes"].copy()
+    tail.name = "Tail vanes"
+    finish = tail.node_tree.nodes.get("Principled BSDF")
+    finish.inputs["Roughness"].default_value = .69
+    finish.inputs["Specular IOR Level"].default_value = .15
     for elbow, wrist, fingers in b.wings:
         _shoulder(elbow)
         for i, feather in enumerate(fingers):
