@@ -1,5 +1,7 @@
 """The Hidden Hours. Original great tit, facing +X with its grip at the origin."""
+from bisect import bisect_right
 from math import atan2, cos, hypot, pi, sin, sqrt
+from random import Random
 from types import SimpleNamespace
 
 from mathutils import Vector
@@ -26,6 +28,37 @@ def _stations(outer, splits):
             end, wide, thin = _SECTIONS[i+1]
             for f, cut in ((.42, 0), (.49, .14), (.57, 0)):
                 yield u + f*(end-u), radius + f*(wide+(thin-wide)*outer-radius), cut
+
+
+def _barbs(vertices, faces, flow, tint, phase, long):
+    """Short, swept edge fibres share the blade mesh and its rest-space grain."""
+    rng = Random(round(phase*1000))
+    stride = len(_RING)
+    span = [p[1] for p in vertices[::stride]]
+    for column, side, count in ((5, -1, 25 if long else 9), (0, 1, 12 if long else 4)):
+        for i in range(count):
+            y = span[-1]*(.39 + .57*(i+rng.random())/count)
+            j = bisect_right(span, y)
+            u = (y-span[j-1])/(span[j]-span[j-1])
+            a, b = (j-1)*stride+column, j*stride+column
+            start, end = Vector(vertices[a]), Vector(vertices[b])
+            edge = start.lerp(end, u)
+            along = (end-start).normalized()
+            out = Vector((along.y, -along.x, 0))*side
+            width = rng.uniform(.0015, .0045)
+            reach = min(.67*(span[-1]-y), rng.uniform(.010, .025))
+            root = edge - .002*out
+            tip = edge + along*reach + out*rng.uniform(.0025, .007)
+            tip.z += rng.uniform(-.002, .002)
+            color = Vector(tint[4*a:4*a+3]).lerp(Vector(tint[4*b:4*b+3]), u)
+            color *= rng.uniform(.88, 1.10)
+            uv = Vector(flow[3*a:3*a+3]).lerp(Vector(flow[3*b:3*b+3]), u)
+            k = len(vertices)
+            for p in (root-width*along, root+width*along, tip):
+                vertices.append(p)
+                flow.extend((uv.x+14*(p.x-edge.x), uv.y+68*(p.y-y), uv.z))
+                tint.extend((*color, 1))
+            faces.append((k, k+1, k+2) if side < 0 else (k+1, k, k+2))
 
 
 def _vane(parent, kind, i, start, length, width, sweep):
@@ -77,15 +110,15 @@ def _vane(parent, kind, i, start, length, width, sweep):
         thick = .00065 + (.007 if long else .0045)*sqrt(spread)*(1-.54*u)
         tip = _smooth(.68, .99, u)
         shift = radius*bias*(1-.80*tip)
-        bar = _smooth(.766, .85, u) if barred else 0
+        bar = _smooth(.722 if under else .766, .84, u) if barred else 0
         for j, q in enumerate(_RING):
             offset = radius*q - shift*abs(q)
             offset *= 1 - .19*tip*max(0, sign*q) - (cut if q == -1 else 0)
             ridge = z - camber*spread*q*q + roll*offset
             h = thick*sqrt(1-q*q)
             vertices.append((mid + shift + offset, y, ridge-h if j < 5 else ridge+h))
-            rake = .57 + .36*u + (.21 if q < 0 else 0)
-            flow.extend((offset*14, (y-rake*abs(offset))*79, phase))
+            rake = .57 + .36*u + (.21 if q < 0 else 0) + .043*sin(phase+7*u)
+            flow.extend((offset*14, (y-rake*abs(offset))*(68+6*sin(phase)), phase))
 
             # Pale edges, a dark quill shadow and just one chalk band across
             # the tips of the coverts, including the visible side of the fold.
@@ -98,19 +131,22 @@ def _vane(parent, kind, i, start, length, width, sweep):
                 white = _smooth(.71, 1, abs(sign))*_smooth(-.1, .61, q*sign)
                 color = color.lerp(_CHALK, .89*white*_smooth(.08, .38, u))
             elif barred:
-                color = color.lerp(_CHALK, bar*(.85 if under else 1))
-            gain = .88 + .10*u + .043*sin(phase) + .043*abs(q)
+                color = color.lerp(_CHALK, bar*(.94 if under else 1))
+            gain = .84 + .14*u + .076*sin(phase) + .085*abs(q)
+            gain += .038*sin(phase+14*u-2.1*abs(q))
             tint.extend((*(color*gain), 1))
 
     count = len(_RING)
-    blade = w.mesh(kind, vertices, _shell(len(vertices)//count, count),
-                   _TAIL if tail else _WING, parent, start)
+    faces = _shell(len(vertices)//count, count)
+    if long:
+        paths = (vertices[2::count], vertices[8::count])
+    _barbs(vertices, faces, flow, tint, phase, long)
+    blade = w.mesh(kind, vertices, faces, _TAIL if tail else _WING, parent, start)
     blade.rotation_euler.z = sweep
     _attributes(blade.data, flow, tint)
     if long:
         # Both faces have a vertex on the rib. The two splines taper out
         # before the tip and inherit every local sweep and wrist movement.
-        paths = (vertices[2::count], vertices[8::count])
         shaft = w.strand("Shaft", paths[0][:2], .0024, _QUILL, blade)
         _trace(shaft, paths, .0024, _QUILL)
     return blade
@@ -125,27 +161,27 @@ def _shoulder(arm):
         for course in range(4):
             for i in range(16):
                 phase = 2.4*i + 1.73*course + .37*side
-                base = -.19 + .728*course + .043*sin(phase)
-                lat = -1.26 + .159*(i + .43*(course % 2))
+                base = -.26 + .685*course + .119*sin(phase)
+                lat = -1.285 + .153*(i + .48*(course % 2)) + .035*sin(phase)
+                mantle = (.55 if side < 0 else .88)*_smooth(.82, -.78, lat+.19*course-.18)
                 for row in range(9):
                     u = row/8
-                    width = (.128 + .012*sin(2*phase))*(.04+sin(pi*u**1.25)**.56)
-                    angle = base + (1.19 + .072*cos(phase))*u
+                    width = (.139 + .024*sin(2*phase))*(.04+sin(pi*u**1.46)**.45)
                     for col in range(5):
                         q = (col-2)/2
-                        a = lat + width*q + .085*u - .04*lat*u
+                        angle = base + (1.27 + .16*cos(phase) + .72*width*q)*u
+                        a = lat + width*q + (.17 - .085*lat + .05*sin(phase))*u
                         x, y, z = cos(a)*cos(angle), sin(a), side*cos(a)*sin(angle)
                         normal = Vector((x/radius[0], y/radius[1], z/radius[2])).normalized()
-                        lift = -.008 + .013*_smooth(.03, .44, u) + .006*u*u
-                        lift += .0025*(1-q*q)*sin(pi*u)
+                        lift = -.009 + .017*_smooth(.03, .44, u) + (.014+.006*sin(2*phase))*u*u
+                        lift += .004*(1-q*q)*sin(pi*u)
                         p = Vector((radius[0]*x, radius[1]*y, radius[2]*z))
                         idx = len(vertices)
                         vertices.append(p + normal*lift)
-                        flow.extend((width*q*5, u*10 - abs(q)*1.6, phase))
-                        color = _SLATE.lerp(_ASH, .29+.34*u)
-                        if side > 0:
-                            color = color.lerp(_MOSS, .83*_smooth(.8, -.68, lat))
-                        gain = .90 + .063*sin(phase) + .09*u + .042*(1-abs(q))
+                        flow.extend((width*q*6, u*12 - abs(q)*2.1, phase))
+                        color = _SLATE.lerp(_ASH, .14+.38*u).lerp(_MOSS, mantle)
+                        color = color.lerp(_SILVER, .16*u**3 + .075*abs(q))
+                        gain = .79 + .12*sin(phase) + .18*u + .053*(1-abs(q))
                         tint.extend((*(color*gain), 1))
                         if row and col:
                             face = (idx-6, idx-1, idx, idx-5)
@@ -193,7 +229,7 @@ def _wing(body, side):
 def _eyes(head):
     """Seat the wet cornea in a dark rim. All optical detail blinks together."""
     w.paint("Tit | orbital velvet", "15181c", rough=.52)
-    w.paint("Tit | lid", "68645b", rough=.31)
+    w.paint("Tit | lid", "8b8170", rough=.32)
     eye = w.paint("Tit | cornea", "06090b", rough=.20)
     tree = eye.node_tree
     shader = tree.nodes["Principled BSDF"]
@@ -224,9 +260,13 @@ def _eyes(head):
             tint.extend((*pupil.lerp(umber, iris), 1))
         attr = optic.data.attributes.new(name="Iris", type='FLOAT_COLOR', domain='POINT')
         attr.data.foreach_set("color", tint)
-        arc = [-2.84 + .104*i for i in range(25)]
-        w.strand("Lower lid", [(.045*cos(a), side*.007, .045*sin(a)) for a in arc],
-                 .00165, "Tit | lid", optic, [.1 + .9*sin(pi*i/24) for i in range(25)])
+        # Two broken, tapered arcs pick up the sky without outlining the
+        # whole eye. The wet highlight itself comes from the garden lights.
+        lids = (("Lower lid", -2.91, 2.49, .0026), ("Upper lid", .98, 1.65, .0019))
+        for name, start, span, width in lids:
+            arc = [start + span*i/24 for i in range(25)]
+            w.strand(name, [(.045*cos(a), side*.0074, .045*sin(a)) for a in arc],
+                     width, "Tit | lid", optic, [.07 + .93*sin(pi*i/24) for i in range(25)])
     return eyes
 
 
@@ -282,7 +322,11 @@ def make():
 
     w.paint(_QUILL, "626969", rough=.45)
     w.paint("Tit | scapulars", "4f636d", rough=.59, texture=54)
-    _fibres(_WING, .50, .0031)
+    wing = _fibres(_WING, .50, .0041)
+    grain = next(n for n in wing.node_tree.nodes if n.bl_idname == "ShaderNodeValToRGB")
+    for stop, position, gain in zip(grain.color_ramp.elements, (.34, .66), (.61, 1.29)):
+        stop.position = position
+        stop.color = (gain, gain, gain, 1)
     tail_finish = _fibres(_TAIL, .65, .0028)
     finish = tail_finish.node_tree.nodes["Principled BSDF"]
     finish.inputs["Specular IOR Level"].default_value = .18

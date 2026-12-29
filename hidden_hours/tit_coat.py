@@ -45,7 +45,7 @@ def _sections():
 
 def _markings(x, y, z):
     """Keep the collar, bib and black belly uninterrupted at every angle."""
-    ripple = .0032*sin(91*x + 43*y) + .0021*sin(147*y - 65*z + 26*x)
+    ripple = .0043*sin(91*x + 43*y) + .0027*sin(147*y - 65*z + 26*x)
     h = z + ripple
     yellow = _GOLD.lerp(_LEMON, .22 + .70*_smooth(-.32, .43, x))
     straw = .19*_smooth(-.36, -.04, h) + .78*_smooth(-.18, -.75, x)
@@ -77,15 +77,49 @@ def _markings(x, y, z):
     return color, rough
 
 
+def _at(sections, xs, x):
+    k = bisect_right(xs, x)
+    return sections[k-1].lerp(sections[k], (x-xs[k-1])/(xs[k]-xs[k-1]))
+
+
+def _scapulars(sections, xs, point, faces):
+    """Olive mantle feathers overlap the moving arm at the shoulder seam."""
+    for side in (-1, 1):
+        for course in range(3):
+            for i in range(9):
+                phase = 2.37*i + 4.65*course + .31*side
+                start = .214 - .038*i - .019*course + .012*cos(phase)
+                length = .154 + .018*course + .029*sin(phase)
+                arc = .49 + .132*course + .006*i + .037*sin(2*phase)
+                shade = .91 + .088*sin(phase+.54)
+                green = _OLIVE.lerp(_MOSS, .49+.22*sin(phase))
+                for j in range(7):
+                    u = j/6
+                    section = _at(sections, xs, start-length*u)
+                    center = arc - (.21 + .045*cos(phase))*u
+                    width = (.041+.007*sin(phase))*(.04+sin(pi*u**1.49)**.56)
+                    lift = -.009 + .016*_smooth(0, .35, u) + (.034-.007*course)*u*u
+                    color = green.lerp(_RUMP, (.58-.19*course)*u)
+                    for col in range(5):
+                        q = (col-2)/2
+                        a = (pi if side < 0 else 0) + side*center + q*width/section.w
+                        height = lift + .0055*(1-q*q)*sin(pi*u)
+                        idx = point(section, a, height, shade+.12*u+.07*abs(q),
+                                    scapular=color)
+                        if j and col:
+                            faces.append((idx-6, idx-1, idx, idx-5))
+
+
 def _down(sections, point, faces):
     """Scatter short raised vanes along the grain, with roots inside the skin."""
     rng = Random(15841)
     xs = [s.x for s in sections]
+    _scapulars(sections, xs, point, faces)
     # Number, longitude, angular spread, X limits, length and breadth factors.
     tracts = [
-        (260,  pi/2, .56,  .18, .772, .58, .66),
+        (260,  pi/2, .56,  .18, .823, .72, .81),
         (175,  pi/2, .74, -.72, .242, 1.1, 1.1),
-        (420, -pi/2, .57, -.63, .645, .90, .85),
+        (420, -pi/2, .57, -.63, .693, 1.06, 1.07),
     ]
     for side in (-1, 1):
         base = 0 if side > 0 else pi
@@ -95,21 +129,24 @@ def _down(sections, point, faces):
             (110, base-.62*side, .24,  .56, .74, .51, .68),
         ])
     for count, axis, spread, lo, hi, size, girth in tracts:
+        rim = abs(axis) == pi/2
         for i in range(count):
             start = lo + (hi-lo)*(i+rng.random())/count
-            a = axis + rng.uniform(-spread, spread)
-            sweep = (rng.uniform(-.067, .067) - .084*cos(a))*size
+            # Neighbouring filaments lean together in small loose tufts.
+            if i % 4 == 0:
+                tuft = rng.uniform(-spread, spread)
+                wind = rng.uniform(-.065, .065)
+            a = axis + tuft + rng.uniform(-.038, .038)
+            sweep = (wind + rng.uniform(-.034, .034) - .084*cos(a))*size
             length = rng.uniform(.040, .098)*size
             width = rng.uniform(.003, .010)*girth
-            lift = rng.uniform(.0028, .0096)*girth
-            shade = rng.uniform(.91, 1.075)
+            lift = rng.uniform(.005, .020 if rim else .012)*girth
+            shade = rng.uniform(.86, 1.11)
             for j in range(5):
                 u = j/4
-                x = start - length*u
-                k = bisect_right(xs, x)
-                section = sections[k-1].lerp(sections[k], (x-xs[k-1])/(xs[k]-xs[k-1]))
-                half = width*(.04 + (1-u)**.68)
-                height = -.004 + .0046*_smooth(0, .52, u) + lift*u
+                section = _at(sections, xs, start - length*u)
+                half = width*(.035 + (1-u)**.52)
+                height = -.004 + .0046*_smooth(0, .52, u) + lift*sin(1.76*u)
                 for q in (-1, 0, 1):
                     angle = a + sweep*u*u + q*half/section.w
                     crest = height + (.19*half if q == 0 else 0)
@@ -122,12 +159,18 @@ def coat(body, head):
     """Comb pigment, grain and gloss in rest space before the native neck bend."""
     vertices, flow, tint, roughness, weights = [], [], [], [], {}
 
-    def point(section, a, lift=0, shade=1, drag=0):
+    def point(section, a, lift=0, shade=1, drag=0, scapular=None):
         x, top, bottom, breadth = section
+        # A low undulation under the individual wisps keeps groups legible
+        # at proof size. Fade it out at the eye sockets and the tail bind.
+        loft = _smooth(-.84, -.58, x)*_smooth(.685, .55, x)
+        lift += loft*(.0028*sin(41*x+11*a+sin(18*x+3*a)) + .0017*cos(63*x-21*a+sin(7*a)))
         y = (breadth+lift)*cos(a)
         z = (top+bottom)*.5 + ((top-bottom)*.5+lift)*sin(a)
         # A trace of root colour carries across a boundary at the free tips.
         color, rough = _markings(x+drag, y, z)
+        if scapular is not None:
+            color = color.lerp(scapular, .85)
         tint.extend((*(color*shade), 1))
         roughness.append(rough)
         # Circular coordinates leave no grain seam between the two sides.
