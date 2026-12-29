@@ -35,7 +35,7 @@ def look(pos, center, width, focus=None, roll=0, stop=.42):
             # Leave enough screen width to recognize the app and each column.
             width = max(2.21,width*.84) if center.z>1 else max(4.79,width*.78)
         else:
-            width *= .86 if width<7 else .73
+            width *= .86-.13*tween(width,6.5,8.5,"softInOut")
         roll *= .5
     cam.location = pos
     ray = V(center)-V(pos)
@@ -53,7 +53,10 @@ def pose(b, f, pos, yaw, flap, fold=0, bank=0, pitch=0, nod=0, turn=0, gape=0, r
     b.root.location = pos
     b.root.rotation_euler.z = yaw
     key(b.root,'location','rotation_euler')
-    b.body.location.z = .64+.042*flap*(1-reach)+.04*reach-.12*max(0,pitch/.68)*reach
+    # The legs fold under the center of mass a few frames after touchdown.
+    compress = tween(f,56,59,"softInOut")-tween(f,59,68,"softLand")
+    b.body.location.z = .64+.042*flap*(1-reach)+.04*reach-.082*compress
+    b.body.location.x = .064*compress
     b.body.rotation_euler = (bank,pitch,0)
     key(b.body,'location','rotation_euler')
     b.head.location = (.48,0,.287)
@@ -66,25 +69,26 @@ def pose(b, f, pos, yaw, flap, fold=0, bank=0, pitch=0, nod=0, turn=0, gape=0, r
         o.rotation_euler.y = (i*2-1)*gape
         key(o,'rotation_euler')
     for n,(elbow,wrist,fingers) in enumerate(b.wings):
-        elbow.location.y = .23*fold
-        elbow.location.z = .04*fold
-        elbow.scale = (1-.46*fold,1-.34*fold,1-.34*fold)
+        elbow.location.y = .206*fold
+        elbow.location.z = .015*fold
+        elbow.scale = (1-.57*fold,1-.28*fold,1-.41*fold)
         key(elbow,"scale")
-        elbow.rotation_euler = (flap*(1-fold),-.26-1.08*fold,.07+fold*1.36)
+        elbow.rotation_euler = (flap*(1-fold),-.26-.98*fold,.07+fold*1.48)
         if n==1:
             elbow.rotation_euler.z += .52*max(0,flap)*(1-fold)
         key(elbow,'location')
-        wrist.rotation_euler = (.35*flap*(1-fold)-.14*fold,0,.04*fold)
+        lag = .14*sin(.55*(f-31))*(1-reach)
+        wrist.rotation_euler = ((.35*flap+lag)*(1-fold)-.15*fold,0,-.055*fold)
         key(elbow,'rotation_euler')
         key(wrist,'rotation_euler')
         for i,o in enumerate(fingers):
             o.rotation_euler.z = .013+i*(.106-.079*fold)+.13*max(0,-flap)
             key(o,'rotation_euler')
-    b.tail.rotation_euler.x = .33*(1-fold)
-    b.tail.rotation_euler.y = .096*sin(.41*f-.7)-.11*flap+.08*fold
+    b.tail.rotation_euler.x = .32+.26*fold
+    b.tail.rotation_euler.y = (.109-.067*fold)*sin(.41*f-.7)-.11*flap*(1-fold)+.16*fold
     key(b.tail,'rotation_euler')
     for i,o in enumerate(b.fan):
-        o.rotation_euler.z = pi/2+(i-4)*(.035+.055*max(flap,0))
+        o.rotation_euler.z = pi/2+(i-4)*(.035+.055*max(flap,0)*(1-fold))
         key(o,'rotation_euler')
     for foot in b.feet:
         foot.location.z = .26*(1-reach)
@@ -111,8 +115,6 @@ def visit(b,prop,f,version,i,t):
     seed.rotation_euler.x = pi/2
     for k,o in enumerate(oats[:12]):
         u = max(0,min(1,(f-56-.14*k)/(10+k%5)))
-        if not hasattr(b,"grains"):
-            b.grains = [p.location.copy() for p in oats[:12]]
         o.location.x = b.grains[k].x + .083*u
         o.location.y = b.grains[k].y + (.084 if k%2 else -.084)*u
         o.location.z = (.023 if o.name.startswith("Husk") else .003)+(.16+.064*(k%4))*4*u*(1-u)
@@ -121,11 +123,13 @@ def visit(b,prop,f,version,i,t):
         b.root.location.x -= 20
         key(b.root,"location")
         u = tween(f,0,45)
-        x0 = (-4.2,-6.2,-3.3)[version]
-        position = (x0+1.4*t,-7.2,2.77-.91*t)
-        focus = (.68-.51*t,0,1.13+.25*t)
-        width = (6.6,5.45,7.1)[version]-.77*u+1.38*t**4
-        look(position,focus,width,(1.22,0,1.04),roll=.052*(1-t),stop=.91)
+        x0 = (-9.3,-10.1,-8.7)[version]
+        position = (x0+1.61*t,(-3.64,-2.61,-4.06)[version]-2.56*t,3.33-.96*t)
+        focus = (1.62-.32*t,0,2.87-.32*t)
+        width = (15.91,15.46,16.15)[version]-1.64*u+.71*t**4
+        if scene.render.resolution_y>scene.render.resolution_x:
+            width = 9.84-1.1*u
+        look(position,focus,width,(1.84,0,.91),roll=.037*(1-t),stop=1.36)
     elif i==1:
         u = tween(f,56,89,"softInOut")
         kick = sin(.96*(f-56))*max(0,1-(f-56)/11) if f>=56 else 0
@@ -171,17 +175,17 @@ def desk_action(b,d,carrier,f,version,i,t):
         stroke.data.bevel_factor_end = u
         key(stroke.data,"bevel_factor_end")
     if i==2:
-        u = tween(t,0,.54,"softInOut")
+        u = tween(t,0,.235,"whip")
         live = d.phone.matrix_basis @ V((.016,.372+.036*u,.184))
         center = live.lerp(V((30.02,.46,.71)),down*.87)
-        center.y += (1.25 if scene.render.resolution_y>scene.render.resolution_x else .61)*u*(1-down)
-        view = (2.4,2.09,2.93)[version]+3.71*u+3.83*down
+        center.y += (.77 if scene.render.resolution_y>scene.render.resolution_x else .86)*u*(1-down)
+        view = (2.4,2.09,2.93)[version]+3.81*u+.26*t+3.5*down
         look(center+V((.54-.68*t,-2.33,6.81)),center,view,center,
              roll=.038*sway,stop=1.38)
     else:
-        point = d.page.matrix_basis @ V((.16,.917,.24))
+        point = d.page.matrix_basis @ V((.025,.917,.24))
         center = point.lerp(V((30.59,.48,.42)),.31*lift)
-        width = (4.72,5.32,3.94)[version]-.78*lower+2.55*lift
+        width = (5.16,5.51,4.90)[version]-.78*lower+2.55*lift
         look(center+V((-.35+.76*t,-3.5,8.52)),center,width,point,stop=1.44)
 
 
@@ -189,6 +193,7 @@ def bake(study,b,prop,d,sweep):
     global frame
     from timing import FRAMES, CUTS
     camera()
+    b.grains = [p.location.copy() for p in prop[1][:12]]
     for o in bpy.data.collections["07 | Observation desk"].objects:
         for index,state in [(1,True),(CUTS[study][1]+1,False)]:
             o.hide_render = state
@@ -230,7 +235,7 @@ def frame_bird(scene,study):
     cam = scene.camera
     aspect = scene.render.resolution_y / scene.render.resolution_x
     scene.frame_set(57)
-    bounds = [(o,[V(p) for p in o.bound_box])
+    bounds = [o
               for o in bpy.data.collections["01 | Cyanistes caeruleus"].objects
               if o.type in {"MESH","CURVE"}]
     cuts = CUTS[study]
@@ -240,9 +245,10 @@ def frame_bird(scene,study):
             scene.frame_set(f+1)
             inverse = cam.matrix_world.inverted()
             projected = 0
-            for o,points in bounds:
+            for o in bounds:
                 local = inverse @ o.matrix_world
-                for p in points:
+                for point in o.bound_box:
+                    p = V(point)
                     x,y,z = local @ p
                     if z>=0:
                         raise ValueError(f"Bird behind camera at offset {f}")

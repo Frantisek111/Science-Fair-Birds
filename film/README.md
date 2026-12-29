@@ -1,6 +1,6 @@
 # Daybreak studies
 
-These eight-second illustrations follow a blue tit from a camera feeder to a Birdfy live view and a hand-written field log. The mark demonstrates the act of recording a visit. It makes no claim about an observation, count or winning hour. See [the storyboard](STORYBOARD.md).
+These eight-second night illustrations follow a blue tit from a camera feeder to a Birdfy live view and a hand-written field log. The mark demonstrates the act of recording a visit. It makes no claim about an observation, count or winning hour. See [the storyboard](STORYBOARD.md).
 
 | Study | Emphasis | Selected stills |
 | --- | --- | --- |
@@ -13,6 +13,10 @@ These eight-second illustrations follow a blue tit from a camera feeder to a Bir
 Open a generated `.blend` file in Blender 5.1.2. The camera view starts on frame 57. Press Space to play frames 1–240 at 30 fps. Use rendered view to see depth of field, grain and lighting. Solid view is faster for scrubbing. No scripts, external textures or sound files are needed to play the keyed actions.
 
 The outliner groups the puppet, camera, prop, woods and lights. Select **Flight path** for travel, **Breast** for body tilt or **Neck** for head motion. **Shoulder**, **Wrist**, individual primaries and **Tail pitch** have separate actions. Change a small range with proportional editing in the Graph Editor, or adjust the pose functions in `shots.py` and rebuild into a fresh folder. Rebuilding writes over the named output. Keep hand edits in a separate copy.
+
+## Night lighting
+
+The opening uses a warm side light across the bamboo grain and two cool sources along the roof and feathers. The sky emission varies with world height, leaving a band of teal between the ridges. On the desk, a small lamp grazes the fingers and a cool window reflection separates the handset from the dark wood. The phone and field log use warm ivory text and mint highlights. Check the lettering above the roof with the actual caption file only on the local PC.
 
 ## Rebuild on Windows
 
@@ -35,6 +39,6 @@ To bake editable type, add `--lyrics PATH` to the build command, passing a local
 & $blender --background --factory-startup --python-exit-code 1 "$out/matchcut.blend" --python film/preview.py -- --frames 0 56 96 138 201 221 --width 960 --samples 6
 ```
 
-The still renderer uses OptiX when available and falls back to CPU. It writes JPEGs beside the project. The width argument controls the longer edge in either orientation. Frame suffixes count from zero, matching `timing.py`. Add one for Blender. For each cut offset inspect both the preceding frame and the offset itself. The preview script also reopens the timeline at nonconsecutive frames and checks markers, toe contact and both strokes of the check.
+The still renderer uses OptiX when available and falls back to CPU. It writes JPEGs beside the project. The width argument controls the longer edge in either orientation. Frame suffixes count from zero, matching `timing.py`. Add one for Blender. For each cut offset inspect both the preceding frame and the offset itself. The preview script scrubs the reopened timeline out of order and checks markers, toe contact and both ink strokes. Before saving, the camera pass projects each bird part into the frame at every offset in the landing and live shots. It widens the lens gradually within each shot to leave a 5.4% border around the silhouette.
 
-For MotionMaxxing’s MP4 checks after the still review, use `--expect 8` with the study's offsets from `timing.events`. The current storyboard supersedes the earlier six-second example in [the installation note](MOTIONMAXXING.md).
+For MotionMaxxing’s MP4 checks after the still review, use `--expect 8` with the study's offsets from `timing.events`. See [the installation note](MOTIONMAXXING.md) for the review process.

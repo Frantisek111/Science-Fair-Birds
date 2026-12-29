@@ -7,7 +7,7 @@ from random import Random
 from world import bpy, V, box, group, obj, oval, paint, palette, strand, surface, angles
 
 
-def text(parent, words, x, y, z, size, material="Graphite", align="LEFT"):
+def text(parent, words, x, y, z, size, material="Ivory", align="LEFT"):
     data = bpy.data.curves.new(words, "FONT")
     data.body = words
     data.align_x, data.align_y = align, 'CENTER'
@@ -58,7 +58,7 @@ def phone_model():
         oval("Canopy",(x-.067,-.97,.176),(.147,.186,.004),"Pine",p)
         oval("Canopy",(x+.082,-.994,.178),(.145,.141,.004),"Firs",p)
         box("Perch",(x,-1.109,.185),(.472,.034,.008),"Cedar",p,bevel=0)
-    slab(p,"Home",(0,-1.745,.165),.64,.038,.007,.018,"Graphite")
+    slab(p,"Home",(0,-1.745,.165),.64,.038,.007,.018,"Ivory")
     hands.left_hand(p)
     return p
 
@@ -73,10 +73,10 @@ def journal():
         strand("Coil",[(-2.18,y,-.05),(-2.43,y,.19),(-2.2,y,.39),(-2.034,y,.233)],
                .023,"Bronze",page)
         oval("Punch",(-2.034,y,.239),(.057,.057,.006),"Graphite",page)
-    text(page,"Field notes", -1.72,2.273,.241,.453,"Pine")
+    text(page,"Field notes", -1.72,2.273,.241,.453,"Ivory")
     text(page,"Species", -1.64,1.424,.241,.236,"Jade")
     text(page,"Visit", .555,1.424,.241,.236,"Jade")
-    text(page,"Blue tit", -1.64,.791,.241,.27,"Pine")
+    text(page,"Blue tit", -1.64,.791,.241,.27,"Ivory")
     for x in (-1.79,.29,1.799):
         box("Rule",(x,-.26,.24),(.012,4.08,.005),"Rule",page,bevel=0)
     for j in range(8):
@@ -100,15 +100,18 @@ def stylus(page):
 
 def make():
     group("07 | Observation desk")
-    for name,color in dict(Clay="cd825a",Nail="efa980",Knit="30505b",Paper="ffeec9",
-                           Rule="98a28f",Jade="007965",Graphite="11222e",
-                           Desk="855131").items():
+    for name,color in dict(Clay="cd825a",Nail="efa980",Knit="30505b",Paper="202932",
+                           Rule="748587",Graphite="071118",
+                           Leather="382d21").items():
         paint(name,color,rough=.64,texture=85 if name=="Knit" else 0)
+    paint("Ivory","ffe4b9",glow=.72)
+    paint("Jade","81f7c7",glow=.89)
+    paint("Desk","32282a",rough=.63,texture=2.6)
     paint("Steel","afb8bf",.78,.245)
-    paint("Display","edf8f7",rough=.8,glow=.62)
-    paint("Haze","a9dbda",glow=.72)
-    paint("Spruce","497366",glow=.52)
-    box("Worktop",(30,0,-.17),(28,24,.34),"Cedar")
+    paint("Display","101c29",rough=.8,glow=.31)
+    paint("Haze","183f53",glow=.66)
+    paint("Spruce","0b202e",glow=.47)
+    box("Worktop",(30,0,-.17),(28,24,.34),"Desk")
     page = journal()
     phone = phone_model()
     pen = stylus(page)

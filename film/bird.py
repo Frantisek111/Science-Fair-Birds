@@ -132,9 +132,20 @@ def make():
         foot = obj("Ankle",parent=root,pos=(.01,.164*s,0))
         feet.append(foot)
         strand("Tarsus",[(0,0,.03),(-.092,0,.18),(.028,0,.39)],.026,"Horn",foot)
+        # Three forward toes and one opposing hallux on a round bamboo perch.
         for i in (-1,0,1,2):
-            x = -.118 if i==2 else .135-abs(i)*.024
-            y = .018 if i==2 else i*.053
-            strand("Toe",[(0,0,.026),(.6*x,.6*y,.027),(x,y,.015),
-                          (1.11*x,1.1*y,0)],.014,"Claw",foot,[1,.91,.69,.1])
-    return SimpleNamespace(**locals())
+            direction = -1 if i==2 else 1
+            arc = (1.43 if i==2 else 1.65-.33*abs(i))*direction
+            spread = -.017*s if i==2 else i*.072
+            digit = []
+            for j in range(7):
+                t = j/6
+                r = .127+.005*(1-t)
+                digit.append((r*sin(arc*t),spread*t,r*cos(arc*t)-.115))
+            strand("Toe",digit,.016,"Claw",foot,[1.16,1,.96,.93,.91,.85,.66])
+            tip = digit[-1]
+            strand("Talon",[tip,(tip[0]+.003*direction,spread,tip[2]-.03),
+                             (tip[0]-.016*direction,spread,tip[2]-.068)],
+                   .011,"Ink",foot,[1,.68,.045])
+    return SimpleNamespace(root=root,body=body,head=head,eyes=eyes,bill=bill,
+                           wings=wings,tail=tail,fan=fan,feet=feet)

@@ -13,7 +13,7 @@ python "$skills/.system/skill-installer/scripts/install-skill-from-github.py" --
 
 ## Stage an eight-second study
 
-At 30 fps, plan 240 frames. Follow the [storyboard](STORYBOARD.md) from the empty bamboo feeder to the mark on the page. Contact falls on export offset 56, Blender frame 57. Follow the outermost tail and wing feathers through the braking action. Check the entire bird at the edges of both the horizontal and vertical views.
+At 30 fps, plan 240 frames. Follow the [storyboard](STORYBOARD.md) from the empty bamboo feeder to the mark on the page. Contact falls on export offset 56, Blender frame 57. Follow the outermost tail and wing feathers through the braking action. Check the entire bird at the edges of both the horizontal and vertical views. On the night set, compare the light lettering against the canopy and keep the eye catchlight visible through the turn.
 
 Use the measured curves from `runtime/motion.js` for camera moves. For elapsed fraction `t` clamped to [0, 1], settle a 12-frame reframe with `softLand = (1 - exp(-3.41*t)) / (1 - exp(-3.41))`. Accelerate into a cut with `accelExit = t**2.6`. Sample directly at each frame to preserve the same pose when scrubbing. Time wing joints and foot contact separately.
 

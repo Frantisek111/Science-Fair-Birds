@@ -165,7 +165,7 @@ def bake(scene, study, caption_path):
                 if index == 3 and not portrait:
                     break
                 line = _line(words, portrait and index < 2, study)
-                inks = (pine, ivory) if index < 2 else (ivory, pine)
+                inks = (ivory, pine)
                 face, edge = _lettering(collection, f"Words {first+1:03d}", line, font, inks)
                 bpy.context.view_layer.update()
                 size = face.dimensions.copy()

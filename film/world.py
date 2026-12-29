@@ -46,7 +46,7 @@ def paint(name, code, metal=0, rough=.45, texture=0, glow=0):
         noise = nodes.new("ShaderNodeTexNoise")
         noise.location = (-600, 0)
         noise.inputs["Scale"].default_value = texture
-        if name == "Cedar":
+        if name in ("Cedar","Desk"):
             mapping = nodes.new("ShaderNodeMapping")
             mapping.location = (-900, 0)
             mapping.inputs["Scale"].default_value = (1, 16, 5)
@@ -57,7 +57,7 @@ def paint(name, code, metal=0, rough=.45, texture=0, glow=0):
         ramp = nodes.new("ShaderNodeValToRGB")
         ramp.location = (-330, 300)
         for e, value, factor in zip(ramp.color_ramp.elements, (.29, .71),
-                                    (.36 if name == "Cedar" else .70, 1.15)):
+                                    (.36 if name in ("Cedar","Desk") else .70, 1.15)):
             e.position = value
             e.color = (*[v * factor for v in c[:3]], 1)
         link(noise.outputs[0], ramp.inputs[0])
@@ -139,45 +139,43 @@ def strand(name, points, width, mat, parent=None, radii=None):
 def woods():
     group("05 | Forest layers")
     rng = Random(954)
-    paint("Sky","ffdfa3",glow=1.5)
-    paint("Mist","87b9ae",glow=.56)
-    paint("Firs","326e67",glow=.31)
-    paint("Pine","103c3b",glow=.19)
+    # A thin band of moonlit haze falls off into the high canopy.
+    sky = paint("Sky","072030",glow=.85)
+    nodes,link = sky.node_tree.nodes,sky.node_tree.links.new
+    geom = nodes.new("ShaderNodeNewGeometry")
+    xyz = nodes.new("ShaderNodeSeparateXYZ")
+    scale = nodes.new("ShaderNodeMapRange")
+    scale.inputs["From Min"].default_value = -10
+    scale.inputs["From Max"].default_value = 19
+    haze = nodes.new("ShaderNodeValToRGB")
+    ramp = haze.color_ramp
+    ramp.elements[0].color = (*rgb("061520"),1)
+    ramp.elements[1].color = (*rgb("040819"),1)
+    ramp.elements.new(.38).color = (*rgb("1b5060"),1)
+    ramp.interpolation = 'EASE'
+    link(geom.outputs["Position"],xyz.inputs[0])
+    link(xyz.outputs["Z"],scale.inputs[0])
+    link(scale.outputs[0],haze.inputs[0])
+    link(haze.outputs[0],nodes.get("Principled BSDF").inputs["Emission Color"])
+    paint("Mist","163e50",glow=.55)
+    paint("Firs","0e3542",glow=.41)
+    paint("Pine","08202d",glow=.17)
     paint("Bark","432b23",texture=5)
-    paint("Leaf","6b983c",texture=12)
-    paint("Sunspots","ffda76",glow=3)
-    box("Dawn", (0,24,1), (160,1,100), "Sky", bevel=0)
+    paint("Leaf","0f3338",texture=12)
+    paint("Sunspots","ffb04e",glow=2.2)
+    box("Midnight", (0,24,1), (520,1,100), "Sky", bevel=0)
+    box("Eastern sky", (42,0,1), (1,70,100), "Sky", bevel=0)
     for y,mat in [(19,"Mist"),(14,"Firs"),(10,"Pine")]:
-        for i in range(-29,30):
-            x = i*1.35
-            z = (y-16)*.64+2*sin(.34*x+y)+rng.uniform(-1.6,1.6)
-            rings = []
-            for k in reversed(range(10)):
-                r = .18+.14*k
-                for factor,h in [(1,-.65),(.58,.13)]:
-                    rings.append([(r*factor*cos(t),r*factor*sin(t),-k*.52+h+rng.uniform(-.17,.17))
-                                  for t in angles(15)])
-            surface("Fir", rings, mat, pos=(x,y,z), smooth=False)
         for x in range(-32,33,4):
             h = (y-16)*.54+1.6*sin(.4*x+y)-2
             oval("Wooded ridge",(x,y-.3,h-10),(rng.uniform(6,10),1.3,10),mat,n=24)
             for _ in range(9):
                 oval("Canopy",(x+rng.uniform(-2,2),y-.6,h-1.24+rng.uniform(-.5,.5)),
                      (rng.uniform(.6,1.3),.8,rng.uniform(.7,1.4)),mat,n=10)
-    for i in range(120):
+    for i in range(57):
         x,y,z = rng.uniform(-17,17),rng.uniform(6,9),rng.uniform(-7,6)
-        r = rng.uniform(.025,.107)
+        r = rng.uniform(.011,.045)
         oval("Glint", (x,y,z), (r,r,r), "Sunspots", n=8)
-    for x,y,z in [(-7,4,0),(7,5,-1),(-4.4,6,3),(5.5,4,3),(-5,-2,3),(-9,-2,-1)]:
-        strand("Sapling", [(x-.7,y,-12),(x,y,z),(x+1,y,9)],.18,"Bark")
-        for s in (-1,1):
-            strand("Bough", [(x,y,z),(x+s,y,z+.5),(x+2*s,y,z+.6)],
-                   .077,"Bark",radii=[1,.72,.08])
-            for i in range(25):
-                a = rng.uniform(.1,2.1)
-                leaf = oval("Leaf",(x+s*a,y+rng.uniform(-.3,.3),z+.36*a),
-                            (.12,.05,.33),rng.choice(["Pine","Leaf","Firs"]),n=10)
-                leaf.rotation_euler = (rng.random(),rng.uniform(-2,2),rng.random())
 
 
 def light(name, pos, target, power, size, color):
@@ -189,18 +187,18 @@ def light(name, pos, target, power, size, color):
 
 
 def studio():
-    group("06 | Dawn light")
-    scene.world = bpy.data.worlds.new("Sky bounce")
-    scene.world.color = (.19,.29,.38)
-    light("Canopy opening", (-11,-3,6), (-10,0,1), 1210,5,"fff1cb")
-    light("Sunbreak", (-10,2,4), (-11,0,1), 1130,3,"ffca7b")
-    light("Morning", (4,-5,7), (0,0,0), 1150,5,"ffe1af")
-    light("Skylight", (-4,-4,3), (0,0,0), 630,5,"aadfff")
-    light("Sun edge", (-2,3,4), (0,0,0), 1600,3,"ffca7d")
-    light("Flight bounce", (2,-10,3), (0,-3,0), 630,5,"fff3d6")
-    light("Window", (26,-2,8), (30,0,0), 914,5,"ffe1b3")
-    light("North bounce", (33,4,5), (30,0,0), 485,5,"b6e3ff")
-    return light("Sweep", (3,-4,0), (0,0,0), 340,1.5,"fff3cc")
+    group("06 | Moonlight and tungsten")
+    scene.world = bpy.data.worlds.new("Midnight bounce")
+    scene.world.color = (.009,.018,.036)
+    light("Lantern", (-3.9,-4.3,4.7), (1.25,0,1.52), 385,2.42,"ffad60")
+    light("Cool canopy", (1.7,3.8,5.3), (0,0,1.3), 902,2.8,"72c4ff")
+    light("Feather rim", (-3,1.48,2.43), (-.75,0,1), 227,1.5,"68cfff")
+    light("Lens highlight",(-3.2,-1.1,1.75),(1.84,0,.91),38,.48,"ffdeb3")
+    light("Wing fill",(-1,-3.6,2.1),(0,0,.81),83,2.8,"85c4ff")
+    light("Roof edge",(3.43,2.54,6.54),(2,0,3.8),440,2.1,"63c3ff")
+    light("Desk lamp", (27.5,-1.13,5.81), (30,0,0), 255,2.25,"ffc489")
+    light("Window rim", (33,3,4.7), (30,0,1), 244,3,"75c3ff")
+    return light("Sweep", (3,-4,0), (0,0,0), 57,1.2,"96caff")
 
 
 def feeder():
@@ -210,13 +208,6 @@ def feeder():
     paint("Straw","eed19a",texture=36)
     paint("Oat","dea152",texture=26)
     paint("Bronze","b77732",.65,.3)
-    box("Seed tray",(.82,0,-.17),(2.28,2.4,.285),"Cedar",bevel=.045)
-    box("Landing rail",(0,0,-.09),(.38,2.52,.18),"Cedar",bevel=.024)
-    box("Dovetail",(.82,0,-.37),(2.33,2.43,.13),"Cedar",bevel=.027)
-    box("Inlay",(.82,0,-.31),(2.31,2.42,.022),"Bronze",bevel=.005)
-    for x in (-.11,1.76):
-        oval("Rivet",(x,-1.2,-.18),(.072,.026,.072),"Bronze")
-    box("Post",(.85,0,-7.2),(.6,.64,13.58),"Cedar",bevel=.064)
     group("04 | Sunflower")
     seed = oval("Striped seed",(0,0,0),(.049,.046,.111),"Husk",taper=-.39,n=48)
     seed.data.materials.append(palette["Straw"])
