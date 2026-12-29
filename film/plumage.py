@@ -28,13 +28,13 @@ _PROFILE = (
 )
 
 
-def _sections():
+def _sections(steps=7):
     # Catmull-Rom keeps the crown, nape and back tangent across every section.
     points = [_PROFILE[0], *_PROFILE, _PROFILE[-1]]
     for i in range(len(_PROFILE)-1):
         a, b, c, d = (Vector(p) for p in points[i:i+4])
-        for j in range(7):
-            t = j/7
+        for j in range(steps):
+            t = j/steps
             yield b + .5*t*((c-a) + t*((2*a-5*b+4*c-d) + t*(3*(b-c)+d-a)))
     yield Vector(_PROFILE[-1])
 
@@ -49,7 +49,7 @@ _LEMON, _GOLD, _CREAM, _OLIVE, _MOSS, _WHITE, _INK, _NAVY, _BLUE, _SKY = (
                                    "faf6e9", "101722", "173258", "1753a1", "3a91d1"))
 
 
-def _markings(x, y, z):
+def _markings(x, y, z, close=False):
     # Sweep olive over the shoulders, easing into straw near the vent.
     breast = _LEMON.lerp(_GOLD, .64*_smooth(-.24, .60, x))
     breast = breast.lerp(_CREAM, .76*_smooth(-.10, -.75, x))
@@ -58,13 +58,18 @@ def _markings(x, y, z):
 
     # A single curved navy collar outlines both cheeks and closes under
     # the chin. Slightly uneven boundaries break the clean edge of a decal.
-    h = z + .004*sin(99*x+31*y) + .002*sin(154*y-43*x)
+    ripple = .004*sin(99*x+31*y) + .002*sin(154*y-43*x)
+    h = z + (.39 if close else 1)*ripple
     collar = h - .085 - 3.5*max(0, .515-x)**2 + .026*_smooth(.65, .8, x)
     if collar <= -.012:
         return body
     rim = .036 + .10*_smooth(.55, .28, x) + .028*_smooth(.68, .84, x)
     dark = _INK.lerp(_NAVY, _smooth(.57, .29, x))
-    face = dark.lerp(_WHITE, _smooth(rim-.012, rim+.012, collar))
+    cheek = _WHITE
+    if close:
+        # A soft blue shadow below the ear and a warmer cheek by the bill.
+        cheek = cheek.lerp(_NAVY, .23*_smooth(.43, .14, h)*_smooth(.76, .27, x))
+    face = dark.lerp(cheek, _smooth(rim-.012, rim+.012, collar))
     bib = _smooth(.71, .80, x)*_smooth(.135, .065, abs(y))*_smooth(.30, .24, h)
     face = face.lerp(_INK, bib)
 
@@ -127,20 +132,27 @@ def _shell(rows, count):
     return faces
 
 
-def _wisps(sections, point, faces):
+def _wisps(sections, point, faces, close=False):
     # Short, cambered vanes only where rim light grazes the outline. Their
     # buried roots and tapered tips use the coat's own coordinates and hook.
     rng = Random(9348)
     xs = [p.x for p in sections]
-    for count, axis, lo, hi in ((125, pi/2, .15, .71), (165, -pi/2, -.55, .54)):
+    fields = [(125, pi/2, .15, .71, "rim"), (165, -pi/2, -.55, .54, "rim")]
+    if close:
+        # A second, finer coat on both cheeks and flanks. Keep clear of the
+        # eye sockets and use the same head weights as the surface under it.
+        fields += [(215, -.72, -.57, .52, "flank"), (215, pi+.72, -.57, .52, "flank"),
+                   (205, .25, .34, .655, "cheek"), (205, pi-.25, .34, .655, "cheek")]
+    for count, center, lo, hi, area in fields:
+        fine = area != "rim"
         for i in range(count):
             start = lo + (hi-lo)*(i+rng.random())/count
-            angle = axis + rng.uniform(-.49, .49)
+            angle = center + rng.uniform(-.49, .49)
             sweep = rng.uniform(-.085, .085)
-            length = rng.uniform(.048, .098)
-            width = rng.uniform(.005, .011)
-            height = rng.uniform(.003, .010)
-            shade = rng.uniform(.94, 1.06)
+            length = rng.uniform(.048, .098)*(.53 if area == "cheek" else 1)
+            width = rng.uniform(.005, .011)*(.54 if fine else 1)
+            height = rng.uniform(.003, .010)*(.55 if fine else 1)
+            shade = rng.uniform(.90, 1.10) if fine else rng.uniform(.94, 1.06)
             for j in range(5):
                 t = j/4
                 x = start - length*t
@@ -156,18 +168,20 @@ def _wisps(sections, point, faces):
                         faces.append((idx-4, idx-1, idx, idx-3))
 
 
-def _coat(b):
+def _coat(b, close=False):
     vertices, tint, grain, weights = [], [], [], {}
-    sections = list(_sections())
-    steps = angles(144)
+    sections = list(_sections(15 if close else 7))
+    steps = angles(256 if close else 144)
 
     def point(section, a, lift=0, shade=1):
         x, top, bottom, breadth = section
         y = (breadth+lift)*cos(a)
         z = (top+bottom)*.5 + ((top-bottom)*.5+lift)*sin(a)
-        tint.extend((*(_markings(x, y, z)*shade), 1))
+        tint.extend((*(_markings(x, y, z, close)*shade), 1))
         # A circular texture field keeps the down continuous across the seam.
         freq = (19 + 5*_smooth(.03, .44, x))*_smooth(.005, .205, breadth)
+        if close:
+            freq *= 1.52
         flow = a + .42*cos(a)*max(0, x-.25)
         grain.extend((x*(9+3*x), freq*cos(flow), freq*sin(flow)))
         weight = round(_smooth(-.085, .76, x+.85*z), 3)
@@ -180,7 +194,7 @@ def _coat(b):
         for a in steps:
             point(section, a)
     faces = _shell(len(sections), len(steps))
-    _wisps(sections, point, faces)
+    _wisps(sections, point, faces, close)
     _fibres("Contour down", .55, .006)
     coat = mesh("Nape to rump", vertices, faces, "Contour down", b.body)
     _attributes(coat.data, grain, tint)
@@ -296,11 +310,11 @@ def _bill(b):
         data.update()
 
 
-def detail(b):
+def detail(b, close=False):
     """Replace only the original overlapping patches, before shots.bake()."""
     if hasattr(b, "coat"):
         return
-    b.coat = _coat(b)
+    b.coat = _coat(b, close)
     _wing_barbs(b)
     _eyes(b)
     _bill(b)
