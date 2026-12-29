@@ -204,6 +204,20 @@ def verify(scene, ctx, clean, rays=0, selected=None):
                   f"Check bill contact {grip:.5f} aperture {width:.4f}")
             print("Bite gap", round(grip, 6), "jaw width", round(width, 5),
                   "margin", round(_gate(scene, hull, .12, "Seed"), 4))
+        if ctx.id == "06" and "HH far husk" in scene:
+            from kinematics import CRACK
+            age = i-ctx.event("bite")
+            if 15 <= age and i < ctx.cuts[1]:
+                lower = scene.objects[scene["HH lower bill"]].matrix_world.translation
+                _gate(scene, lower, .055, f"Lower bill {i}")
+            if CRACK <= age and i < ctx.cuts[1]:
+                point = min((o.matrix_world.translation for o in eyes),
+                            key=lambda v: (v-cam.matrix_world.translation).length_squared)
+                _gate(scene, point, .055, f"Feeding eye {i}")
+                for field in ("HH husk", "HH far husk", "HH kernel"):
+                    obj = scene.objects[scene[field]]
+                    for vertex in obj.bound_box:
+                        _gate(scene, obj.matrix_world @ Vector(vertex), .024, f"{field} {i}")
         if ctx.id == "07" and i == ctx.event("capture"):
             check((cam.matrix_world.translation-camera.LENS).length < .05, "Moved off sensor")
             point = min((o.matrix_world.translation for o in eyes),

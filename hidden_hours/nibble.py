@@ -74,6 +74,8 @@ def prepare(actor, ctx, seed):
         raise ValueError(f"Check the original A2 action and grip at {tuple(delta)}")
     scene["HH lower bill"] = state.lower.name
     scene["HH husk"] = shells[0].name
+    scene["HH far husk"] = shells[1].name
+    scene["HH kernel"] = kernel.name
     print("Bite fit", tuple(round(v, 4) for v in state.hip),
           round(state.pitch, 4), round(state.yaw, 4))
     scene.frame_set(1)
