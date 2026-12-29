@@ -97,13 +97,11 @@ def prepare_effects(scenes):
             release = ctx.event("launch" if ctx.id == "04" else "depart")
             place("Timber release", start+release, knock(rng, 1.65), .032, -.17)
             place("Snow slip", start+release, rush(rng, .41, 1950, 8500, .011, .075), .025)
-            # Locate the actual shoulder strokes on the retimed flight path.
-            lifts = [kinematics.pose(ctx, i).lift for i in range(release, ctx.n)]
+            # Share the source clip clock with the 609-bone FBX performance.
+            from robin_time import downstrokes
             previous = release
-            for j in range(1, len(lifts)-1):
-                if not lifts[j-1] > lifts[j] <= lifts[j+1]:
-                    continue
-                i = release+j
+            for i in downstrokes(ctx):
+                j = i-release
                 if ctx.id == "12" and j > 58:
                     break
                 stretch = min(2.5, max(.74, (i-previous)/7))

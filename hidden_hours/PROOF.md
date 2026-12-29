@@ -2,6 +2,8 @@
 
 The test joins **04** and **05**. Watch the feet hang just above the rail as the wing fan opens. The next lens comes in close enough to see the toes curl. A trace of movement in the snow reveals first contact before the cut back to the whole animal.
 
+The owner selected the [supplied Eurasian robin](../film/ROBIN-ASSET.md) for all production shots. Set `$model` to the full path of the original `eurasian robin_free.fbx` beside its PNG files in the private extracted folder. Keep the originals in place. The scene uses the supplied animation and upper body with a removable mask over the lower legs. Two separately articulated feet fit the round perch. The earlier [V1](PROOF-REVIEW.md) and [V2](SECOND-LOOK.md) studies used different bird geometry. Keep them separate from the new **RobinV1** check.
+
 ## Set up the private edit
 
 Use the isolated Windows project checkout, Blender 5.1.2, Python 3.11 with NumPy and FFmpeg on the process path. Confirm the Windows checkout and session revision before each run. Keep the recording, words, projects and rendered media outside Git. Set `$blender` to the installed executable and `$music` to the approved local MP3. Reuse [MapV1](TIMING.md) for all camera tests. Use a fresh proof version for a different camera, voice or sample pass.
@@ -10,7 +12,8 @@ Use the isolated Windows project checkout, Blender 5.1.2, Python 3.11 with NumPy
 $homeFilm = Join-Path $env:USERPROFILE 'Videos\The Hidden Hours'
 $voice = Join-Path $homeFilm 'Private\VoiceV1\confirmed.json'
 $map = Join-Path $homeFilm 'Private\MapV1'
-$pass = Join-Path $homeFilm 'Proof\V1'
+$pass = Join-Path $homeFilm 'Proof\RobinV1'
+$model = Read-Host 'Full path to the supplied Eurasian robin FBX'
 $clean = Join-Path $pass 'Clean'
 $shots = Join-Path $pass 'Shots'
 $editMap = Join-Path $map 'edit.json'
@@ -33,7 +36,7 @@ $touch = $grip.events.contact
 
 ```powershell
 foreach ($id in @('04','05')) {
-    & $blender @flags --python hidden_hours/build.py -- --map $editMap --id $id --out $clean
+    & $blender @flags --python hidden_hours/build.py -- --map $editMap --id $id --model $model --out $clean
     if ($LASTEXITCODE) { throw "Build $id" }
     $file = Join-Path $clean "$id.blend"
     & $blender @flags $file --python hidden_hours/inspect_shot.py -- --clean
@@ -48,15 +51,15 @@ foreach ($id in @('04','05')) {
 }
 ```
 
-In the flight view, check wing tips, gaze, yellow breast, white cheeks, feet and all four framing edges. Look at the near pad on the macro cut, the direction of the talons, light under the grip, snow release and the return to a quiet body pose. Review actual frames before committing to a moving test.
+In the flight view, check wing tips, gaze, orange breast, overlapping feather edges, lower legs, feet and all four framing edges. Look at the near pad on the macro cut, the direction of the talons, light under the grip, snow release and the return to a quiet body pose. Review actual frames before committing to a moving test.
 
-The inspector prints the largest relative focal length step away from hard cuts. Check any abrupt jump against the pictures. The ray aimed at the eye should usually see the cornea named Onyx. A twig, flake or vane can pass in front. Investigate prolonged obstructions. On 05, read the paired clearance reports in near, far order. Values use Blender units. Zero means the deformed toe surface meets the ideal round rail. A negative value indicates penetration into the cylinder. The second number counts vertices inside the apron. It should stay at zero.
+The inspector checks the source armature, skinning, action strips, packed maps, credit and the gap between each new shin and its attachment on the posed bird. It projects the actual deformed meshes through the camera. It prints the largest relative focal length step away from hard cuts. Check any abrupt jump against the pictures. A ray aimed at the eye can hit `robin_body` or a translucent feather card. Inspect the image directly for occlusion. On 05, read the paired clearance reports in near, far order. Values use Blender units. Zero means the deformed toe surface meets the ideal round rail. A negative value indicates penetration into the cylinder. The second number counts vertices inside the apron. It should stay at zero.
 
 ## Review the private typography and motion
 
 ```powershell
 foreach ($id in @('04','05')) {
-    & $blender @flags --python hidden_hours/build.py -- --map $editMap --id $id --words $words --out $shots
+    & $blender @flags --python hidden_hours/build.py -- --map $editMap --id $id --model $model --words $words --out $shots
     if ($LASTEXITCODE) { throw "Voice build $id" }
     $file = Join-Path $shots "$id.blend"
     if ($id -eq '04') { $ink = @(8, 40, 71, 140) } else { $ink = @(0, 6, 73) }
@@ -85,11 +88,11 @@ Use the same source revision, map, camera, sample count and shutter for each pai
 ```powershell
 foreach ($id in @('04','05')) {
     $file = Join-Path $shots "$id.blend"
-    & $blender @flags $file --python hidden_hours/render.py -- --stage proof --width 960 --samples 6 --out "$pass\Frames"
+    & $blender @flags $file --python hidden_hours/render.py -- --stage proof --width 1600 --samples 16 --out "$pass\Frames"
     if ($LASTEXITCODE) { throw "Moving proof $id" }
 }
 ```
 
-The proof uses 960 × 402 RGB pictures. Each shot has its own subfolder with six-digit **zero-based global** filenames. Rerun the same command after interruption. Check the skip count on a repeated frame. Each receipt records the saved shot hash, renderer hash, clock hash, device, Blender version, first global picture and settings. The render replaces a temporary image only after checking its PNG header and end marker. Final assembly also decodes the sequence. A different receipt requires a fresh directory.
+The proof uses 1600 × 670 RGB pictures. Each shot has its own subfolder with six-digit **zero-based global** filenames. Rerun the same command after interruption. Check the skip count on a repeated frame. Each receipt records the saved shot hash, renderer hash, clock hash, device, Blender version, first global picture and settings. The render replaces a temporary image only after checking its PNG header and end marker. Final assembly also decodes the sequence. A different receipt requires a fresh directory.
 
 For representative native images use `--stage still --frames` with selected local offsets and a separate destination. Record seconds per image, available memory, storage, denoising quality and motion. The complete animatic and native proofs must be reviewed before starting the full sequence.

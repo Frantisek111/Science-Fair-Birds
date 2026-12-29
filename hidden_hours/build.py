@@ -49,9 +49,9 @@ def new_scene(ctx, data):
     return scene
 
 
-def exterior(scene, ctx):
+def exterior(scene, ctx, model):
+    import bough
     import feeder
-    import flight
     import winter
 
     prop = world.feeder()
@@ -59,16 +59,20 @@ def exterior(scene, ctx):
     winter.make(ctx, cabinet)
     actor = None
     if ctx.id in edit.BIRD:
-        import tit
-
-        actor = tit.make()
-    flight.animate(ctx, actor, prop)
+        import robin_cast
+        actor = robin_cast.make(ctx, model)
+    bough.animate(ctx, actor, prop)
     if actor is not None:
         scene["HH bird"] = json.dumps(dict(
+            name="Eurasian robin",
             root=actor.root.name,
+            rig=actor.rig.name,
+            meshes=[o.name for o in actor.meshes],
             eyes=[o.name for o in actor.eyes],
             feet=[o.name for o in actor.feet],
-            wrists=[wrist.name for _, wrist, _ in actor.wings],
+            sockets=[o.name for o in actor.sockets],
+            wrists=[o.name for o in actor.wrists],
+            bill=actor.bill.name,
         ))
     scene.frame_set(1)
     camera.build(ctx, actor, prop)
@@ -88,6 +92,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--map", type=Path, required=True)
     p.add_argument("--id", choices=edit.BOARD, required=True)
+    p.add_argument("--model", type=Path, help="Local supplied FBX next to its texture files")
     p.add_argument("--words", type=Path)
     p.add_argument("--out", type=Path, required=True)
     args = p.parse_args(sys.argv[sys.argv.index("--")+1:])
@@ -96,13 +101,18 @@ def main():
         p.error("Use a new private destination on the Windows PC")
     if args.words and not args.words.is_file():
         p.error("Select the approved word intervals or omit --words for a clean test")
+    if args.id in edit.BIRD and (
+        not args.model or not args.model.is_file() or args.model.suffix.lower() != ".fbx"
+        or args.model.resolve().is_relative_to(HERE.parent)
+    ):
+        p.error("Choose the supplied Eurasian robin FBX in its private Windows folder")
     if args.id not in {"04", "05"}:
         p.error("The first proof uses 04 and 05")
     render.optix()
     data = edit.read(args.map)
     ctx = edit.scene(data, args.id)
     scene = new_scene(ctx, data)
-    exterior(scene, ctx)
+    exterior(scene, ctx, args.model)
     scene["HH private words"] = bool(args.words)
     if args.words:
         import spatial

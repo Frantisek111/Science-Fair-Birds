@@ -13,9 +13,11 @@ import numpy as np
 
 import edit
 import mix
+from robin_cast import CREDIT
 
 
 HERE = Path(__file__).resolve().parent
+MODEL_CREDIT = " ".join(CREDIT.splitlines())
 
 
 def digest(path):
@@ -81,7 +83,7 @@ def encode(files, audio, movie, master, keyframes):
             "-vf", filters, "-fps_mode", "passthrough", "-color_range", "tv",
             "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
             "-metadata", "title="+edit.TITLE, "-metadata", "artist="+edit.AUTHOR,
-            "-metadata", "comment=Science Fair, private screening",
+            "-metadata", "comment=Science Fair, private screening. "+MODEL_CREDIT,
             "-ac", "2", "-ar", str(edit.RATE),
         ]
         if master:
@@ -124,6 +126,12 @@ def audit(movie, mixed, count, spec, first):
         "ffprobe", "-v", "error", "-show_streams", "-of", "json", str(movie)
     ]))
     video, audio = meta["streams"]
+    comment = subprocess.check_output([
+        "ffprobe", "-v", "error", "-show_entries", "format_tags=comment",
+        "-of", "default=nw=1:nk=1", str(movie)
+    ]).decode("utf-8")
+    if MODEL_CREDIT not in comment:
+        raise ValueError("Check the robin model credit in the media metadata")
     master = movie.suffix == ".mov"
     expected = ("prores", "yuv422p10le", "pcm_s24le") if master else ("h264", "yuv420p", "aac")
     if (video["codec_name"], video["pix_fmt"], audio["codec_name"]) != expected:
