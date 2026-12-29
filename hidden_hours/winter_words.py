@@ -355,8 +355,17 @@ def run(scene, out, verify):
     if not out:
         return
 
-    require(target.animation_data and target.animation_data.action
-            and target.animation_data.action.users == 1, "Expected independent location keys")
+    # Blender 5.1 can use two slots of the same action for the text object's
+    # transform and the text curve's tracking. Exclude every unrelated user.
+    action = target.animation_data and target.animation_data.action
+    require(action and target.data.users == 1 and not action.use_fake_user,
+            "Expected independent location keys")
+    owners = bpy.data.user_map(subset={action}).get(action, set())
+    expected = {target}
+    if target.data.animation_data and target.data.animation_data.action == action:
+        expected.add(target.data)
+    require(owners == expected and action.users == len(expected),
+            "This lettering action belongs to another object or strip")
     for row in rows:
         target.location = row.location
         require(target.keyframe_insert(data_path="location", frame=row.offset+1,
@@ -365,8 +374,11 @@ def run(scene, out, verify):
     actual = measure(scene, [target], bird, alpha, (ZERO,))[ZERO]
     require(rank(ZERO, actual) is not None, "Keyed placement failed the wing check")
     for before, planned, after in zip(last, rows, actual):
+        # A small tilt changes the projected height during vertical movement
+        # even though font size, world scale and focus depth are unchanged.
         require((planned.location-after.location).length < .00005
-                and abs(before.gap-after.gap) < .00005 and after.ink >= .99*before.ink,
+                and abs(before.gap-after.gap) < .00005
+                and abs(after.ink-planned.ink) < .1 and after.ink >= .95*before.ink,
                 "The placement changed depth, size or position unexpectedly")
     target["min_margin"] = round(min(r.margin for r in actual), 4)
     target["min_ink_px_per_line"] = round(min(r.ink for r in actual), 1)
