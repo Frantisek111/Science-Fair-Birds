@@ -77,9 +77,11 @@ def finishes():
     bump = next(n for n in tree.nodes if n.bl_idname == "ShaderNodeBump")
     bump.inputs["Distance"].default_value = .003
     bump.inputs["Strength"].default_value = .19
-    for mat, color, rough in ((ICE, "e3f0f3", .32), (FLAKE, "d0e1e9", .48)):
+    for mat, color, rough in ((ICE, "edf7fa", .37), (FLAKE, "e7f2f6", .48)):
         m = w.paint(mat, color, rough=rough)
-        m.node_tree.nodes["Principled BSDF"].inputs["IOR"].default_value = 1.31
+        p = m.node_tree.nodes["Principled BSDF"].inputs
+        p["IOR"].default_value = 1.31
+        p["Sheen Weight"].default_value = .24
 
 
 def _lid(root, rng):
@@ -120,25 +122,64 @@ def _lid(root, rng):
     grit.model("Snow | Fractured rim", root, smooth=False)
 
 
-def _shoulder(center, side, t, u, near=DRY, far=.67, height=.025):
-    """Point on a thinning strip of snow around the windward side of a perch."""
-    angle = -.44 + .084*sin(8*t + side) + u*(.78 + .09*cos(17*t + side))
-    depth = height * (1 + .21*sin(14*t + side) + .09*cos(30*t))
-    edge = (max(0., 1-u*u) * max(0., sin(pi*t)))**.58
-    r = RADIUS - .003 + depth*edge
-    return center + V((r*sin(angle), side*(near+(far-near)*t), r*cos(angle)-RADIUS))
+def crumble(batch, p, normal, radius, rng):
+    """A compact, ragged clod embedded in a drift. All pieces share its mesh."""
+    side = V((normal.z, 0, -normal.x)).normalized()
+    along = normal.cross(side)
+    stretch = rng.uniform(.72, 1.54)
+    rows = []
+    for h, width in ((-.62, .68), (.02, 1.), (.55, .81), (.82, .29)):
+        row = []
+        for a in w.angles(7):
+            v = side*cos(a) + along*(stretch*sin(a))
+            row.append(p + radius*(normal*h + v*width*rng.uniform(.78, 1.19)))
+        rows.append(row)
+    batch.grid(rows, POWDER, closed=True)
+
+
+def _shoulder(center, side, t, u, near=DRY, far=.69, height=.043):
+    """Uneven windward drift, deeply scalloped at both ends of a patch."""
+    phase = side*(8*near + center.x)
+    # Warp the two ends inwards. No part of a drift can enter the sole patch.
+    start = .12*(.5+.5*cos(7*u+phase)) + .065*u*u
+    stop = 1 - .18*(.5+.5*sin(6*u+phase)) - .084*u*u
+    v = start+(stop-start)*t
+    y = near + (far-near)*v
+    # Sample the width at the warped position so adjacent rows cannot fold.
+    spread = .36 + .57*sin(pi*v)**.54 + .127*sin(19*v+phase) + .093*cos(38*v)
+    angle = -.5 + .21*sin(7*v+phase) + .091*cos(23*v+phase) + u*spread
+    depth = height*(.89 + .23*sin(12*v+phase+u) + .14*cos(23*v+3*u) + .09*sin(36*v))
+    edge = (max(0., 1-u*u)*max(0., sin(pi*t)))**.63
+    r = RADIUS - .004 + depth*edge
+    return center + V((r*sin(angle), side*y, r*cos(angle)-RADIUS))
 
 
 def seat(batch, center, long=False):
     """Snow flanks the two dry landing patches. The soles meet wood at Z zero."""
+    rng = Random(108 if long else 385)
     for side in (-1, 1):
-        patches = [(DRY, .67, .025)]
+        patches = [(DRY, .69, .043)]
         if long:
-            patches.extend(((.75, .91, .017), (1.09, 1.615, .029)))
+            if side < 0:
+                patches.extend(((.696, .826, .023), (.89, 1.264, .051), (1.23, 1.59, .037)))
+            else:
+                patches.extend(((.654, 1.19, .035), (1.36, 1.59, .051)))
         for patch in patches:
-            rows = [[_shoulder(center, side, j/24, k/6-1, *patch) for k in range(13)]
-                    for j in range(25)]
+            rows = [[_shoulder(center, side, j/32, k/8-1, *patch) for k in range(17)]
+                    for j in range(33)]
             batch.grid(rows if side > 0 else rows[::-1], POWDER)
+            for k in range(41):
+                t = rng.uniform(.055, .96)
+                u = rng.uniform(-.89, .78)
+                p = _shoulder(center, side, t, u, *patch)
+                normal = V((p.x-center.x, 0, p.z-center.z+RADIUS)).normalized()
+                room = min(abs(p.y-center.y)-DRY, 1.59-abs(p.y-center.y))
+                r = min(room*.5, rng.uniform(.008, .029) if k < 13 else rng.uniform(.002, .009))
+                if r > .001:
+                    if k < 13:
+                        crumble(batch, p, normal, r, rng)
+                    else:
+                        batch.chip(p, r, rng)
 
 
 def _grip_finish(root):
@@ -220,16 +261,16 @@ def _fall(ctx, times):
     if ctx.id == "04":
         epoch += ctx.n/ctx.fps - times[-1]
     # Nothing falls inside the feeder, in the grip plane or between the macro
-    # lens and the feet. Fine far snow and larger near grains share one breeze.
-    bands = ((-10, -3.6, 12, .011), (3.4, 9.5, 28, .015), (10, 21, 33, .021))
+    # lens and the feet. Distant clusters need extra width to survive defocus.
+    bands = ((-9.2, -3.85, 13, .018), (2.76, 6.8, 32, .024), (9, 20, 32, .037))
     for near, far, count, size in bands:
         for _ in range(6):
             drift = Batch()
             speed, phase = rng.uniform(3.5, 7.7), rng.random()*tau
             for _ in range(count):
-                p = V((rng.uniform(-23, 16), rng.uniform(near, far),
+                p = V((rng.uniform(-20, 12), rng.uniform(near, far),
                        pitch*(rng.random() - .5)))
-                drift.chip(p, size*(.36 + .64*rng.random()**2), rng, FLAKE)
+                drift.chip(p, size*(.43 + .57*rng.random()**2), rng, FLAKE)
             root = w.obj("Snow | Breeze")
             panel = drift.model("Snow | Fine ice", root, smooth=False)
             offset = (epoch*speed) % pitch
@@ -248,9 +289,9 @@ def _release(ctx, times, root, dip):
     if ctx.id == "01":
         cue, count, size = round(.18*(ctx.n-1)), 6, .021
     elif ctx.id == "04":
-        cue, count, size = ctx.event("launch"), 9, .019
+        cue, count, size = ctx.event("launch"), 9, .029
     elif ctx.id == "05":
-        cue, count, size = ctx.contact, 11, .011
+        cue, count, size = ctx.contact, 12, .013
     else:
         return
     w.group("Garden | Loose crystals")
@@ -275,9 +316,16 @@ def _release(ctx, times, root, dip):
             velocity = V((rng.uniform(-2.2, -.8), -.8, rng.uniform(.14, 1.6)))
         else:
             center = LAUNCH if ctx.id == "04" else RAIL
-            p = _shoulder(center, side, rng.uniform(.14, .37), rng.uniform(-.55, -.13))
-            velocity = V((-rng.uniform(2.4, 4.7), side*rng.uniform(.32, 1.5),
-                          rng.uniform(3.4, 6.4)))
+            p = _shoulder(center, side, rng.uniform(.2, .49), rng.uniform(-.78, -.21))
+            # At the ramp's slowest point the first six contact pictures
+            # cover only 19 ms of travel. Send a few chips wide off the back
+            # of the rail so the macro sees a fan to the left of the ankle.
+            if ctx.id == "05" and side < 0:
+                speed = 5.3 + .82*j + rng.uniform(-.66, .66)
+                velocity = V((-speed, -rng.uniform(.14, 1.74), rng.uniform(3.5, 6.8)))
+            else:
+                velocity = V((-rng.uniform(2.6, 5.2), side*rng.uniform(.32, 1.5),
+                              rng.uniform(3.4, 6.4)))
         spin = rng.uniform(-27, 24)
         drag = rng.uniform(.077, .143)
         gravity = 15*9.81

@@ -9,22 +9,45 @@ import world as w
 
 UP = V((0, 0, 1))
 BARK = "Winter | Apple bark"
+ASH = "Winter | Silver bark"
 TWIG = "Winter | Young wood"
 BUD = "Winter | Dormant bud"
 FRUIT = "Winter | Crabapple"
 FIELD = "Winter | Snowfield"
 # Cool, less saturated distant silhouettes separate the tree lines without a volume.
-STANDS = (
-    ("Blue ridge", "788fa0", "92a8b5", "bdcbd3"),
-    ("Shaded spruce", "304857", "405d68", "95acbc"),
-    ("Spruce tips", "142c30", "25433f", "98afba"),
-)
+STANDS = (("Blue ridge", "415f70", "637b8a", "94aebb", .35),
+          ("Shaded spruce", "244049", "38616a", "8ba6b7", .15),
+          ("Spruce tips", "152d30", "29433d", "abbec5", .052))
+
+
+def _air(mat, amount):
+    """Blue air between the lens and each depth band, without lighting the set."""
+    nodes, link = mat.node_tree.nodes, mat.node_tree.links.new
+    p = nodes["Principled BSDF"].inputs
+    p["Emission Color"].default_value = (*w.rgb("739aba"), 1)
+    p["Specular IOR Level"].default_value = .18
+    ray = nodes.new("ShaderNodeLightPath")
+    depth = nodes.new("ShaderNodeMath")
+    ray.location, depth.location = (-1280, -515), (-1010, -515)
+    depth.operation = 'MULTIPLY'
+    depth.inputs[1].default_value = amount
+    link(ray.outputs["Is Camera Ray"], depth.inputs[0])
+    link(depth.outputs[0], p["Emission Strength"])
+    camera_only(mat)
+
+
+def camera_only(mat):
+    """Keep simulated air light out of Cycles' list of sampled emitters."""
+    settings = getattr(mat, "cycles", None)
+    if hasattr(settings, "emission_sampling"):
+        settings.emission_sampling = 'NONE'
 
 
 def _materials():
-    for label, dark, lit, snow in STANDS:
+    for label, dark, lit, snow, air in STANDS:
         for suffix, color in (("", dark), (" | Tips", lit), (" | Snow", snow)):
-            w.paint(label+suffix, color, rough=.87)
+            _air(w.paint(label+suffix, color, rough=.87), air)
+    _air(w.paint(ASH, "74655e", rough=.84, texture=17), .045)
     w.paint(FIELD, "bdceda", rough=.91, texture=62)
     w.paint(BUD, "94704b", rough=.59)
     apple = w.paint(FRUIT, "962c20", rough=.38, texture=17)
@@ -65,70 +88,121 @@ def _wood(batch, path, radii, mat=BARK, sides=7, seat=False):
     batch.grid(rings, mat, closed=True)
 
 
-def _mantle(batch, path, radii, depth=.58):
+def _mantle(batch, path, radii, depth=.58, crust=None):
     """A broken roll of snow on the upward-facing sector of a crooked limb."""
     rows = []
     for j in range(len(path)-1):
         d = (path[j+1]-path[j]).normalized()
         side = d.cross(UP).normalized()
         normal = side.cross(d)
-        for i in range(7 if j == len(path)-2 else 6):
-            t = i/6
+        steps = 18 if crust else 6
+        for i in range(steps+1 if j == len(path)-2 else steps):
+            t = i/steps
             p = path[j].lerp(path[j+1], t)
             r = radii[j]*(1-t) + radii[j+1]*t
             s = (j+t)/(len(path)-1)
             strength = sin(pi*s)**.42 * (1 + .16*sin(19*s) + .08*cos(46*s))
+            width, turn = 1.06 + .092*sin(25*s), -.08
+            if crust:
+                # Expose bark at a few necks, with thicker pockets in between.
+                wind = 12*s+path[0].x
+                width += .28*cos(wind*1.6) + .14*sin(4*wind)
+                turn += .21*sin(1.7*wind)
+                strength *= (1+.31*cos(wind))*(1-.94*exp(-((s-.42)/.07)**2))
             row = []
             for k in range(9):
                 u = k/4-1
-                a = u*(1.06 + .092*sin(25*s)) - .08
+                a = u*width + turn
                 h = r*(.89 + depth*strength*(1-u*u)**.52)
-                row.append(p + (normal*cos(a) + side*sin(a))*h)
+                radial = normal*cos(a) + side*sin(a)
+                row.append(p + radial*h)
+                if crust and h > r and crust.random() < .18:
+                    frost.crumble(batch, row[-1], radial, r*crust.uniform(.08, .27), crust)
             rows.append(row)
     batch.grid(rows, frost.POWDER)
 
 
-def _spruce(rng, level):
-    """A bent leader, drooping boughs, serrated side sprays and snow saddles."""
+def _spruce(rng, level, variant):
+    """Build irregular whorls on a crooked leader. Heavy fans hide the trunk."""
     tree = frost.Batch()
     label = STANDS[level][0]
-    bend = rng.uniform(-.55, .55)
+    lean, fullness, slope = ((1.85, .55, .35), (-.94, .72, .49),
+                             (2.65, .42, .24))[variant]
+    phase = rng.random()*tau
 
     def stem(t):
-        return V((bend*t**2, .17*sin(t*7), 20*t))
+        return V((lean*t*t+.36*sin(t*7+phase), .4*sin(t*5+phase), 20*t))
 
-    _wood(tree, [stem(t/10) for t in range(11)],
-          [.39-.365*t/10 for t in range(11)], label, sides=7)
-    count = (42, 55, 74)[level]
-    for i in range(count):
-        h = .07 + .925*(i+rng.random())/count
-        p = stem(h)
-        a = i*2.39996 + rng.uniform(-.22, .22)
-        ray = V((cos(a), sin(a), 0))
-        across = ray.cross(UP)
-        length = (.18 + 4.65*(1-h)**.72)*rng.uniform(.73, 1.17)
-        weight = rng.uniform(.25, .48)
-        spine, snow = [], []
-        tips = label + " | Tips" if rng.random() < .4 else label
-        laden = rng.random() < (.48, .32, .24)[level]
-        for k in range(6):
-            t = k/5
-            m = p + length*(ray*t + UP*(.19*t**4-weight*t))
-            width = (.035 + .225*(1-t)**.65)*length
-            ridge = UP*(width*.52)
-            edge = across*width
-            spine.append((m-edge, m+ridge, m+edge))
-            snow.append((m-edge*.72+ridge*.32, m+ridge*1.35, m+edge*.69+ridge*.36))
-            if level == 2 and k in (1, 2, 3):
-                for sign in (-1, 1):
-                    wing = across*width*sign
-                    end = m + ray*length*.38 + wing*1.7
-                    tree.grid(((m-edge*.4, m+edge*.4),
-                               (end-edge*.07, end+edge*.07)), tips)
-        tree.grid(spine, tips)
-        if laden:
-            tree.grid(snow[1:5], label + " | Snow")
+    _wood(tree, [stem(t/12) for t in range(13)],
+          [.36-.34*t/12 for t in range(13)], label, sides=6)
+    tiers = (11, 13, 16)[level]
+    for i in range(tiers):
+        spokes = rng.randint(4, 6)
+        tier = (i+rng.uniform(.28, .76))/tiers
+        h = .13 + .865*(1-(1-tier)**1.26)
+        reach = (.17 + 5.2*(1-h)**fullness)*rng.uniform(.77, 1.22)
+        for j in range(spokes):
+            p = stem(min(.985, h + rng.uniform(-.017, .013)))
+            a = phase + 1.47*i + tau*(j + rng.uniform(-.23, .23))/spokes
+            ray = V((cos(a), sin(a), 0))
+            across = ray.cross(UP)
+            length = reach*rng.uniform(.58, 1.19)
+            weight = slope + rng.uniform(-.12, .17)
+            bow = rng.uniform(-.24, .24)
+            spine, snow = [], []
+            tips = label + " | Tips" if rng.random() < .43 else label
+            for k, shape in enumerate((.28, .49, .35, .39, .16, .025)):
+                t = k/5
+                m = p + length*(ray*t + UP*(.16*t**4-weight*t) + across*(bow*t*t))
+                width = shape*length*rng.uniform(.73, 1.21)
+                ridge = UP*(width*.39)
+                edge = across*width
+                left, right = m-edge-ridge*.66, m+edge-ridge*.38
+                spine.append((left, m+ridge, right))
+                snow.append((left+edge*.23+ridge*.37, m+ridge*1.23,
+                             right-edge*.37+ridge*.48))
+                if level == 2 and k in (1, 3):
+                    for sign in (-1, 1):
+                        end = m + ray*length*.42 + edge*sign*1.26 - UP*length*.12
+                        tree.grid(((m-edge*.45, m+edge*.45),
+                                   (end-edge*.06, end+edge*.06)), tips)
+            tree.grid(spine, tips)
+            if rng.random() < (.24, .31, .37)[level]:
+                tree.grid(snow[1:5], label + " | Snow")
     return tree.model(label)
+
+
+def _copse(rng, level):
+    """Three fine bare leaders and their offshoots break up a spruce cluster."""
+    stand = frost.Batch()
+    mat = STANDS[level][0] + " | Tips"
+    for side in (-1, 0, 1):
+        height = rng.uniform(15.8, 20)
+        path = [V((side*(.35+2.4*t*t)+.43*sin(8*t), .66*cos(6*t+side), height*t))
+                for t in (0, .28, .48, .65, .79, .91, 1)]
+        _wood(stand, path, (.28, .19, .145, .10, .073, .045, .009), mat, 6)
+        for i, p in enumerate(path[2:-1]):
+            a = side+2.36*i
+            reach = V((2.44*cos(a), 2.44*sin(a), rng.uniform(1., 2.65)))
+            _fork(stand, rng, p, reach, .073, 1, mat)
+    return stand.model("Orchard | Young alders")
+
+
+def _clusters(rng, level):
+    # Stagger the tall crowns, leaving the west-facing approach a lower saddle
+    # and the north side a gap into the next stand. All roots stay off the track.
+    if level == 2:
+        yield from ((19, -10, 3.6, 3), (16, 8, 6.8, 5), (7.5, 23, 3.9, 5),
+                    (-5, 29, -.4, 3), (-12, 26, 2.4, 4), (-24, 13, 2.6, 4),
+                    (-30, -1, 4.7, 3))
+        return
+    radius, crest, count = ((76, 8.6, 16), (46, 4.3, 11))[level]
+    for i in range(count):
+        theta = tau*(i + .31*level + rng.uniform(-.32, .32))/count
+        r = radius+rng.uniform(-4.6, 4.6)
+        top = crest + 3.6*sin(3*theta+level) + 2.2*cos(7*theta)
+        top -= 3.2*exp(-((theta-2.27)/.32)**2)
+        yield -4 + r*cos(theta), r*sin(theta), top, rng.randint(3, 6)
 
 
 def _valley(rng):
@@ -145,36 +219,49 @@ def _valley(rng):
     ground = frost.Batch()
     ground.grid(rows, FIELD)
     ground.model("Garden | Snow over the lawn")
-    # Two full rings for both the side track and the feeder's reverse angle.
-    # The near trees leave the entire negative-Y camera corridor open.
-    for level, (radius, crest, count) in enumerate(((76, 11., 84), (46, 6., 55),
-                                                   (26, 2.4, 25))):
-        models = [_spruce(rng, level) for _ in range(2)]
-        for i in range(count):
-            a = (i + rng.uniform(-.28, .28))/count
-            theta = a*tau if level < 2 else -.54 + 4.07*a
-            r = radius+rng.uniform(-2.2, 2.2)
-            x, y = -4 + r*cos(theta), r*sin(theta)
-            top = crest + 2.45*sin(5*theta+level) + rng.uniform(-2.2, 2.2)
-            # Let the low sun reach the perch through an opening in the wood.
-            top -= 2.4*exp(-((theta-2.27)/.32)**2)
-            if x < -13 and abs(y+.455*x) < 9:
-                top = min(top, -.43*x - 4.4)
-            tree = models[i] if i < 2 else w.obj("Spruce", rng.choice(models).data)
-            tree.location = (x, y, -15.25)
-            tree.rotation_euler.z = rng.uniform(0, tau)
-            scale = (top+15.25)/20
-            spread = scale*rng.uniform(.91, 1.29)
-            tree.scale = (spread, spread, scale)
+    # A distant folded hillside seen through the lower gaps in the crowns.
+    ridge = frost.Batch()
+    rows = []
+    for j in range(181):
+        a = tau*j/180
+        out = V((cos(a), sin(a), 0))
+        p = out*(91+5*sin(7*a))
+        h = -4.4 + 2.2*sin(4*a+.63) + 1.21*cos(11*a) + .36*cos(33*a)
+        rows.append((p-UP*16, p+UP*(h-2), p+out*6+UP*h, p+out*10+UP*(h-.55)))
+    ridge.grid(rows, STANDS[0][0])
+    ridge.model("Orchard | Blue hillside")
+    for level in range(3):
+        models = [_spruce(rng, level, k) for k in range(3)] + [_copse(rng, level)]
+        parts = [model.data for model in models]
+        for cx, cy, crest, count in _clusters(rng, level):
+            for j in range(count):
+                angle = j*2.4 + rng.uniform(-.64, .64)
+                distance = (3.85-.72*level)*j**.67
+                x, y = cx+distance*cos(angle), cy+distance*sin(angle)
+                top = crest + rng.uniform(-3.2, 3.7) - .61*j
+                if x < -13 and abs(y+.455*x) < 9:
+                    top = min(top, -.43*x - 4.4)
+                # The first planting uses each source mesh. All later trees
+                # share those data blocks while the shape of the clump varies.
+                if models:
+                    tree = models.pop()
+                else:
+                    tree = w.obj("Orchard | Stand", rng.choice(parts))
+                tree.location = (x, y, -15.25)
+                tree.rotation_euler = (rng.uniform(-.057, .057), rng.uniform(-.084, .084),
+                                       rng.uniform(0, tau))
+                scale = (top+15.25)/20
+                spread = scale*rng.uniform(.85, 1.58)
+                tree.scale = (spread, spread*rng.uniform(.77, 1.25), scale)
 
 
-def _fork(tree, rng, p, reach, r, depth):
+def _fork(tree, rng, p, reach, r, depth, mat=BARK):
     """Keep the original direction through a fork, then kick up new growth."""
     side = reach.cross(UP).normalized()
     kink = side * (reach.length*rng.uniform(-.135, .135))
     path = [p, p + reach*.36 + kink, p + reach*.68 + kink*.64, p + reach]
     sizes = (r, .81*r, .61*r, .35*r)
-    _wood(tree, path, sizes, sides=6)
+    _wood(tree, path, sizes, mat, sides=6)
     if r > .075 and abs(reach.z) < .57*reach.length:
         _mantle(tree, path, sizes)
     if not depth:
@@ -185,25 +272,26 @@ def _fork(tree, rng, p, reach, r, depth):
         if j == 3:
             spread *= -.31
         aim = reach.normalized() + side*spread + UP*rng.uniform(-.13, .52)
-        _fork(tree, rng, path[j], aim.normalized()*length, r*.42, depth-1)
+        _fork(tree, rng, path[j], aim.normalized()*length, r*.42, depth-1, mat)
 
 
 def _orchard(rng):
     # These open crowns bracket the flight instead of running across the cheek.
-    for x, y, height in ((-31, 1, 7.3), (-27, 12, 2.6), (-16.6, 16, 5.1),
-                         (-2.2, 15, 8.4), (7.7, 11.6, 6.1), (12, 4, 8.9),
+    for x, y, height in ((-31, 1, 7.3), (-27, 12, 2.6), (-20.7, 16, 3.9),
+                         (-5.6, 18.7, 4.4), (9.1, 12.6, 6.1), (12, 4, 8.9),
                          (12.5, -8.4, 7.2)):
         tree = frost.Batch()
         a = rng.uniform(0, tau)
-        spine = [V((x+.48*sin(.88*j+a), y+.43*cos(j+a), z))
+        lean = 1.7*cos(a)
+        spine = [V((x+lean*(j/7)**2+.68*sin(.88*j+a), y+.43*cos(j+a), z))
                  for j, z in enumerate((-14.6, -8.4, -5.2, -2.7, -.5, height*.43,
                                         height*.69, height))]
-        _wood(tree, spine, (.82, .64, .54, .46, .38, .29, .18, .043), sides=13)
+        _wood(tree, spine, (.65, .49, .38, .29, .22, .145, .085, .039), ASH, sides=11)
         for j, p in enumerate(spine[2:]):
             angle = a+2.42*j
             length = rng.uniform(1.7, 3.78)
             reach = V((length*cos(angle), length*sin(angle), rng.uniform(.35, 1.4)))
-            _fork(tree, rng, p, reach, .17-.025*j, 3)
+            _fork(tree, rng, p, reach, .13-.019*j, 3, ASH)
         tree.model("Orchard | Bare fruit tree")
 
 
@@ -241,16 +329,16 @@ def _launch(ctx, dip, rng):
 
     arm = frost.Batch()
     c = frost.LAUNCH - UP*frost.RADIUS
-    path = [V((-11.27, -2.25, .71)), V((-10.67, -1.72, .78)),
+    path = [V((-10.83, -2.39, .13)), V((-10.42, -1.72, .67)),
             V((-10.14, -.98, 1.07)), c-V((0, .84, 0)),
             c-V((0, .72, 0)), c, c+V((0, .72, 0)), c+V((0, .84, 0)),
-            V((-10.4, 2.14, 1.03)), V((-11.53, 3.55, .81)),
+            V((-10.26, 2.14, 1.01)), V((-11.53, 3.55, .56)),
             V((-12.58, 4.34, -.22)), support]
     sizes = (.024, .058, .081, .107, .115, .115, .115, .118, .145, .179, .245, .32)
     _wood(arm, path, sizes, TWIG, 48, seat=True)
     frost.seat(arm, frost.LAUNCH)
-    _mantle(arm, path[:4], sizes[:4])
-    _mantle(arm, path[7:], sizes[7:])
+    _mantle(arm, path[:4], sizes[:4], crust=rng)
+    _mantle(arm, path[7:], sizes[7:], crust=rng)
     spur = (path[9], V((-11.97, 3.21, 1.2)), V((-12.39, 3.03, 1.29)))
     _wood(arm, spur, (.056, .031, .011), TWIG)
     _berries(arm, spur[-1], 3)
