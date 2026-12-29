@@ -359,7 +359,26 @@
 }
 @media (max-height: 28em) and (orientation: landscape) {
   .show-top, .show-bottom { min-height: 52px }
-  #presentation .show-spread { padding-block: 16px 36px }
+  /* The speaker should still see the vote button with a phone on its side. */
+  #presentation .show-spread { padding-block: 6px }
+  #presentation .scene-name { font-size: 1.125rem; margin-bottom: 4px }
+  #presentation h2 { font-size: clamp(1.625rem, 3.5vw, 2rem) }
+  #presentation .show-lead, .show-note { font-size: 1rem; line-height: 1.25; margin-top: 6px }
+  .vote-picker { margin-block: 8px 6px }
+  .daylight { margin-top: 2px }
+  #daylight-ticks { font-size: var(--text-footnote); line-height: 1.2; min-height: 44px }
+  #daylight-ticks span { gap: 4px }
+  #daylight-ticks span::before { height: 18px }
+  #vote-scene small { margin-top: 4px; font-size: .875rem; line-height: 1.2 }
+  #cast-vote { padding: 8px 16px; font-size: 1rem; min-height: 44px }
+  #vote-count { font-size: 1rem }
+  .ballot { gap: 4px 12px }
+  .clip-sequence { margin-block: 8px; font-size: .875rem; line-height: 1.2 }
+  .clip-sequence span { padding-bottom: 8px }
+  .clip-sequence span::before { height: 32px; margin-bottom: 4px }
+  #answers button { min-height: 44px; font-size: .875rem; padding: 6px 4px }
+  #explain-answer { margin-top: 6px; min-height: 3.6em; line-height: 1.2; font-size: .9375rem }
+  #show-credit { font-size: var(--text-footnote) }
   #presentation.with-chart .show-spread { gap: 4vw; padding-block: 8px 26px }
   #presentation.with-chart h2 { font-size: clamp(1.75rem, 3.8vw, 2.25rem) }
   #presentation.with-chart .show-lead, .with-chart .show-note, #show-reading { font-size: 1rem; line-height: 1.28 }
