@@ -343,11 +343,16 @@ function renderResults() {
     'Mám záznamy za ' + days + (days === 1 ? ' celý den.' : days < 5 ? ' celé dny.' : ' celých dnů.')
   ) : t('I’ll count visits for 14 days.', 'Návštěvy budu počítat 14 dní.');
   const hasData = Boolean(report?.rows.length);
+  const pending = local && !report;
+  $('recalculate').hidden = !pending;
+  $('empty').hidden = pending;
+  $('export').disabled = !hasData;
+  $('summary').disabled = !hasData || !local;
   $('results').hidden = !hasData;
   $('planning').hidden = hasData;
   $('activity').setAttribute('aria-labelledby', hasData ? 'peak' : 'activity-title');
   if (!hasData) {
-    if (!report) $('empty').textContent = t('The published counts could not be read. You can still add a local log.', 'Zveřejněná data nelze přečíst. Můžeš vložit místní záznamy.');
+    if (!report && !local) $('empty').textContent = t('The published counts could not be read. You can still add a local log.', 'Zveřejněná data nelze přečíst. Můžeš vložit místní záznamy.');
     return;
   }
   const { visits, peaks, means, rows } = report;
@@ -427,10 +432,18 @@ function clearPrivateData() {
   ))) return;
   logRevision++;
   $('records').reset();
-  changed();
+  clearErrors();
+  $('feedback').textContent = '';
   $('log').close();
   releasePreviews();
   gallery();
+  discardReport();
+  loadPublished();
+  $('open-log').focus();
+}
+function discardReport() {
+  report = null;
+  $('inspect').value = 7;
   for (const id of ['dial-result', 'peak', 'finding', 'scope', 'total', 'days', 'provisional', 'scale', 'bars', 'hourly', 'daily']) {
     $(id).replaceChildren();
   }
@@ -438,8 +451,6 @@ function clearPrivateData() {
   $('daily-pattern').textContent = '';
   $('inspect').removeAttribute('aria-valuetext');
   $('table-panel').open = $('days-panel').open = false;
-  loadPublished();
-  $('open-log').focus();
 }
 $('reset').onclick = $('clear-log').onclick = clearPrivateData;
 $('open-log').onclick = () => $('log').showModal();
@@ -463,11 +474,16 @@ function clearErrors() {
   entries.removeAttribute('aria-invalid');
   $('complete').removeAttribute('aria-invalid');
 }
-$('complete').onchange = clearErrors;
+$('complete').onchange = () => $('complete').checked ? clearErrors() : changed();
 function changed() {
   clearErrors();
   $('feedback').textContent = '';
   $('complete').checked = false;
+  // Keep the draft and its exit warning. No previous calculation describes this edit.
+  if (local && report) {
+    discardReport();
+    renderResults();
+  }
 }
 entries.oninput = changed;
 window.addEventListener('beforeunload', event => {

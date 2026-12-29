@@ -149,7 +149,15 @@
     const main = $('evidence-main');
     const note = $('evidence-note');
     const hidden = local && !privateSummaryVisible;
-    $('reveal-local').hidden = !hidden;
+    $('reveal-local').hidden = !hidden || !report;
+    if (local && !report) {
+      source.textContent = t('Private study', 'Soukromá studie');
+      title.textContent = t('The log has changed', 'Deník se změnil');
+      main.textContent = t('Close the presentation and calculate visits again to show the new results.',
+        'Ukonči prezentaci a znovu spočítej návštěvy. Pak uvidíš nové výsledky.');
+      note.textContent = '';
+      return;
+    }
     if (hidden) {
       source.textContent = t('Private study', 'Soukromá studie');
       title.textContent = t('Show the group?', 'Ukázat výsledky?');
