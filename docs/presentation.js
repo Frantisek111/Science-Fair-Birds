@@ -186,7 +186,7 @@
     const mean = meanLabel(means[peaks[0]]);
     main.textContent = (tied ?
       t(peaks.length + ' hours shared the highest average.', 'Nejvyšší průměr mělo více hodin.') + ' ' : '') +
-      t('The peak was ' + mean + ' visits per hour.', 'Nejvyšší průměrný počet návštěv za hodinu byl ' + mean + '.') +
+      t('The peak was ' + englishMeanVisits(mean) + ' per hour.', 'Nejvyšší průměrný počet návštěv za hodinu byl ' + mean + '.') +
       (peaks.includes(7) ? t(' My 07:00 prediction ' + (tied ? 'shared the lead.' : 'matched.'),
         ' Můj tip na 07:00 ' + (tied ? 'patří mezi vítězné hodiny.' : 'vyšel.')) :
         t(' I had expected 07:00.', ' Můj tip byl 07:00.'));

@@ -10,6 +10,8 @@ const format = (n, digits = 0) => new Intl.NumberFormat(language, {
   maximumFractionDigits: digits, minimumFractionDigits: digits
 }).format(n);
 const meanLabel = n => format(n, n > 0 && n < 0.01 ? 3 : 2);
+// Use the displayed average for agreement, including numbers rounded to 1.
+const englishMeanVisits = label => label + (label === '1' ? ' visit' : ' visits');
 function node(tag, value) {
   const item = document.createElement(tag);
   if (value !== undefined) item.textContent = value;
@@ -202,7 +204,7 @@ function guess() {
       t(' That hour shared the lead.', ' Tato hodina patřila k nejrušnějším.');
   }
   $('comparison').textContent = t(
-    'The hour on the dial (' + time + ') averaged ' + mean + ' visits per day.',
+    'The hour on the dial (' + time + ') averaged ' + englishMeanVisits(mean) + ' per day.',
     'V hodině na ciferníku (' + time + ') byl průměrný počet návštěv za den ' + mean + '.'
   ) + finding;
 }
@@ -364,7 +366,7 @@ function renderResults() {
     const tied = peaks.length > 1;
     const label = peaks.length === 24 ? t('All hours', 'Všechny hodiny') : peaks.map(interval).join(', ');
     $('peak').textContent = tied ? t('A tie for first', 'Shoda na prvním místě') : label;
-    const result = t('The highest average was ' + mean + ' visits in an hour.', 'Nejvyšší průměrný počet návštěv za hodinu byl ' + mean + '.');
+    const result = t('The highest average was ' + englishMeanVisits(mean) + ' in an hour.', 'Nejvyšší průměrný počet návštěv za hodinu byl ' + mean + '.');
     $('finding').textContent = (tied ? label + '. ' : '') + result + ' ' + (peak === 7 && !tied ?
       t('That matches my 07:00 prediction.', 'To odpovídá mému tipu na 07:00.') :
       peaks.includes(7) ? t('My 07:00 prediction shared the lead.', 'Můj tip na 07:00 je mezi nejrušnějšími hodinami.') :
