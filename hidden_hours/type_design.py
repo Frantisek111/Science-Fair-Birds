@@ -154,9 +154,10 @@ def box(ctx, i, phrase=None):
     left, bottom, right, top = area
     if (ctx.id == "04" and phrase is not None
             and phrase.first == ctx.start + ctx.n - 8 and phrase.stop > ctx.start + ctx.n):
-        # Reproduce the measured wing-edge pass on this final page only.
-        # A longer page would jump if shifted partway through its hold.
-        left, right = left + .030, right + .030
+        # MapV2 starts 04 at 468. The measured trailing edge of the supplied
+        # phrase needs another .05 of the gate to brush the primary feathers.
+        nudge = .080 if ctx.start == 468 else .030
+        left, right = left + nudge, right + nudge
         bottom, top = bottom - .151, top - .151
     if not (0 <= left < right <= 1 and 0 <= bottom < top <= 1):
         raise ValueError(f"Invalid type area in {ctx.id} at {i+1}")
