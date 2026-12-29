@@ -25,6 +25,18 @@
       "find": "$('guess').focus({ preventScroll: true });",
       "replace": "void 0;",
       "why": "Leave the keyboard behind after selecting an hour"
+    },
+    {
+      "file": "docs/app.js",
+      "find": "$('activity').scrollIntoView({ block: 'start', behavior: 'instant' });",
+      "replace": "void 0;",
+      "why": "Ignore focus when returning from the editor"
+    },
+    {
+      "file": "docs/app.js",
+      "find": "const line = readingLine();",
+      "replace": "const line = document.activeElement === $('open-log') ? $('activity').getBoundingClientRect().top + 1 : readingLine();",
+      "why": "Leave the last focused chapter selected after scrolling"
     }
   ],
   "ui-precondition": [

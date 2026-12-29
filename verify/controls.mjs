@@ -97,6 +97,33 @@ const scenarios = {
         await client.detach();
       }
     }
+
+    // At this height the editor button can have focus below the chapter threshold.
+    const journal = await start();
+    await journal.setViewportSize({ width: 568, height: 320 });
+    await journal.click('#cs');
+    await enter(journal);
+    await journal.evaluate(async () => {
+      await document.fonts.ready;
+      const top = document.getElementById('activity').getBoundingClientRect().top;
+      window.scrollBy({ top: top - innerHeight * 0.4, behavior: 'instant' });
+    });
+    const activeLink = '#navigation [aria-current=location]';
+    await journal.click('#open-log');
+    await journal.fill('#entries', fixture.replace('09:02', '09:01 09:02'));
+    await journal.keyboard.press('Escape');
+    await journal.waitForSelector('#open-log:focus');
+    const nextFrame = () => journal.evaluate(() => new Promise(resolve =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    await nextFrame();
+    assert.equal(await journal.getAttribute(activeLink, 'href'), '#activity', 'Follow the editor focus after returning');
+    const notice = await journal.locator('#recalculate').boundingBox();
+    const dock = await journal.locator('#navigation').boundingBox();
+    assert.ok(notice && dock && notice.y + notice.height <= dock.y, 'Read the whole draft notice before scrolling');
+    await journal.keyboard.press('PageUp');
+    await journal.waitForFunction(() => document.getElementById('activity').getBoundingClientRect().top > innerHeight / 2);
+    await nextFrame();
+    assert.equal(await journal.getAttribute(activeLink, 'href'), '#home', 'Track the reader again after scrolling');
   },
 
   async precondition() {
