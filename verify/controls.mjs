@@ -44,6 +44,13 @@ async function contents(page, button) {
   return text;
 }
 
+// Exercise the page's decision without allowing navigation to discard the fixture.
+const requestsWarning = page => page.evaluate(() => {
+  const leaving = new Event('beforeunload', { cancelable: true });
+  window.dispatchEvent(leaving);
+  return leaving.defaultPrevented;
+});
+
 async function closeRound(page) {
   page.once('dialog', dialog => dialog.accept());
   await page.click('#end-show');
@@ -171,10 +178,13 @@ const scenarios = {
 
   async system() {
     const first = await start();
+    assert.equal(await requestsWarning(first), false);
     await enter(first);
     await first.click('#open-log');
+    assert.equal(await requestsWarning(first), true);
     const saved = await contents(first, '#save-log');
     assert.equal(saved.replaceAll('\r\n', '\n'), fixture);
+    assert.equal(await requestsWarning(first), true, 'Requesting a download must not silence the private log warning');
     const next = await start();
     await next.click('#open-log');
     assert.equal(await next.inputValue('#entries'), '');
@@ -202,9 +212,11 @@ const scenarios = {
     assert.deepEqual(JSON.parse(await contents(next, '#summary')), expected);
     next.once('dialog', dialog => dialog.accept());
     await next.click('#reset');
+    assert.equal(await requestsWarning(next), false, 'Deliberately clearing the log removes the warning');
     assert.equal(await next.locator('#frames [src^="blob:"]').count(), 0);
     assert.equal(await next.inputValue('#entries'), '');
     assert.equal(await first.inputValue('#entries'), fixture);
+    assert.equal(await requestsWarning(first), true, 'A different tab cannot silence the original warning');
   }
 };
 

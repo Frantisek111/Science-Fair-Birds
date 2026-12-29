@@ -95,6 +95,12 @@
       "find": "download('daybreak-private.txt', entries.value,",
       "replace": "download('daybreak-private.txt', entries.value.slice(0, -1),",
       "why": "Truncate a private file before saving it"
+    },
+    {
+      "file": "docs/app.js",
+      "find": "if (local || entries.value.trim()) {",
+      "replace": "if (false) {",
+      "why": "Suppress the private log exit warning"
     }
   ]
 }
