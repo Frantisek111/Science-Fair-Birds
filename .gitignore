@@ -31,3 +31,14 @@ __pycache__/
 *captions*.json
 *lyrics*.json
 /film/speech/
+
+# The Hidden Hours uses separate local media on the review PC.
+/hidden_hours/private/
+/hidden_hours/out/
+/hidden_hours/cache/
+/hidden_hours/renders/
+/hidden_hours/**/blendcache_*/
+/hidden_hours/**/*.exr
+/hidden_hours/**/*.abc
+/hidden_hours/**/*.fbx
+/hidden_hours/**/*.usd*
