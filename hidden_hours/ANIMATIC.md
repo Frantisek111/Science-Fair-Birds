@@ -16,7 +16,7 @@ The plan selected all 17 cameras. The RTX 4060 Laptop GPU ran one OptiX job at a
 
 The decoder checked the full sequence. Mean luma ranged from 10.39 to 103.58 with no near-black pictures or indistinguishable adjacent frames at the audit resolution. Sound offsets were zero samples at 15.6, 46.8, 75.6 and 102 seconds. Minimum correlation was 0.999352. The embedded model credit passed. FFprobe independently confirmed both stream durations. Keep `Film/V8/Review/Animatic/audit.json` with the selected projects for the review gate.
 
-The checks combine sampled visual inspection with full-sequence automated decoding. The owner still needs to screen the complete cut before approving a native render. No final-quality sequence was produced.
+Before production, review the complete preview and representative frames. See [the screening record](ANIMATIC-REVIEW.md) for what was checked and what remains open. No separate owner approval card is required for this review. No final-quality sequence was produced.
 
 ## Selection
 
