@@ -64,7 +64,7 @@ function check(source) {
   }
   if (page.film !== null) {
     exactKeys(page.film, ['src', 'en', 'cs'], 'film');
-    requireField(local(page.film.src, /\.(?:mp4|webm)$/), 'Expected a local video in assets/.');
+    requireField(local(page.film.src, /\.mp4$/), 'Expected a local MP4 in assets/.');
     requireField(local(page.film.en, /\.vtt$/) && local(page.film.cs, /\.vtt$/) && page.film.en !== page.film.cs,
       'Expected two local WebVTT tracks.');
   }
@@ -92,6 +92,7 @@ function examples() {
     ...['https://example.org/a.jpg', '//example.org/a.jpg', 'assets/../a.jpg', 'assets/20280404.jpg',
       'assets/a.jpg?q=1', 'assets/a.mp4'].map(src => ({ photos: [{ ...photo, src }] })),
     { film: { ...film, src: 'https://example.org/flight.mp4' } },
+    { film: { ...film, src: 'assets/flight.webm' } },
     { film: { ...film, cs: 'assets/a.jpg' } }, { film: { ...film, en: '//example.org/en.vtt' } },
     { film: { ...film, cs: film.en } }, { film: { src: film.src, en: film.en } }, { film: { ...film, date: '2028-04-04' } }
   ];

@@ -1,6 +1,12 @@
 [
   {
     "file": "docs/observations.js",
+    "find": "film: null",
+    "replace": "film: { src: \"assets/birds.webm\", en: \"assets/en.vtt\", cs: \"assets/cs.vtt\" }",
+    "why": "Publish a WebM trailer that only the private preview accepts"
+  },
+  {
+    "file": "docs/observations.js",
     "find": "version: 1",
     "replace": "version: 1, date: \"2028-04-04\"",
     "why": "Expose a recording date beside the counts"

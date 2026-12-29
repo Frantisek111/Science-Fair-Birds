@@ -1,7 +1,7 @@
 # made by 100x verify mutate
 # command: node verify/exhibit.mjs
-# defect: docs/observations.js:3 edit: Expose a recording date beside the counts
+# defect: docs/observations.js:5 edit: Publish a WebM trailer that only the private preview accepts
 # exit: 1
-# digest: 6641e6ecd51a5231
-FAIL  exhibit. a planted defect made the check fail at docs/observations.js:3: edit: Expose a recording date beside the counts (exit 1)
-FAIL  exhibit. Unexpected or missing field in snapshot.
+# digest: 82cf4bbca054e771
+FAIL  exhibit. a planted defect made the check fail at docs/observations.js:5: edit: Publish a WebM trailer that only the private preview accepts (exit 1)
+FAIL  exhibit. Expected a local MP4 in assets/.
