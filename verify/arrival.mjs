@@ -36,6 +36,16 @@ async function fresh(touch, reduced = touch) {
       return r.width >= 44 && r.height >= 44 && r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight;
     }));
   assert.deepEqual(controls, Array(7).fill(true), 'Six chapter links and the first action fit');
+  const centre = box => box.x + box.width / 2;
+  const bar = await rect(page, '.visit-controls');
+  const action = await rect(page, '#visit-forward');
+  const progress = await rect(page, '.visit-position');
+  assert.ok(Math.abs(centre(action) - centre(bar)) < 2, 'The first action is centred');
+  assert.ok(touch
+    ? Math.abs(centre(progress) - centre(bar)) < 2 && progress.y >= action.y + action.height
+    : progress.x > action.x + action.width, 'Progress sits below the action on phones and to its right on desktop');
+  assert.doesNotMatch(await page.textContent('body'), /Example|AI illustration|Ilustrace AI|Ukázka|Příklad/i,
+    'No redundant labels on the visit, clock, field guide or presentation');
   assert.equal(await page.inputValue('#entries'), '', 'Landing does not seed the private log');
   assert.equal(await page.isHidden('#results'), true, 'Landing does not publish an observation');
   return page;
@@ -208,7 +218,7 @@ async function shortLandscape() {
 async function stillVisit() {
   const page = await fresh(true);
   assert.equal(await page.locator('#visit[data-scroll]').count(), 0, 'No long scroll for reduced motion');
-  assert.equal(await page.textContent('.visit-log caption'), 'Ukázka záznamu');
+  assert.equal(await page.textContent('.visit-log caption'), 'Přehled návštěv');
   assert.equal(await page.getAttribute('#visit-back', 'aria-label'), 'Předchozí krok');
   await page.focus('#visit-forward');
   await page.keyboard.press('Enter');
@@ -225,7 +235,7 @@ async function stillVisit() {
   assert.equal(await page.evaluate(() => scrollY), 0, 'Still steps do not move the page');
   await page.tap('#en');
   await frame(page);
-  assert.equal(await page.textContent('.visit-log caption'), 'Example log');
+  assert.equal(await page.textContent('.visit-log caption'), 'Visits by hour');
   assert.equal(await page.getAttribute('#visit-back', 'aria-label'), 'Previous step');
   await page.tap('#visit-forward');
   await page.waitForSelector('#guess:focus');

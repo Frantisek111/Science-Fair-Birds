@@ -36,10 +36,10 @@ function showBird(index) {
   $('bird').textContent = t(en, cs);
   $('latin').textContent = latin;
   $('feature').textContent = t(clueEn, clueCs);
-  $('enlarge').setAttribute('aria-label', t('Enlarge AI illustration of a ' + en, 'Zvětšit ilustraci AI – ' + cs));
+  $('enlarge').setAttribute('aria-label', t('Enlarge image of the ' + en, 'Zvětšit obrázek – ' + cs));
   $('current').textContent = String(birdIndex + 1);
   $('gallery').dataset.bird = birdIndex;
-  $('portrait').alt = t('AI illustration of a ' + en, 'Ilustrace AI – ' + cs);
+  $('portrait').alt = t(en, cs);
   const src = 'assets/' + file + '.webp';
   if ($('portrait').getAttribute('src') !== src) {
     $('portrait').src = src;
@@ -697,8 +697,8 @@ function translate() {
   document.querySelector('.language').setAttribute('aria-label', t('Language', 'Jazyk'));
   $('earlier').setAttribute('aria-label', t('Previous hour', 'Předchozí hodina'));
   $('later').setAttribute('aria-label', t('Next hour', 'Další hodina'));
-  $('prev').setAttribute('aria-label', t('Previous illustration', 'Předchozí ilustrace'));
-  $('next').setAttribute('aria-label', t('Next illustration', 'Další ilustrace'));
+  $('prev').setAttribute('aria-label', t('Previous bird', 'Předchozí pták'));
+  $('next').setAttribute('aria-label', t('Next bird', 'Další pták'));
   $('inspect').setAttribute('aria-label', t('Inspect an hour', 'Vybrat hodinu'));
   document.querySelectorAll('.dismiss').forEach(button => button.setAttribute('aria-label', t('Close', 'Zavřít')));
   clearErrors();
