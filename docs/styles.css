@@ -405,7 +405,7 @@ h1 span { display: block }
 #guess:focus-visible + #clock { outline: 3px solid var(--yellow); outline-offset: 3px; border-radius: 50% }
 .prediction .actions { margin: 0 }
 #compare-short { display: none }
-#hint { color: var(--sage); font-weight: 400 }
+#hint { color: var(--sage); font-weight: 400; text-wrap: balance }
 #dial-result { color: var(--white) }
 #play { color: var(--white) }
 html:not(.js) .intro { grid-row: 1 / 3; align-self: center }
@@ -436,6 +436,15 @@ html:not(.js) .intro { grid-row: 1 / 3; align-self: center }
 }
 .pair { display: grid; grid-template-columns: minmax(0, .93fr) minmax(0, 1.07fr); gap: clamp(32px, 7vw, 124px) }
 #planning, .counting, .gallery-copy { align-items: center }
+/* The clock comparison and the exercise share a heading, an illustration and explanatory text. */
+@media screen {
+  #planning { grid-template-areas: "title figure" "copy figure" "link figure"; row-gap: 0 }
+  .counting { grid-template-areas: "title figure" "copy figure"; row-gap: 0 }
+  .prediction-heading, .counting h3 { grid-area: title; align-self: end }
+  .predictions, .example-strip { grid-area: figure }
+  .explanation { grid-area: copy; align-self: start }
+  #planning .text-link { grid-area: link; place-self: start }
+}
 .lead { font-size: clamp(1.1875rem, 1.6vw, 1.5rem); line-height: 1.45; margin-top: 20px; letter-spacing: -.025em }
 .notice, .notes p:not(.lead), dd { color: var(--label-2); font-size: var(--text-body); line-height: 1.55; margin-top: 16px }
 .text-link { margin-top: 20px; gap: 10px }
@@ -836,7 +845,9 @@ form .actions { margin: 20px 0 12px }
   .chapter { margin-bottom: 28px; gap: 8px; font-size: var(--text-body) }
   .chapter .text-button { padding-inline: 14px; font-size: .875rem; gap: 5px }
   .stats dd { font-size: 2.25rem }
-  .counting { gap: 24px }
+  #planning { grid-template-areas: "title" "figure" "link" "copy"; gap: 16px }
+  .counting { grid-template-areas: "title" "figure" "copy"; gap: 20px; padding-top: 28px }
+  #planning .text-link, .explanation > :first-child { margin-top: 0 }
   .minutes { margin-block: 24px 16px }
   .hour-track { gap: 2px }
   .guesses div + div { margin-top: 12px }
@@ -860,6 +871,9 @@ form .actions { margin: 20px 0 12px }
   footer a:nth-last-child(2) { grid-row: 2; margin-left: 0 }
 }
 @media screen and (max-width: 34em) {
+  #activity .spread { padding-top: 24px }
+  #activity .chapter { margin-bottom: 16px }
+  #planning h2, .counting h3 { font-size: clamp(1.75rem, 8vw, 2.25rem) }
   dialog, #viewer {
     width: 100%;
     margin: auto auto 0;
@@ -871,6 +885,7 @@ form .actions { margin: 20px 0 12px }
   .file-actions { flex-direction: column }
   .file-actions button, [type=submit] { width: 100% }
   .predictions, .plot, .example-strip, .notebook { margin-inline: -4px; padding: 20px }
+  .predictions { padding: 12px 16px 16px }
   .notebook { padding-block: 0 }
   .example-strip figcaption { font-size: .875rem }
   .example-strip strong { font-size: 1.125rem }
@@ -898,7 +913,7 @@ form .actions { margin: 20px 0 12px }
   #ticks text { font-size: 27px }
   .cover { padding-block: 12px; gap: 10px }
   .prediction { gap: 8px }
-  .guesses div { grid-template-columns: auto; gap: 4px }
+  .guesses div { gap: 4px }
   .guesses dt { min-height: 24px }
   .example-strip { padding-inline: 14px }
   .example-strip figcaption { display: grid }
@@ -983,6 +998,25 @@ form .actions { margin: 20px 0 12px }
   .instrument figcaption { margin-top: -6px }
   .prediction { width: min(100%, 22rem) }
   #hint { line-height: 1.25 }
+  #activity .spread, .counting { padding-top: 12px }
+  #activity .chapter { margin-bottom: 8px }
+  #planning, .counting {
+    grid-template-columns: minmax(0, .94fr) minmax(0, 1.06fr);
+    gap: 12px 3vw;
+    align-items: start;
+  }
+  #planning { grid-template-areas: "title figure" "link figure" "copy figure" }
+  .counting { grid-template-areas: "title figure" "copy figure" }
+  .prediction-heading, .counting h3 { align-self: start }
+  #planning h2, .counting h3 { font-size: clamp(1.625rem, 4vw, 2rem) }
+  .predictions, .example-strip { padding: 12px 14px }
+  .guesses div { gap: 2px 6px }
+  .guesses div + div, #difference { margin-top: 8px }
+  .guesses dt { min-height: 24px; font-size: .9375rem }
+  .guesses dd, .example-strip strong { font-size: 1.125rem }
+  .hour-track { height: 26px }
+  #difference, .example-strip figcaption { font-size: .9375rem }
+  .minutes { gap: 10px 2px; margin-block: 14px 8px; font-size: .8125rem }
 }
 @media screen and (max-width: 19em) {
   :root { --dock: 0px; --mast: 0px }
@@ -993,6 +1027,7 @@ form .actions { margin: 20px 0 12px }
   nav a { min-width: 48px; padding-inline: 8px }
   .time-controls { grid-template-columns: auto auto; justify-content: space-evenly }
   #guess-value { grid-row: 1; grid-column: 1 / -1; white-space: normal }
+  .guesses div { grid-template-columns: auto }
   .minutes { grid-template-columns: 1fr 1fr; gap: 12px }
   .minutes span:nth-child(n+5) { display: none }
   .chapter, footer .wrap { display: flex; flex-direction: column; align-items: flex-start }
