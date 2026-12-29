@@ -929,7 +929,9 @@ form .actions { margin: 20px 0 12px }
   #ticks line[opacity="0.7"] { stroke-dasharray: 7 8 }
   #hand path + path { stroke-dasharray: 18 10 }
 }
-@media screen and (min-width: 19.0625em) and (max-width: 34em) and (max-height: 39em) {
+@media screen and (min-width: 19.0625em) and (max-width: 34em) and (max-height: 39em),
+       screen and (min-width: 19.0625em) and (max-width: 21em) and (max-height: 43.75em),
+       screen and (min-width: 35em) and (max-width: 56em) and (max-height: 32em) and (orientation: landscape) {
   .cover { gap: 4px; padding-top: 4px }
   h1 { font-size: 2rem }
   :lang(cs) h1 { font-size: clamp(1.5625rem, 8vw, 2rem) }
@@ -943,6 +945,44 @@ form .actions { margin: 20px 0 12px }
   #compare-short { display: inline }
   #compare-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
   #hint, #dial-result { grid-column: 1 / -1 }
+}
+/* Keep the whole clock and its controls above the dock on a sideways phone. */
+@media screen and (min-width: 35em) and (max-width: 56em) and (max-height: 32em) and (orientation: landscape) {
+  :root {
+    --gutter: 3.8vw;
+    --mast: calc(48px + env(safe-area-inset-top));
+    --dock: calc(60px + env(safe-area-inset-bottom));
+  }
+  nav { width: min(94%, 32rem); bottom: calc(4px + env(safe-area-inset-bottom)); padding: 3px }
+  nav a { min-height: 44px; flex-direction: row; gap: 5px; padding: 2px 4px }
+  nav .icon { width: 18px; height: 18px }
+  .panorama { background: radial-gradient(ellipse 66% 78% at 75% 50%, var(--horizon), var(--zenith) 48%, var(--forest) 96%) }
+  .panorama img { bottom: -16%; width: 100%; mask-image: none }
+  .panorama::after {
+    background: linear-gradient(to bottom, var(--forest), transparent 30% 65%, var(--forest)),
+      linear-gradient(to right, #061916f2, #061916d9 35%, transparent 78%);
+  }
+  .cover {
+    grid-template-columns: minmax(0, 1.08fr) minmax(0, .92fr);
+    grid-template-areas: "intro instrument" "prediction instrument";
+    gap: clamp(8px, 3svh, 18px) 3vw;
+    justify-items: start;
+    text-align: left;
+    padding-block: 4px;
+  }
+  .intro { align-self: end }
+  h1 { font-size: clamp(1.875rem, 5.85vw, 3.25rem) }
+  :lang(cs) h1 { font-size: clamp(1.625rem, 4.65vw, 2.625rem) }
+  .dek { font-size: 1rem; line-height: 1.3; margin: 8px 0 0; max-width: 35ch }
+  .instrument { width: 100% }
+  .dial { width: min(100%, max(170px, 100svh - var(--mast) - var(--dock) - 46px)); margin-inline: auto }
+  #ticks text { font-size: 32px }
+  #ticks line { stroke-dasharray: 11 10 }
+  #ticks line[opacity="0.7"] { stroke-dasharray: 7 8 }
+  #hand path + path { stroke-dasharray: 18 10 }
+  .instrument figcaption { margin-top: -6px }
+  .prediction { width: min(100%, 22rem) }
+  #hint { line-height: 1.25 }
 }
 @media screen and (max-width: 19em) {
   :root { --dock: 0px; --mast: 0px }
