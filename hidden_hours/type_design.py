@@ -138,12 +138,16 @@ def box(ctx, i, phrase=None):
             area = (.070, .536 - .114*arrive, .429, .668 - .114*arrive)
         else:
             area = _BOXES[ctx.id]
-    if (ctx.id == "06" and phrase is not None
-            and phrase.first >= ctx.start + ctx.event("bite") + 38
-            and ctx.segment(i)[0] == 1):
-        # A fresh page arrives after the cheek has cleared the left side.
-        # The formerly open right side now contains the product bezel.
-        area = (.080, .740, .380, .920)
+    if ctx.id == "06" and phrase is not None and ctx.segment(i)[0] == 1:
+        bite = ctx.event("bite")
+        if phrase.first >= ctx.start + bite + 38:
+            # A fresh page arrives after the cheek has cleared the left side.
+            area = (.080, .740, .380, .920)
+        elif phrase.stop > ctx.start + bite + 19:
+            # The opening view carries the reservoir across the right side.
+            # Keep one type size and move with its edge as the hull falls.
+            drift = .12 * _glide((i-bite-19) / 8.)
+            area = (.740-drift, .740, .880-drift, .900)
     if ctx.id == "09" and i < ctx.cuts[1]:
         # Match the wide view to the tighter pass over the Enter key.
         area = (.080, .820, .420, .940) if i < ctx.cuts[0] else (.090, .820, .450, .940)
