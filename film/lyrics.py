@@ -127,6 +127,13 @@ def _place(scene, face, size, center, study, f, start, stop, portrait):
                 y += .036 * tween(f, 56, 83, "softInOut")
                 x -= .101 * (1 - tween(f, 53, 61, "softInOut"))
                 width = .426 + .15 * tween(f, 53, 61, "softInOut")
+            else:
+                # The near corner sweeps over the final letter before touchdown.
+                approach = 1 - tween(f, 43, 55, "softInOut")
+                x = -.148 + x * .17
+                y += .055 * approach
+                width = .54 - .086 * approach
+                height -= .048 * approach
     else:
         # Cast the optical ray to the desktop. Paper, phone and hands
         # stay in front of the letters through every change of focus.

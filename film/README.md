@@ -8,6 +8,14 @@ These eight-second night illustrations follow a blue tit from a camera feeder to
 | `matchcut` | Follow the bird from the rail into the handset | [Live view](review/matchcut.jpg) |
 | `ink` | A closer view of the pen pausing and depositing ink | [Field log](review/ink.jpg) |
 
+Each sheet shows six landscape frames in reading order, then four portrait frames. The offsets below start at zero. The stills omit the private lettering.
+
+| Study | Landscape offsets | Portrait offsets |
+| --- | --- | --- |
+| Impact | 0, 40, 56, 116, 174, 221 | 0, 56, 115, 221 |
+| Matchcut | 0, 56, 94, 96, 175, 221 | 0, 56, 145, 221 |
+| Ink | 56, 135, 175, 200, 209, 221 | 0, 56, 140, 221 |
+
 ## Open and edit
 
 Open a generated `.blend` file in Blender 5.1.2. The camera view starts on frame 57. Press Space to play frames 1–240 at 30 fps. Use rendered view to see depth of field, grain and lighting. Solid view is faster for scrubbing. No scripts, external textures or sound files are needed to play the keyed actions.
