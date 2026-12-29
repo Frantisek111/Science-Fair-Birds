@@ -11,7 +11,7 @@ const format = (n, digits = 0) => new Intl.NumberFormat(language, {
 }).format(n);
 const meanLabel = n => format(n, n > 0 && n < 0.01 ? 3 : 2);
 // Use the displayed average for agreement, including numbers rounded to 1.
-const englishMeanVisits = label => label + (label === '1' ? ' visit' : ' visits');
+const englishMeanVisits = label => Number(label) === 1 ? '1 visit' : label + ' visits';
 function node(tag, value) {
   const item = document.createElement(tag);
   if (value !== undefined) item.textContent = value;
