@@ -12,6 +12,7 @@ import tempfile
 import numpy as np
 
 import edit
+import finish
 import mix
 from robin_cast import CREDIT
 
@@ -64,7 +65,7 @@ def pictures(root, shots, scenes):
     return files, spec, receipts
 
 
-def encode(files, audio, movie, master, keyframes):
+def encode(files, audio, movie, master, keyframes, grain=None):
     """A temporary hard link per picture keeps full-resolution storage bounded."""
     # Keep temporary links beside the source. Same-volume NTFS, no shell path
     # parsing, no source changes and no second copy of the full PNG sequence.
@@ -74,13 +75,15 @@ def encode(files, audio, movie, master, keyframes):
         pixel = "yuv422p10le" if master else "yuv420p"
         # Images are full-range AgX display renders. Set the matrix explicitly
         # even for the short proof so low-resolution players don't use BT.601.
-        filters = ("scale=in_range=full:out_range=tv:out_color_matrix=bt709:"
-                   f"flags=accurate_rnd+full_chroma_int,format={pixel},setsar=1")
+        filtering = (["-map", "0:v:0", "-vf", finish.PLATE+f",format={pixel},setsar=1"]
+                     if grain is None else
+                     ["-filter_complex", finish.graph(len(files), grain, pixel),
+                      "-map", "[graded]"])
         cmd = [
             "ffmpeg", "-nostdin", "-v", "error", "-xerror", "-n",
             "-framerate", str(edit.FPS), "-start_number", "0", "-i", str(Path(tmp)/"%06d.png"),
-            "-i", str(audio), "-map", "0:v:0", "-map", "1:a:0", "-map_metadata", "-1",
-            "-vf", filters, "-fps_mode", "passthrough", "-color_range", "tv",
+            "-i", str(audio), *filtering, "-map", "1:a:0", "-map_metadata", "-1",
+            "-fps_mode", "passthrough", "-color_range", "tv",
             "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
             "-metadata", "title="+edit.TITLE, "-metadata", "artist="+edit.AUTHOR,
             "-metadata", "comment=Science Fair, private screening. "+MODEL_CREDIT,
@@ -172,6 +175,8 @@ def main():
     parser.add_argument("--ids", nargs="+", choices=list(edit.BOARD), default=list(edit.BOARD))
     parser.add_argument("--foley", type=float, default=1., help="Effects gain from 0 to 2")
     parser.add_argument("--master", action="store_true", help="Export full-resolution ProRes HQ")
+    parser.add_argument("--grain", type=float, default=finish.GRAIN,
+                        help="Luma grain opacity from 0 to .25 for native production images")
     args = parser.parse_args()
     dest = args.out.resolve()
     if (os.name != "nt" or dest.is_relative_to(HERE.parent) or dest.exists()
@@ -185,6 +190,11 @@ def main():
         parser.error("The master requires the 16-bit native production sequence")
     if spec[3] not in ("proof", "animatic", "master"):
         parser.error("Choose a complete proof, animatic or master")
+    if spec[3] == "master" and spec[:3] != (*edit.SIZE, 16):
+        parser.error("Choose native 3840 × 1608 RGB16 pictures for delivery")
+    grain = args.grain if spec[3] == "master" else None
+    if not 0 <= args.grain <= .25:
+        parser.error("Select a grain opacity from 0 to .25")
     cuts = [i-first for item in scenes for i in (item.start, *(item.start+j for j in item.cuts))
             if first < i]
     dest.parent.mkdir(parents=True, exist_ok=True)
@@ -198,10 +208,11 @@ def main():
         movie = folder/(name+(".mov" if args.master else ".mp4"))
         print("Encoding", len(files), "pictures", spec, "samples", sound["sample_count"],
               flush=True)
-        encode(files, folder/mix.COMBINED, movie, args.master, cuts)
+        encode(files, folder/mix.COMBINED, movie, args.master, cuts, grain)
         report = audit(movie, mixed, len(files), spec, first)
         report.update(sound=sound, recipes=receipts, map_hash=digest(args.map),
                       export=digest(HERE/"assemble.py"), mixer=digest(HERE/"mix.py"),
+                      finish=digest(HERE/"finish.py"), grain=grain,
                       movie=movie.name, ids=args.ids)
         (folder/"audit.json").write_text(json.dumps(report, indent=2, allow_nan=False),
                                          encoding="utf-8")

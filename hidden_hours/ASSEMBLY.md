@@ -7,7 +7,7 @@ The launch and contact proof lasts **287 frames**, or about 11.96 seconds. Its f
 | Action | Emitter and material | Listening position |
 |---|---|---|
 | Launch | A flexing twig and a small slide of rime | Just off the branch |
-| Stroke | Air displaced by successive dips of the great tit's shoulder | Tracking alongside the bird |
+| Stroke | Air displaced on the downstrokes of the supplied Eurasian robin | Tracking alongside the bird |
 | Grip | A pad against hollow bamboo, then another pad two frames later | Close to the near foot |
 | Snow | Scattered chips with short, irregular decays | Along the rail |
 | Feeding | A beak tap and two sunflower hulls | Near the tray |
@@ -28,7 +28,28 @@ Start-Process -FilePath "$pass\Screening\Approach.mp4"
 
 Omit `--ids 04 05` for all 17 projects. Supply `--shots` pointing to the matching directory of numbered Blender projects and `--frames` to the parent of the numbered image folders. Use a fresh private destination each time. The frame volume needs to support NTFS hard links. Temporary links let FFmpeg see a continuous series of PNGs without copying the entire sequence. The original image names and bytes remain in place.
 
-Review the all-shot animatic and native stills first. After approval of the picture sequence, the same command with production folders creates `The Hidden Hours.mp4`. Add `--master` and use another destination for `The Hidden Hours.mov`. The latter requires 3840 × 1608 16-bit source pictures and exports a 10-bit ProRes 422 HQ stream with uncompressed 24-bit stereo.
+## Native finish
+
+Review the all-shot animatic and native stills first. Use the clean 3840 × 1608 RGB16 feeder photo for a short technical check in a private Windows folder. This checks both delivery codecs with 32 repeated frames and a quiet, filtered nonmusical test signal. Its temporary files are removed when the check ends. Use a Windows account that can create a temporary folder beside the image.
+
+```powershell
+py -3.11 hidden_hours/finish.py --still $photo
+if ($LASTEXITCODE) {throw 'Inspect the grain, matrix, codec or clock check'}
+```
+
+The original plates already have the Cycles denoise and AgX look. The delivery conversion runs through 10-bit 4:2:2 with an explicit Rec. 709 matrix. The [FFmpeg blend](https://ffmpeg.org/ffmpeg-filters.html#blend) uses a separate, moving, seeded [noise source](https://ffmpeg.org/ffmpeg-filters.html#noise). Only luminance receives grain. The check compares a 448 × 256 native crop over eight pictures with the same crop before grain, reporting the bias, spread and change in 8-bit-equivalent levels. Both chroma planes should be identical. No grain is applied to review images or the Blender timeline's PNGs. The default 0.096 blend opacity can be reduced or turned off with `--grain 0`. Use the same setting for the two final encodes.
+
+After review, use the matching `$root`, `$map` and `$music` from [RENDERING.md](RENDERING.md). Use a new destination for each deliverable.
+
+```powershell
+$source = @('--map',$map,'--music',$music,'--shots',"$root\Shots",'--frames',"$root\Frames\Final")
+py -3.11 hidden_hours/assemble.py @source --out "$root\Delivery\Viewing"
+if ($LASTEXITCODE) {throw 'Check the MP4 export'}
+py -3.11 hidden_hours/assemble.py @source --master --out "$root\Delivery\Master"
+if ($LASTEXITCODE) {throw 'Check the ProRes export'}
+```
+
+The first folder has `The Hidden Hours.mp4`, a 4:2:0 H.264 file with AAC audio. The second has `The Hidden Hours.mov`, a 10-bit ProRes 422 HQ stream with uncompressed 24-bit stereo. Each has an independent audit and its own copy of the exact source mix.
 
 ## Inspection
 
