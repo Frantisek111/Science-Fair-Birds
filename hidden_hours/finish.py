@@ -15,8 +15,21 @@ import edit
 HERE = Path(__file__).resolve().parent
 GRAIN = .096
 WORKING = "yuv422p10le"
+# Both the approved AgX PNGs and V8 review use the sRGB transfer. Converting
+# display RGB to studio-range YUV changes the matrix and range only.
+TRANSFER = "iec61966-2-1"
+SIGNAL = ("setparams=range=tv:color_primaries=bt709:colorspace=bt709:"
+          "color_trc=" + TRANSFER)
 PLATE = ("scale=in_range=full:out_range=tv:out_color_matrix=bt709:"
          "flags=accurate_rnd+full_chroma_int")
+
+
+def colour(video):
+    values = (video.get("color_range", "unknown"), video.get("color_primaries"),
+              video.get("color_transfer"), video.get("color_space"))
+    if values != ("tv", "bt709", TRANSFER, "bt709"):
+        raise ValueError(f"Check range, primaries, transfer and matrix: {values}")
+    return values
 
 
 def graph(count, amount, pixel, *, crop=False):
@@ -39,7 +52,7 @@ def graph(count, amount, pixel, *, crop=False):
         image += ",scale=in_range=tv:out_range=tv:flags=accurate_rnd+full_chroma_int"
     if crop:
         image += ",crop=448:256"
-    return image + f",format={pixel}[graded]"
+    return image + f",format={pixel},{SIGNAL}[graded]"
 
 
 def _sample(source, amount, n):
@@ -91,6 +104,7 @@ def _delivery(source, amount):
             info = assemble.audit(movie, signal, n, edit.SIZE, 0)
             print("Decoded delivery probe", info["codec"], info["pictures"],
                   "pictures, sample offsets", [r["delta"] for r in info["audio_checks"]],
+                  "range, primaries, transfer, matrix", info["signal"],
                   "bytes", movie.stat().st_size, flush=True)
 
 

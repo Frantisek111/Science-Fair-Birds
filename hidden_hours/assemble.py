@@ -75,7 +75,8 @@ def encode(files, audio, movie, master, keyframes, grain=None):
         pixel = "yuv422p10le" if master else "yuv420p"
         # Images are full-range AgX display renders. Set the matrix explicitly
         # even for the short proof so low-resolution players don't use BT.601.
-        filtering = (["-map", "0:v:0", "-vf", finish.PLATE+f",format={pixel},setsar=1"]
+        filtering = (["-map", "0:v:0", "-vf",
+                      finish.PLATE+f",format={pixel},setsar=1,{finish.SIGNAL}"]
                      if grain is None else
                      ["-filter_complex", finish.graph(len(files), grain, pixel),
                       "-map", "[graded]"])
@@ -84,7 +85,7 @@ def encode(files, audio, movie, master, keyframes, grain=None):
             "-framerate", str(edit.FPS), "-start_number", "0", "-i", str(Path(tmp)/"%06d.png"),
             "-i", str(audio), *filtering, "-map", "1:a:0", "-map_metadata", "-1",
             "-fps_mode", "passthrough", "-color_range", "tv",
-            "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
+            "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", finish.TRANSFER,
             "-metadata", "title="+edit.TITLE, "-metadata", "artist="+edit.AUTHOR,
             "-metadata", "comment=Science Fair, private screening. "+MODEL_CREDIT,
             "-ac", "2", "-ar", str(edit.RATE),
@@ -139,6 +140,7 @@ def audit(movie, mixed, count, spec, first):
     expected = ("prores", "yuv422p10le", "pcm_s24le") if master else ("h264", "yuv420p", "aac")
     if (video["codec_name"], video["pix_fmt"], audio["codec_name"]) != expected:
         raise ValueError("Check movie streams and bit depth")
+    signal = finish.colour(video)
     if (video["width"], video["height"]) != spec[:2] or int(video["nb_frames"]) != count:
         raise ValueError("Check encoded gate and frame count")
     if (Fraction(video["avg_frame_rate"]) != edit.FPS or audio["channels"] != 2
@@ -160,7 +162,7 @@ def audit(movie, mixed, count, spec, first):
     changes = np.argsort(delta)[-36:][::-1]
     return dict(pictures=count, start=first, fps=edit.FPS,
                 width=video["width"], height=video["height"], codec=expected,
-                transfer=video.get("color_transfer"), matrix=video.get("color_space"),
+                transfer=video.get("color_transfer"), matrix=video.get("color_space"), signal=signal,
                 audio_checks=drifts, luma_range=[round(float(v), 2) for v in (min(light), max(light))],
                 near_black=(np.flatnonzero(light < 4)+first).tolist(),
                 indistinguishable=(np.flatnonzero(delta < .005)+first+1).tolist(),

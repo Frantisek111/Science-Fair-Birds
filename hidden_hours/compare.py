@@ -11,6 +11,7 @@ import numpy as np
 from assemble import digest
 from continuity import private
 import edit
+import finish
 import mix
 import watch
 
@@ -48,10 +49,7 @@ def probe(movie, gate, master):
             and video["sample_aspect_ratio"] == "1:1"
             and (video["width"], video["height"]) == gate,
             "Check the selected movie's profile and gate")
-    require(video.get("color_range", "unknown") in ("tv", "unknown")
-            and all(video.get(tag) == "bt709" for tag in
-                    ("color_primaries", "color_transfer", "color_space")),
-            "Check Rec.709 signalling on the encoded pictures")
+    signal = finish.colour(video)
     ticks = Fraction(video["time_base"]) * edit.FPS
     pts = sorted(int(p["pts"]) for p in data["packets"])
     require(Fraction(video["avg_frame_rate"]) == edit.FPS
@@ -60,7 +58,7 @@ def probe(movie, gate, master):
             and all(int(p["duration"])*ticks == 1 for p in data["packets"])
             and all(i == timestamp*ticks for i, timestamp in enumerate(pts)),
             "Check frame times and durations")
-    return video.get("color_range", "unknown")
+    return signal
 
 
 def audio_clock(movie, master):
@@ -169,7 +167,7 @@ def check(path, folders):
                         f"Different {role} camera at {sid}")
         receipts[role] = report
         movies[role] = child(folder, title)
-        clocks[role] = dict(range=probe(movies[role], gate, master),
+        clocks[role] = dict(signal=probe(movies[role], gate, master),
                             audio=audio_clock(movies[role], master))
     view, master = receipts["viewing"], receipts["master"]
     require(all(view[k] == master[k] for k in ("recipes", "grain", "finish", "mixer", "export")),
