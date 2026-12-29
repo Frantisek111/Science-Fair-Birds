@@ -23,8 +23,11 @@ def check_scene(scene, study):
             or "09 | Lyrics" not in scene.collection.children):
         raise ValueError("Open a saved camera project with the checked local words")
     scene.frame_set(landing(study) + 1)
-    if any(abs(scene.objects[n].matrix_world.translation.z) > .0001
-           for n in ("Ankle", "Ankle.001")):
+    if study == "robin":
+        import robin
+        robin.check_contact(scene)
+    elif any(abs(scene.objects[n].matrix_world.translation.z) > .0001
+             for n in ("Ankle", "Ankle.001")):
         raise ValueError("Check toe contact before preparing the review copy")
     scene.frame_set(1)
 

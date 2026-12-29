@@ -35,28 +35,39 @@ def check_capture(scene):
     from timing import ACCENT, CAPTURE_LANDING, RAMP_FRAMES, SLOW_RATE, flight_time
 
     root = scene.objects["Flight path"]
-    shoulder = scene.objects["Shoulder"]
+    native = root.get("Subject") == "Eurasian robin"
+    if native:
+        import robin
+    else:
+        shoulder = scene.objects["Shoulder"]
     lens = scene.objects["Convex front element"]
     positions, lifts = [], []
     for offset in range(ACCENT, CAPTURE_LANDING-RAMP_FRAMES+1):
         scene.frame_set(offset+1)
         assert abs(root["Flight clock"] - flight_time(offset)) < .0001
         positions.append(root.location.x)
-        lifts.append(shoulder.rotation_euler.x)
+        lifts.append(robin.wing_height(scene) if native else shoulder.rotation_euler.x)
         if offset == ACCENT:
             p = world_to_camera_view(scene, scene.camera, lens.matrix_world.translation)
             assert .05 < p.x < .95 and .05 < p.y < .95 and p.z > 0
             assert scene.objects["Exposure"].data.energy > 40
-            assert scene.objects["Ankle"].matrix_world.translation.z > .4
+            if native:
+                rig = scene.objects["Bird"]
+                for side in ("R", "L"):
+                    ankle = rig.matrix_world @ rig.pose.bones[f"Leg.{side}.007"].head
+                    assert ankle.z > .4
+            else:
+                assert scene.objects["Ankle"].matrix_world.translation.z > .4
     assert all(b > a for a, b in zip(positions, positions[1:]))
-    assert max(lifts)-min(lifts) > .25
+    assert max(lifts)-min(lifts) > (.12 if native else .25)
     for f, speed in ((32, 1), (ACCENT, SLOW_RATE), (CAPTURE_LANDING, 1)):
         scene.frame_set(f+1)
         start = root["Flight clock"]
         scene.frame_set(f+2)
         assert abs(root["Flight clock"] - start - speed) < .0001
+    label = "wing height change" if native else "shoulder travel in radians"
     print("Capture pose checks passed, distinct airborne positions", len(positions),
-          "shoulder travel in radians", round(max(lifts)-min(lifts), 4))
+          label, round(max(lifts)-min(lifts), 4))
 
 
 def check_robin(scene):
@@ -64,6 +75,13 @@ def check_robin(scene):
     collection = scene.objects["Flight path"].users_collection[0]
     source = [o for o in collection.all_objects if o.type == "MESH" and o.get("Imported robin")]
     assert source, "The local model is missing from this camera"
+    rig = scene.objects["Bird"]
+    assert len(source) == 3 and len(rig.pose.bones) == 609
+    assert len(rig.animation_data.nla_tracks) == 3 and not rig.animation_data.action
+    maps = {n.image for item in source for mat in item.data.materials
+            for n in mat.node_tree.nodes if n.type == 'TEX_IMAGE'}
+    assert len(maps) == 5 and all(image and image.packed_file for image in maps)
+    assert scene.cycles.transparent_max_bounces >= 64
     for offset in (56, 66, 84, 111, 112, 139):
         scene.frame_set(offset+1)
         assert any(not item.hide_render and item.matrix_world.to_scale().length > .001
@@ -103,13 +121,12 @@ def preview():
         check_robin(s)
     if edit(study) in ("matchcut","capture"):
         from bpy_extras.object_utils import world_to_camera_view
-        eye = min((o for o in s.objects if o.name.partition(".")[0]=="Blink"),
-                  key=lambda o:o.location.y)
+        from shots import eye_position
         cut = CUTS[study][1]
         points = []
         for frame in (cut,cut+1):
             s.frame_set(frame)
-            points.append(world_to_camera_view(s,s.camera,eye.matrix_world.translation))
+            points.append(world_to_camera_view(s,s.camera,eye_position(s)))
         jump = max(abs(points[0][i]-points[1][i]) for i in (0,1))
         print("Eye displacement as a fraction of frame",jump)
         assert jump < .025
@@ -127,8 +144,12 @@ def preview():
                 assert max(abs(a) for a in phone.rotation_euler[:2]) < .0001
                 assert abs(phone.rotation_euler.z-.054)<.0001
         if offset in (contact,contact+5):
-            for name in ("Ankle","Ankle.001"):
-                assert abs(s.objects[name].matrix_world.translation.z)<.0001
+            if study == "robin":
+                import robin
+                robin.check_contact(s)
+            else:
+                for name in ("Ankle","Ankle.001"):
+                    assert abs(s.objects[name].matrix_world.translation.z)<.0001
         if offset>=200:
             ink = [o.data.bevel_factor_end for o in s.objects
                    if o.type=="CURVE" and o.name.partition(".")[0]=="Ink"]
