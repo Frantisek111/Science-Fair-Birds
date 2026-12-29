@@ -29,9 +29,13 @@ def look(pos, center, width, focus=None, roll=0, stop=.42):
         center = V(center)
         if focus is not None:
             center = center.lerp(V(focus), .14)
-        pos.x += .16*(pos.y-center.y)
+        pos.x += .11*(pos.y-center.y)
         pos.z += .14*width
-        width *= .81 if width<7 else .65
+        if center.x>25:
+            # Leave enough screen width to recognize the app and each column.
+            width = max(2.21,width*.84) if center.z>1 else max(4.79,width*.78)
+        else:
+            width *= .86 if width<7 else .73
         roll *= .5
     cam.location = pos
     ray = V(center)-V(pos)
@@ -62,7 +66,7 @@ def pose(b, f, pos, yaw, flap, fold=0, bank=0, pitch=0, nod=0, turn=0, gape=0, r
         o.rotation_euler.y = (i*2-1)*gape
         key(o,'rotation_euler')
     for n,(elbow,wrist,fingers) in enumerate(b.wings):
-        elbow.location.y = .18*fold
+        elbow.location.y = .23*fold
         elbow.location.z = .04*fold
         elbow.scale = (1-.46*fold,1-.34*fold,1-.34*fold)
         key(elbow,"scale")
@@ -91,128 +95,163 @@ def pose(b, f, pos, yaw, flap, fold=0, bank=0, pitch=0, nod=0, turn=0, gape=0, r
     return head
 
 
-def clockwork(b,f,i,t,axis):
-    axis.rotation_euler.y = -1.32*(1-tween(f,0,56,"softInOut"))
-    key(axis,"rotation_euler")
-    y = (112-f)*.094
-    x = -.29*y
-    flap = .81*cos((f-112)*.34)
-    z = .08*sin(f*.27)-.62
-    head = pose(b,f,(x,y,z),-1.24+.82*tween(f,78,115,"softInOut"),flap,
-                bank=.21*sin(f*.066),turn=.14)
-    eye = head @ V((.23,-.32,.06))
+def visit(b,prop,f,version,i,t):
+    # The rail is the origin. Both ankle controls reach z=0 on the accent.
+    x = -7.3*(1-tween(f,25,56,"whip"))
+    z = 2.56*(1-tween(f,24,56,"softInOut"))
+    reach = tween(f,41,54,"softInOut")
+    fold = tween(f,57,79,"softInOut")
+    brake = tween(f,39,50,"softInOut")
+    flap = .82*cos(.55*(f-30))*(1-brake)+brake*(1.02-.21*sin(.44*(f-54)))
+    shock = max(0,1-abs(f-59)/4)
+    head = pose(b,f,(x,0,z),0,flap,fold,.18*sin(f*.27)*(1-brake),
+                -.31*brake+.34*fold+.21*shock,.22*tween(f,71,81),-.29*fold,.005,reach)
+    seed,oats = prop
+    seed.location = (.86,0,.022)
+    seed.rotation_euler.x = pi/2
+    for k,o in enumerate(oats[:12]):
+        u = max(0,min(1,(f-56-.14*k)/(10+k%5)))
+        if not hasattr(b,"grains"):
+            b.grains = [p.location.copy() for p in oats[:12]]
+        o.location.x = b.grains[k].x + .083*u
+        o.location.y = b.grains[k].y + (.084 if k%2 else -.084)*u
+        o.location.z = (.023 if o.name.startswith("Husk") else .003)+(.16+.064*(k%4))*4*u*(1-u)
+        key(o,"location")
     if i==0:
-        a = -.93+.98*t
-        center = V((1.99*sin(a),-.14,1.99*cos(a)))
-        look(center+V((1.3,-1.34,.51)),center,1.36+.6*t,roll=.41-.37*t,stop=.72)
+        b.root.location.x -= 20
+        key(b.root,"location")
+        u = tween(f,0,45)
+        x0 = (-4.2,-6.2,-3.3)[version]
+        position = (x0+1.4*t,-7.2,2.77-.91*t)
+        focus = (.68-.51*t,0,1.13+.25*t)
+        width = (6.6,5.45,7.1)[version]-.77*u+1.38*t**4
+        look(position,focus,width,(1.22,0,1.04),roll=.052*(1-t),stop=.91)
     elif i==1:
-        u = tween(f,28,58)
-        look((2.7*(1-u),-10+t,1.6*(1-u)),(0,0,0),
-             5.3+4.6*u-.85*t,roll=.47*(1-u),stop=2.4)
-    elif i==2:
-        look((-.6+6.6*t,-7.2+y*.42,1.5-2.7*t),
-             (x*.83,y*.83,.22),6.1-.83*t,eye,stop=.41)
+        u = tween(f,56,89,"softInOut")
+        kick = sin(.96*(f-56))*max(0,1-(f-56)/11) if f>=56 else 0
+        center = (x*.75+.12-.48*u,0,1.23+.83*min(1,z)-.46*u+.105*kick)
+        width = 6.33+1.55*min(1,z)-1.77*u-.28*shock
+        if version==1:
+            width -= .37*u
+        if version==2:
+            width -= .25
+        look((-1.14+1.21*t+.48*version,-7,(1.60 if version==0 else 2.61)-.88*t),
+             center,width,head @ V((.22,-.31,.06)),roll=.039*kick,stop=.84)
+
+
+def desk_action(b,d,carrier,f,version,i,t):
+    # Turn the same keyed bird into a shallow live relief on the handset.
+    down = tween(f,137,183,"softInOut")
+    sway = sin(.085*f)
+    d.phone.location = (29.67-1.42*down+.049*sway,.68-.56*down,3.54-2.53*down)
+    d.phone.rotation_euler = (.205-.17*down,.061*sway,-.068+.21*down+.024*sway)
+    key(d.phone,"location","rotation_euler")
+    carrier.location = d.phone.location
+    carrier.rotation_euler = d.phone.rotation_euler
+    key(carrier,"location","rotation_euler")
+    b.root.parent.location = (.203,.012,.23)
+    b.root.parent.rotation_euler.x = -pi/2
+    b.root.parent.scale = (.47,.048,.47)
+    key(b.root.parent,"location","rotation_euler","scale")
+    moving = tween(t,0,.21,"softInOut")
+    pose(b,f,(0,0,0),0,0,1,pitch=.03+.16*sin(f*.157)*moving,
+         nod=.22+.29*sin(f*.157)*moving,turn=-.29+.25*sway*moving,reach=1)
+
+    lower = tween(f,167,201,"softInOut")
+    press = 205 if version==2 else 201
+    first = tween(f,press,209,"cruise")
+    last = tween(f,209,221,"softLand")
+    lift = tween(f,222,239,"softInOut")
+    a,bend,end = d.points
+    pos = a.lerp(bend,first).lerp(end,last)
+    d.pen.location = pos + V((1.63,.65,1.52))*(1-lower)+V((.47,.16,.29))*lift
+    d.pen.rotation_euler.z = -.12+.16*first-.14*last
+    key(d.pen,"location","rotation_euler")
+    for stroke,u in zip(d.strokes,(first,last)):
+        stroke.data.bevel_factor_end = u
+        key(stroke.data,"bevel_factor_end")
+    if i==2:
+        u = tween(t,0,.54,"softInOut")
+        live = d.phone.matrix_basis @ V((.016,.372+.036*u,.184))
+        center = live.lerp(V((30.02,.46,.71)),down*.87)
+        center.y += (1.25 if scene.render.resolution_y>scene.render.resolution_x else .61)*u*(1-down)
+        view = (2.4,2.09,2.93)[version]+3.71*u+3.83*down
+        look(center+V((.54-.68*t,-2.33,6.81)),center,view,center,
+             roll=.038*sway,stop=1.38)
     else:
-        u = tween(f,144,179)
-        look((4+u,-11-2*u,.63),(x*.51,y*.6,.08),8.6+2*u,eye,stop=1.6)
+        point = d.page.matrix_basis @ V((.16,.917,.24))
+        center = point.lerp(V((30.59,.48,.42)),.31*lift)
+        width = (4.72,5.32,3.94)[version]-.78*lower+2.55*lift
+        look(center+V((-.35+.76*t,-3.5,8.52)),center,width,point,stop=1.44)
 
 
-def bake(study,b,prop,sweep):
+def bake(study,b,prop,d,sweep):
     global frame
+    from timing import FRAMES, CUTS
     camera()
-    for f in range(180):
+    for o in bpy.data.collections["07 | Observation desk"].objects:
+        for index,state in [(1,True),(CUTS[study][1]+1,False)]:
+            o.hide_render = state
+            o.keyframe_insert(data_path="hide_render",frame=index)
+            o.hide_viewport = state
+            o.keyframe_insert(data_path="hide_viewport",frame=index)
+    version = ("impact","matchcut","ink").index(study)
+    carrier = obj("Display tracking")
+    screen = obj("Live view",parent=carrier)
+    b.root.parent = screen
+    for f in range(FRAMES):
         frame = f+1
         i,j,count = shot(study,f)
         t = j/(count-1)
         if j==0:
-            scene.timeline_markers.new(f"{i+1} | {study}",frame=frame)
+            label = ("Feeder","Contact","Live","Field notes")[i]
+            scene.timeline_markers.new(label,frame=frame)
         a = .046*f
         sweep.location = (4*cos(a),-4,4*sin(a))
         sweep.rotation_euler = (-sweep.location).to_track_quat('-Z','Y').to_euler()
         key(sweep,'location','rotation_euler')
-        if study == "clockwork":
-            clockwork(b,f,i,t,prop)
-        elif study == "wingbeat":
-            wingbeat(b,f,i,t,prop)
+        if i<2:
+            if j==count-1 and i==1:
+                key(carrier,"location","rotation_euler")
+                key(screen,"location","rotation_euler","scale")
+            visit(b,prop,f,version,i,t)
         else:
-            seedfall(b,f,i,t,prop)
+            desk_action(b,d,carrier,f,version,i,t)
 
 
-def wingbeat(b,f,i,t,prop):
-    seed,oats = prop
-    seed.location = (.86,0,.022)
-    seed.rotation_euler.x = pi/2
-    # Constant chase velocity, then continuous braking to rest on the rail.
-    x = -.119*max(0,94-f)-1.9*(1-tween(f,94,140,"whip"))
-    z = (1-tween(f,100,141,"softInOut"))*(.98+.10*sin(.115*f))
-    reach = tween(f,107,137,"softInOut")
-    fold = tween(f,139,166,"softInOut")
-    flap = .72*cos((f-112)*.39)
-    brake = tween(f,94,111,"softInOut")
-    flap += brake*(.79+.31*cos((f-112)*.22)-flap)
-    bank = .35*sin(f*.132)*(1-brake)
-    pitch = -.31*brake+.34*fold
-    head = pose(b,f,(x,0,z),0,flap,fold,bank,pitch,
-                .28*tween(f,153,172,"softInOut"),-.25*fold,.01,reach)
-    eye = head @ V((.224,-.32,.059))
-    if i==0:
-        u = tween(f,0,31,"softInOut")
-        focus = V((x-.52,-1.18,z+.67+flap)).lerp(eye,u)
-        look(focus+V((.28,-2.62,1.36)),focus,1.33+.67*t,focus,roll=-.16+.2*t,stop=1)
-    elif i==1:
-        center = V((x-.11,0,z+.71))
-        look(center+V((2.35-3.1*t,-5.5,-.4+.88*t)),center,5.44+.16*t,
-             eye,roll=bank*.52,stop=.79)
-    elif i==2:
-        u = tween(f,78,140,"softInOut")
-        center = V((x*.68+.03,0,1.75-.69*u))
-        look(center+V((3.12,-7.3,1.24-.62*t)),center,8.28-2.84*u,eye,stop=1.05)
-    else:
-        look((2.3-.94*t,-5.4,1.89-.45*t),(-.11,0,1.03-.39*t),4.66-.75*t,eye,stop=.86)
-    for k,o in enumerate(oats[:8]):
-        u = (f-141-k*.33)/9
-        o.location.z = (.023 if o.name.startswith("Husk") else .003)+.06*max(0,4*u*(1-u))
-        key(o,"location")
+def frame_bird(scene,study):
+    """Protect the entire puppet, including primary tips, in both tracking shots.
 
-
-def seedfall(b,f,i,t,prop):
-    from math import asin
-    seed,_ = prop
-    # Solve the contact pose against the tray. After the catch the very same
-    # object follows the local midpoint between the moving mandibles.
-    depth = .68
-    height = .56-.48*sin(depth)+.287*cos(depth)
-    angle = asin((height-.022)/.596)
-    catch_x = .48*cos(depth)+.287*sin(depth)+.596*cos(angle)
-    dip = .39*tween(f,32,89,"softInOut")+.61*tween(f,90,110,"softInOut")
-    dip -= tween(f,114,144,"softInOut")
-    pitch = -.086+(depth+.086)*dip
-    turn = -.43*tween(f,145,176,"softInOut")
-    gape = .37*tween(f,87,105,"softInOut")-.18*tween(f,108,112,"softInOut")
-    head = pose(b,f,(0,0,0),0,0,1,0,pitch,
-                angle*dip-.25*pitch+.1*(1-dip),turn,gape,1)
-    eye = head @ V((.22,-.31,.064))
-    tip = head @ V((.596,0,0))
-    if f<112:
-        remaining = .84*(1-tween(f,0,102,"whip"))
-        seed.location = (catch_x+remaining,0,.022)
-        seed.rotation_euler = (pi/2,remaining/.049,0)
-    else:
-        seed.location = tip
-        seed.rotation_euler = (pi/2,0,turn)
-    key(seed,'location','rotation_euler')
-    p = seed.location.copy()
-    if i==0:
-        look(p+V((.63,-1.75,.59-.28*t)),p+V((-.08,0,.05)),.91-.33*t,p,
-             roll=.17*(1-t),stop=.94)
-    elif i==1:
-        center = p.lerp(eye,.065+.32*t)
-        look(center+V((1.45-.59*t,-2.63,.32)),center,.84+1.56*t,p.lerp(eye,t),stop=1.21)
-    elif i==2:
-        u = tween(f,88,111,"softInOut")
-        center = eye.lerp(tip,.46+.27*u)
-        look(center+V((1.04+.23*t,-2.45,.29)),center,1.98-.74*u+.43*t,
-             eye.lerp(p,u),stop=1.6)
-    else:
-        center = V((.24-.46*t,0,.64))
-        look((2.01,-5.34,1.83),center,3.58+.58*t,eye,stop=.98)
+    The maximum required field of view is spread across adjacent frames so that
+    one fast wingtip cannot cause a single-frame lens jump. Never cross an edit.
+    """
+    from timing import CUTS
+    from math import exp
+    cam = scene.camera
+    aspect = scene.render.resolution_y / scene.render.resolution_x
+    scene.frame_set(57)
+    bounds = [(o,[V(p) for p in o.bound_box])
+              for o in bpy.data.collections["01 | Cyanistes caeruleus"].objects
+              if o.type in {"MESH","CURVE"}]
+    cuts = CUTS[study]
+    for start,end in zip(cuts,cuts[1:]):
+        planned,need = {},{}
+        for f in range(start,end):
+            scene.frame_set(f+1)
+            inverse = cam.matrix_world.inverted()
+            projected = 0
+            for o,points in bounds:
+                local = inverse @ o.matrix_world
+                for p in points:
+                    x,y,z = local @ p
+                    if z>=0:
+                        raise ValueError(f"Bird behind camera at offset {f}")
+                    projected = max(projected,max(abs(x),abs(y)/aspect)/(-z))
+            planned[f] = cam.data.lens
+            need[f] = max(1,projected*cam.data.lens/(36*.446))
+        print("Framing",study,start,end,"largest adjustment",round(max(need.values()),3))
+        for f in planned:
+            widen = max(1+(ratio-1)*exp(-((f-j)/8)**2) for j,ratio in need.items())
+            cam.data.lens = planned[f]/widen
+            cam.data.keyframe_insert(data_path="lens",frame=f+1)
+    scene.frame_set(57)

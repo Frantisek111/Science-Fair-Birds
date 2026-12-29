@@ -136,47 +136,6 @@ def strand(name, points, width, mat, parent=None, radii=None):
     return obj(name, data, parent)
 
 
-def ring(parent, radius, width, depth, y, mat):
-    rings = [[(r*sin(t), h+y, r*cos(t)) for t in angles(192)]
-             for r,h in [(radius-width/2,-depth/2), (radius+width/2,-depth/2),
-                         (radius+width/2,depth/2), (radius-width/2,depth/2)]]
-    return surface("Turned "+mat, rings, mat, parent, loop=True,
-                   bevel=min(width,depth)*.24)
-
-
-def dial():
-    group("03 | Horology")
-    axis = obj("24 hours")
-    paint("Enamel","104846",.38,.22,46)
-    paint("Brass","e6a543",.85,.26,130)
-    paint("Gilt","ffdf83",.72,.24,100,.12)
-    paint("Ivory","fff3c9",.2,.33,0,.54)
-    ring(axis, 2, .53, .24, 0, "Brass")
-    ring(axis, 2, .44, .06, -.118, "Enamel")
-    for r in (1.755, 1.80, 2.094, 2.225):
-        ring(axis, r, .023, .034, -.153, "Gilt")
-    for i,t in enumerate(angles(240)):
-        def mark(r, y, w, d, h, m):
-            o = box("Division", (r*sin(t), y, r*cos(t)), (w,d,h), m, axis, .004)
-            o.rotation_euler.y = t
-        mark(2.267, 0, .023, .197, .024, "Brass")
-        if i%2 == 0:
-            mark(2.16,-.152,.016,.018,.104 if i%10==0 else .045,"Gilt")
-        if i%10:
-            continue
-        if i%60:
-            mark(1.97,-.158,.039,.034,.174,"Ivory" if i%30==0 else "Gilt")
-            continue
-        data = bpy.data.curves.new("Hour", "FONT")
-        data.body = f"{i//10:02d}"
-        data.align_x = data.align_y = 'CENTER'
-        data.size, data.extrude, data.bevel_depth = .31, .007, .003
-        data.materials.append(palette["Ivory"])
-        o = obj(data.body, data, axis, (1.95*sin(t),-.16,1.95*cos(t)))
-        o.rotation_euler.x = pi/2
-    return axis
-
-
 def woods():
     group("05 | Forest layers")
     rng = Random(954)
@@ -239,6 +198,8 @@ def studio():
     light("Skylight", (-4,-4,3), (0,0,0), 630,5,"aadfff")
     light("Sun edge", (-2,3,4), (0,0,0), 1600,3,"ffca7d")
     light("Flight bounce", (2,-10,3), (0,-3,0), 630,5,"fff3d6")
+    light("Window", (26,-2,8), (30,0,0), 914,5,"ffe1b3")
+    light("North bounce", (33,4,5), (30,0,0), 485,5,"b6e3ff")
     return light("Sweep", (3,-4,0), (0,0,0), 340,1.5,"fff3cc")
 
 
@@ -255,7 +216,7 @@ def feeder():
     box("Inlay",(.82,0,-.31),(2.31,2.42,.022),"Bronze",bevel=.005)
     for x in (-.11,1.76):
         oval("Rivet",(x,-1.2,-.18),(.072,.026,.072),"Bronze")
-    box("Post",(.85,0,-2.6),(.6,.64,4.39),"Cedar",bevel=.064)
+    box("Post",(.85,0,-7.2),(.6,.64,13.58),"Cedar",bevel=.064)
     group("04 | Sunflower")
     seed = oval("Striped seed",(0,0,0),(.049,.046,.111),"Husk",taper=-.39,n=48)
     seed.data.materials.append(palette["Straw"])
@@ -276,3 +237,11 @@ def feeder():
         o.rotation_euler.z = rng.uniform(0,tau)
         oats.append(o)
     return seed,oats
+
+
+def ring(parent, radius, width, depth, y, mat):
+    rings = [[(r*sin(t), h+y, r*cos(t)) for t in angles(192)]
+             for r,h in [(radius-width/2,-depth/2), (radius+width/2,-depth/2),
+                         (radius+width/2,depth/2), (radius-width/2,depth/2)]]
+    return surface("Turned "+mat, rings, mat, parent, loop=True,
+                   bevel=min(width,depth)*.24)

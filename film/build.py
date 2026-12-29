@@ -6,12 +6,15 @@ import bpy
 
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 import bird
+import plumage
+import feeder
 import world
+import desk
 import shots
 from timing import CUTS, FPS, FRAMES
 
 
-def build(study,out,portrait):
+def build(study,out,portrait,caption_path):
     out.mkdir(exist_ok=True,parents=True)
     s = bpy.context.scene
     bpy.ops.object.select_all(action="SELECT")
@@ -30,10 +33,17 @@ def build(study,out,portrait):
     s.view_settings.look = "AgX - Medium High Contrast"
     s.render.filepath = "//frames/"+study+"_"
     actor = bird.make()
-    prop = world.dial() if study=="clockwork" else world.feeder()
+    plumage.detail(actor)
+    prop = world.feeder()
+    feeder.make()
     world.woods()
-    shots.bake(study,actor,prop,world.studio())
-    s.frame_set(113)
+    interior = desk.make()
+    shots.bake(study,actor,prop,interior,world.studio())
+    shots.frame_bird(s,study)
+    if caption_path:
+        import lyrics
+        lyrics.bake(s,study,caption_path)
+    s.frame_set(57)
     if portrait:
         study += "-portrait"
         s.render.filepath = "//frames/"+study+"_"
@@ -49,7 +59,8 @@ def build(study,out,portrait):
 if __name__=="__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--study",choices=CUTS,required=True)
+    parser.add_argument("--lyrics",type=Path)
     parser.add_argument("--portrait",action="store_true")
     parser.add_argument("--out",type=Path,required=True)
     args = parser.parse_args(sys.argv[sys.argv.index("--")+1:])
-    build(args.study,args.out.resolve(),args.portrait)
+    build(args.study,args.out.resolve(),args.portrait,args.lyrics)
