@@ -10,11 +10,12 @@ from math import expm1
 
 
 FPS = 30
-FRAMES = 6 * FPS
+FRAMES = 8 * FPS
+LANDING = 56
 CUTS = {
-    "wingbeat": (34, 78, 142),
-    "clockwork": (28, 84, 144),
-    "seedfall": (43, 88, 146),
+    "impact": (40, 92, 184),
+    "matchcut": (36, 96, 185),
+    "ink": (42, 90, 182),
 }
 
 
