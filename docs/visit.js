@@ -95,6 +95,12 @@
       sheets.push(image);
     }
   }
+  function releaseFlight() {
+    if (!sheets.length) return;
+    sheets.length = 0;
+    drawn = -1;
+    ctx.clearRect(0, 0, 512, 512);
+  }
   function fly(p) {
     const { width, size } = sizes;
     const frame = between(p, .008, .28) * 63;
@@ -104,7 +110,7 @@
     const y = -size * (.53 * remaining ** 1.3 + .033 * Math.sin(Math.PI * remaining * 2));
     if (frame > 0 && frame < 63) loadFlight();
     const sheet = sheets[Math.floor(n / 16)];
-    const ready = n < 63 && sheet?.naturalWidth === 2048 && sheet.naturalHeight === 2048;
+    const ready = n < 63 && sheet?.complete && sheet.naturalWidth === 2048 && sheet.naturalHeight === 2048;
     if (ready && n !== drawn) {
       ctx.clearRect(0, 0, 512, 512);
       ctx.drawImage(sheet, (n % 4) * 512, (Math.floor(n / 4) % 4) * 512, 512, 512, 0, 0, 512, 512);
@@ -133,6 +139,9 @@
     const width = stage.clientWidth;
     const height = stage.clientHeight;
     if (!width || !height) return;
+    const previousRange = sizes?.range;
+    const before = visit.getBoundingClientRect();
+    const origin = before.top + scrollY;
     const gap = Math.min(104, .065 * width);
     const pw = phone.offsetWidth;
     const tw = log.offsetWidth;
@@ -148,14 +157,19 @@
     scrolling = !reduced.matches && scene.clientHeight <= innerHeight + 1 &&
       height >= 175 && width >= 216 && CSS.supports('height', '1svh');
     visit.toggleAttribute('data-scroll', scrolling);
+    sizes.range = visit.offsetHeight - scene.offsetHeight;
     if (!scrolling) {
-      sheets.length = 0;
+      releaseFlight();
       progress = stops[Math.max(active, 0)];
     }
-    if (previous !== scrolling && active >= 0) {
-      setStep(active);
-      if (progress > 0 && visit.getBoundingClientRect().bottom > 0) {
-        window.scrollTo({ top: visit.offsetTop + progress * (visit.offsetHeight - scene.offsetHeight), behavior: 'instant' });
+    if (previous !== scrolling && active >= 0) setStep(active);
+    if (active >= 0 && previousRange !== sizes.range) {
+      // Measure before changing the height. Keep the current shot during
+      // rotation, or keep the clock and the article at their reading position.
+      const pinned = -before.top <= previousRange + 1;
+      if (pinned || previous !== scrolling) {
+        const top = pinned ? origin + progress * sizes.range : origin + visit.offsetHeight - before.bottom;
+        window.scrollTo({ top, behavior: 'instant' });
       }
     }
     schedule();
@@ -229,7 +243,10 @@
     if (!sizes) return;
     if (scrolling) {
       const bounds = visit.getBoundingClientRect();
-      if (active >= 0 && (bounds.bottom <= 0 || bounds.top >= innerHeight)) return;
+      if (active >= 0 && (bounds.bottom <= 0 || bounds.top >= innerHeight)) {
+        releaseFlight();
+        return;
+      }
       progress = between(-bounds.top, 0, bounds.height - scene.offsetHeight);
     }
     const p = progress;
@@ -243,6 +260,7 @@
     feeder.style.transform = 'scale(' + (1 + .095 * focus) + ')';
     lens.style.opacity = ease(p, .293, .321) * (1 - ease(p, .323, .36));
     if (p < .415) fly(p);
+    else if (p > .56) releaseFlight();
     capture(p);
   }
 
@@ -254,7 +272,7 @@
       return;
     }
     if (scrolling) {
-      loadFlight();
+      if (step <= 1) loadFlight();
       const top = visit.getBoundingClientRect().top + scrollY;
       window.scrollTo({ top: top + stops[step] * (visit.offsetHeight - scene.offsetHeight), behavior: 'smooth' });
     } else {

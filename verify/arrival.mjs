@@ -70,6 +70,13 @@ async function recorded(page) {
   await centred(page, '.visit-stamp', '.visit-entry td:first-of-type', 'Time in table');
 }
 
+async function keepPhone(page) {
+  await frame(page);
+  assert.equal(await page.getAttribute('#visit', 'data-step'), '4', 'Keep the phone when the display changes');
+  assert.ok(Math.abs((await rect(page, '.visit-window')).y) < 1, 'Keep the current view in the viewport');
+  await centred(page, '.visit-stamp', '.visit-slot-time', 'Time after a display change');
+}
+
 async function scrollVisit() {
   const page = await fresh(false);
   assert.equal(await page.locator('#visit[data-scroll]').count(), 1);
@@ -99,6 +106,16 @@ async function scrollVisit() {
   await centred(page, '.visit-picture', '.visit-slot', 'Same picture on phone');
   await centred(page, '.visit-stamp', '.visit-slot-time', 'Time on phone');
   assert.equal(await page.getAttribute('.visit-log', 'aria-hidden'), 'true');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.waitForSelector('#visit:not([data-scroll])');
+  await keepPhone(page);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.waitForSelector('#visit[data-scroll]');
+  await keepPhone(page);
+  await page.setViewportSize({ width: 844, height: 390 });
+  await keepPhone(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await keepPhone(page);
   await to(page, .925);
   await recorded(page);
   assert.equal(await page.textContent('.visit-slot-time'), '08:59', 'Original time stays on the phone');
@@ -110,6 +127,19 @@ async function scrollVisit() {
   assert.equal(await page.inputValue('#entries'), '');
   assert.equal(await page.isHidden('#results'), true);
   assert.equal(await page.inputValue('#guess'), '12');
+  await page.click('#navigation a[href="#home"]');
+  await frame(page);
+  const clock = await rect(page, '#home');
+  assert.ok(Math.abs(clock.y) < 2, 'The Clock link bypasses the opening immediately');
+  for (const reducedMotion of ['reduce', 'no-preference']) {
+    await page.emulateMedia({ reducedMotion });
+    await frame(page);
+    const after = await rect(page, '#home');
+    assert.ok(Math.abs(clock.y - after.y) < 2, 'Switching motion in the journal should leave the clock in place');
+  }
+  await page.click('#navigation a[href="#visit"]');
+  await frame(page);
+  assert.ok(Math.abs((await rect(page, '#visit')).y) < 2, 'Feeder restarts immediately');
   await page.context().close();
 }
 

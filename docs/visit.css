@@ -1,4 +1,7 @@
 /* The illustrated visit uses the journal’s type, colours and chapter controls. */
+/* Chapter links cross the long illustration immediately. Its own controls
+   explicitly request smooth movement between adjacent scenes. */
+:root:has(#navigation [href="#visit"][aria-current]), :root:has(#visit:target) { scroll-behavior: auto }
 #home { scroll-margin-block-start: calc(0px - var(--anchor)) }
 @media (min-width: 56.0625em) and (max-width: 75em) and (min-aspect-ratio: 4/5) {
   #navigation { gap: clamp(12px, 1.65vw, 22px) }
@@ -9,6 +12,7 @@
 }
 @media (min-width: 19.0625em) and (max-width: 56em), (min-width: 19.0625em) and (max-aspect-ratio: 4/5) {
   .mast:has(#navigation [href="#visit"][aria-current]) { position: sticky; top: 0 }
+  .mast.scrolled:has(#navigation [href="#visit"][aria-current]) { background-color: var(--forest) }
   #navigation {
     width: min(100% - 12px - env(safe-area-inset-left) - env(safe-area-inset-right), 30rem);
     grid-template-columns: repeat(6, minmax(0, 1fr));

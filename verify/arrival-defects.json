@@ -46,5 +46,11 @@
     "find": "visit.dataset.step = step + 1;",
     "replace": "visit.dataset.step = step + 1; if (step === 4) document.getElementById('entries').value = clip;",
     "why": "Let the example overwrite the private log"
+  },
+  {
+    "file": "docs/visit.js",
+    "find": "const pinned = -before.top <= previousRange + 1;",
+    "replace": "const pinned = true;",
+    "why": "Pull a reader out of the clock after switching motion"
   }
 ]
