@@ -12,48 +12,90 @@ def _key(obj, frame, *paths):
         obj.keyframe_insert(data_path=path, frame=frame)
 
 
+# Folded sweep and cant, each from the first blade to the last in a row.
+# The two rows of pale tips sit over the same primaries. Follow the wrist
+# with both, including the underside that faces out on the resting bird.
+_ARM = {
+    "Secondary":      (.82, .54, -.39, -.22),
+    "Axillary":       (.79, .52, -.31, -.16),
+    "Greater covert": (.74, .37, -.19, -.10),
+    "Lesser covert":  (.71, .38, -.16, -.08),
+}
+_HAND = {
+    "Greater covert": ( .04, .25,  .00, -.02),
+    "Lesser covert":  ( .03, .24,  .00, -.02),
+    "Underwing":      (-.03, .24, -.04, -.05),
+    "Underwing tip":  ( .02, .25, -.03, -.04),
+}
+
+
+def _rows(pivot, rows):
+    """Cache the bind angles, independent of object names' numeric suffixes."""
+    groups = {name: [] for name in rows}
+    for vane in pivot.children:
+        name = vane.name.partition(".")[0]
+        if name in groups:
+            groups[name].append(vane)
+    for name, vanes in groups.items():
+        a, b, low, high = rows[name]
+        for i, vane in enumerate(sorted(vanes, key=lambda v: v.location.y)):
+            u = i/max(1, len(vanes) - 1)
+            yield vane, vane.rotation_euler.z, a + u*(b - a), low + u*(high - low)
+
+
 def _wing_controls(actor):
-    """Read the authored spacing once, before the first folded pose."""
     for shoulder, wrist, primaries in actor.wings:
-        arm = [(obj, obj.rotation_euler.z, obj.scale.y)
-               for obj in shoulder.children
-               if obj.name.partition(".")[0] in ("Secondary", "Axillary")]
-        hand = [(obj, obj.rotation_euler.z) for obj in primaries]
-        yield shoulder, wrist, arm, hand
+        arm = tuple(_rows(shoulder, _ARM))
+        coverts = tuple(_rows(wrist, _HAND))
+        tips = [(obj, obj.rotation_euler.z) for obj in primaries]
+        yield shoulder, wrist, arm, coverts, tips
+
+
+def _sweep(row, fold, frame):
+    for vane, sweep, closed, cant in row:
+        vane.rotation_euler.x = cant*fold
+        vane.rotation_euler.z = sweep + (closed - sweep)*fold
+        if vane.name.startswith("Secondary"):
+            vane.scale.y = 1 - .16*fold
+            _key(vane, frame, "scale")
+        _key(vane, frame, "rotation_euler")
 
 
 def _wing(controls, side, p, frame):
-    shoulder, wrist, arm, hand = controls
-    fold = p.fold
+    shoulder, wrist, arm, coverts, tips = controls
+    # Stagger the elbows and let the carpus finish the fold a little later.
+    # Both terms vanish at full extension and at rest.
+    fold = p.fold + .11*side*p.fold*(1 - p.fold)
     flying = 1 - fold
-    lag = p.lag*flying
-    lift = p.lift*flying + side*.034*lag
+    wrist_fold = fold - .24*fold*flying
+    lag = (p.lag + side*.078*p.lift)*flying
+    lift = (p.lift + side*(.077*p.lag - .043*p.lift))*flying
     recovery = max(0., -lag)
-    # The existing mirror already reverses Y. Ease the shoulder out over the
-    # mantle before sweeping backwards, with room for the innermost blades.
-    shoulder.location = (-.018*p.press, .206*fold + .025*max(0., lift),
-                         .015*fold - .025*p.press)
-    shoulder.scale = (1 - .57*fold, 1 - .28*fold, 1 - .41*fold)
-    shoulder.rotation_euler = (lift, -.24 - fold + .055*lag,
-                               .07 + 1.48*fold + .09*recovery + .10*side*max(0., lift))
+    # The mirror already flips Y. Seat the leading edge under the scapulars
+    # but keep its full chord visible down the flank. On the upstroke the
+    # near arm sweeps farther back to separate the two fans over the cheek.
+    shoulder.location = (-.012*fold - .018*p.press - .024*lag,
+                         .158*fold + .025*max(0., lift) + .042*fold*flying,
+                         .036*fold - .025*p.press + .012*lag)
+    shoulder.scale = (1 - .29*fold, 1 - .31*fold, 1 - .42*fold)
+    shoulder.rotation_euler = (lift + .05*fold, -.24 - .99*fold + .055*lag,
+                               .07 + 1.56*fold + .07*recovery - .10*side*max(0., lift))
     _key(shoulder, frame, "location", "rotation_euler", "scale")
-    wrist.rotation_euler = (.205*lift + .136*lag - .15*fold,
-                            .084*lag - .065*lift, -.055*fold + .14*recovery)
+    wrist.rotation_euler = (.205*lift + .145*lag + .155*wrist_fold,
+                            .084*lag - .065*lift, .22*wrist_fold + .14*recovery)
     _key(wrist, frame, "rotation_euler")
 
-    for vane, sweep, length in arm:
-        vane.rotation_euler.z = sweep*(1 - .44*fold)
-        if vane.name.startswith("Secondary"):
-            vane.scale.y = length*(1 - .36*fold)
-            _key(vane, frame, "scale")
-        _key(vane, frame, "rotation_euler")
-    # Preserve the order of neighbours. The tips trail the wrist together
-    # and slot apart at the top of a braking stroke.
-    spread = 1 - .745*fold - .145*recovery + .092*max(0., lift)*p.fan
-    for j, (vane, sweep) in enumerate(hand):
-        u = j/max(1, len(hand) - 1)
+    _sweep(arm, fold, frame)
+    _sweep(coverts, wrist_fold, frame)
+    # Primary roots already step back .028 per feather. Converge their
+    # tips towards the rump without shrinking or reversing the blade order.
+    spread = 1 - .145*recovery + .092*max(0., lift)*p.fan
+    for j, (vane, sweep) in enumerate(tips):
+        u = j/max(1, len(tips) - 1)
+        closed = .048 - .166*u
+        opened = sweep*spread + .10*max(0., -lift)
         vane.rotation_euler = ((.057 + .016*u)*lag, (.024 - .046*u)*lift,
-                               sweep*spread + .10*max(0., -lift))
+                               opened + (closed - opened)*wrist_fold)
         _key(vane, frame, "rotation_euler")
 
 
@@ -108,7 +150,7 @@ def _bird(actor, wings, feet, p, frame):
     actor.body.location = p.body
     actor.body.rotation_euler = (p.bank, p.pitch, p.twist)
     _key(actor.body, frame, "location", "rotation_euler")
-    actor.head.location = motion.NECK
+    actor.head.location = p.neck
     actor.head.rotation_euler = p.neck_angles
     _key(actor.head, frame, "location", "rotation_euler")
     for eye in actor.eyes:
@@ -120,7 +162,11 @@ def _bird(actor, wings, feet, p, frame):
 
     for side, wing in zip((-1, 1), wings):
         _wing(wing, side, p, frame)
-    actor.tail.rotation_euler = (-.73*p.bank + .047*p.lag, p.tail, -.14*p.bank)
+    # The tail counters the bank and rolls through the braking fan. As the
+    # wing folds, lower the rectrices into the line of the trailing primaries.
+    actor.tail.rotation_euler = (.165 + .14*p.fan - .62*p.bank + .063*p.lag,
+                                 p.tail - .13*p.fold + .018*p.lag,
+                                 .045*p.fan - .17*p.bank - .05*p.lag)
     _key(actor.tail, frame, "rotation_euler")
     middle = (len(actor.fan) - 1)/2
     for j, feather in enumerate(actor.fan):
@@ -191,7 +237,7 @@ def _grasp(p, depth):
     """Head-local grip in tray space for 06, which has a fixed root at the origin."""
     head = Euler(p.neck_angles).to_matrix()
     body = Euler((p.bank, p.pitch, p.twist)).to_matrix()
-    return Vector(p.body) + body @ (Vector(motion.NECK) + head @ Vector((depth, 0, 0)))
+    return Vector(p.body) + body @ (Vector(p.neck) + head @ Vector((depth, 0, 0)))
 
 
 def _feed(shells, kernel, release, p, d, frame):
