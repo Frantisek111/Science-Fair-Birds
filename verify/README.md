@@ -42,6 +42,8 @@ On the same Windows checkout, run `node verify/arrival.mjs`. In a wide offline C
 
 The second pass uses Czech, touch, dark mode and reduced motion at 320 × 568. The visitor can move through the stills with Enter, Space or taps. The test switches to English, uses the shortcut to the clock and enters a two-visit fixture. Playing the story again must leave the input and hourly results untouched. Print mode hides the example. The public file is expected to start with zero days. Update this fixture check before adding real, approved results.
 
+On a phone, check the clock after rotating both ways. Try both **Pick an hour** and a direct link to `#home`. The clock should stay in view. At 480 × 320 check the five scenes in Czech, follow the last button and press the right arrow. Then tap the noon marker on the bottom edge of the dial. The hour should change from 13 to 12 and the gallery should stay closed. A negative margin on the bird caption used to put the gallery link over that spot.
+
 Use `100x verify run arrival` to check the property, and `100x verify mutate arrival --edits verify/arrival-defects.json --jobs 1 --min 100` on a disposable checkout to exercise the [nine planted faults](arrival-defects.json). In a visual review also check that the bird faces the lens, the timestamp stays readable in flight, the caption fits on a short phone, and the check mark lands beside the visit count. Rectangle measurements alone cannot tell you these things.
 
 ## Checking the public file before sharing it

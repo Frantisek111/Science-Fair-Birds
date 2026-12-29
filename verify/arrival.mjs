@@ -196,6 +196,12 @@ async function shortLandscape() {
     assert.ok(area.y >= mast.y + mast.height - 1 && area.y + area.height <= dock.y + 1 &&
       area.x >= 0 && area.x + area.width <= 480, selector + ' fits after Pick an hour without scrolling');
   }
+  const dial = await rect(page, '#clock');
+  const link = await rect(page, '#meet-tit');
+  assert.ok(link.y >= dial.y + dial.height, 'Caption stays below the interactive rim');
+  await page.touchscreen.tap(dial.x + dial.width / 2, dial.y + dial.height * 586 / 600);
+  assert.equal(await page.inputValue('#guess'), '12', 'Tapping noon selects the hour');
+  assert.equal(new URL(page.url()).hash, '#home', 'Noon does not open the gallery');
   await page.context().close();
 }
 
