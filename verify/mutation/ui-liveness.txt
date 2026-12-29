@@ -13,5 +13,5 @@ Edits are single and come from a fixed list, so a defect that needs two is not m
 The automatic edits read JavaScript and TypeScript. --edits takes a list of edits for any other language.
 
 every defect
-  killed    docs/presentation.js:280  edit: Keep the vote tally between rounds.. exit 1
-  killed    docs/presentation.js:280  edit: Treat consent for the first group as consent for the next group. exit 1
+  killed    docs/presentation.js:288  edit: Keep the vote tally between rounds.. exit 1
+  killed    docs/presentation.js:288  edit: Treat consent for the first group as consent for the next group. exit 1

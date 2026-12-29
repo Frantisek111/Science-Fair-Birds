@@ -104,3 +104,24 @@ ts	id	event	commit	hash	note	result
 2026-12-29T14:25:23Z	ui-invariant	sync	75c74ec	33bbd0f7f401b3b8	Reviewed 0dddadc and 9cc67e1, private log retains exit warning after download requests. Seven UI journeys rechecked.	holds
 2026-12-29T14:25:24Z	ui-liveness	sync	75c74ec	33bbd0f7f401b3b8	Reviewed 0dddadc and 9cc67e1, private log retains exit warning after download requests. Seven UI journeys rechecked.	holds
 2026-12-29T14:25:24Z	ui-system	sync	75c74ec	33bbd0f7f401b3b8	Reviewed 0dddadc and 9cc67e1, private log retains exit warning after download requests. Seven UI journeys rechecked.	holds
+2026-12-29T14:43:05Z	ui-system	run	702fe70	d0aa279a36646b4c	exit 0, 2.7 s	holds
+2026-12-29T14:43:08Z	ui-state	run	702fe70	d0aa279a36646b4c	exit 0, 1.7 s	holds
+2026-12-29T14:43:10Z	ui-transition	run	702fe70	d0aa279a36646b4c	exit 0, 1.8 s	holds
+2026-12-29T14:43:12Z	ui-precondition	run	702fe70	d0aa279a36646b4c	exit 0, 1.7 s	holds
+2026-12-29T14:43:13Z	ui-postcondition	run	702fe70	d0aa279a36646b4c	exit 0, 1.9 s	holds
+2026-12-29T14:43:15Z	ui-invariant	run	702fe70	d0aa279a36646b4c	exit 0, 2 s	holds
+2026-12-29T14:43:18Z	ui-liveness	run	702fe70	d0aa279a36646b4c	exit 0, 2 s	holds
+2026-12-29T14:43:29Z	ui-state	mutate	702fe70	d0aa279a36646b4c	killed 2, survived 0, invalid 0. 2 planted. Report in verify/mutation/ui-state.txt	killed 2 of 2
+2026-12-29T14:43:34Z	ui-transition	mutate	702fe70	d0aa279a36646b4c	killed 2, survived 0, invalid 0. 2 planted. Report in verify/mutation/ui-transition.txt	killed 2 of 2
+2026-12-29T14:43:40Z	ui-precondition	mutate	702fe70	d0aa279a36646b4c	killed 2, survived 0, invalid 0. 2 planted. Report in verify/mutation/ui-precondition.txt	killed 2 of 2
+2026-12-29T14:43:46Z	ui-postcondition	mutate	702fe70	d0aa279a36646b4c	killed 2, survived 0, invalid 0. 2 planted. Report in verify/mutation/ui-postcondition.txt	killed 2 of 2
+2026-12-29T14:43:52Z	ui-invariant	mutate	702fe70	d0aa279a36646b4c	killed 2, survived 0, invalid 0. 2 planted. Report in verify/mutation/ui-invariant.txt	killed 2 of 2
+2026-12-29T14:43:59Z	ui-liveness	mutate	702fe70	d0aa279a36646b4c	killed 2, survived 0, invalid 0. 2 planted. Report in verify/mutation/ui-liveness.txt	killed 2 of 2
+2026-12-29T14:44:10Z	ui-system	mutate	702fe70	d0aa279a36646b4c	killed 4, survived 0, invalid 0. 4 planted. Report in verify/mutation/ui-system.txt	killed 4 of 4
+2026-12-29T14:44:11Z	ui-state	sync	702fe70	d0aa279a36646b4c	Reviewed 5bec5fb and b903134. A changed log withdraws the old calculation until coverage and totals are renewed.	holds
+2026-12-29T14:44:11Z	ui-transition	sync	702fe70	d0aa279a36646b4c	Reviewed 5bec5fb and b903134. A changed log withdraws the old calculation until coverage and totals are renewed.	holds
+2026-12-29T14:44:11Z	ui-precondition	sync	702fe70	d0aa279a36646b4c	Reviewed 5bec5fb and b903134. A changed log withdraws the old calculation until coverage and totals are renewed.	holds
+2026-12-29T14:44:11Z	ui-postcondition	sync	702fe70	d0aa279a36646b4c	Reviewed 5bec5fb and b903134. A changed log withdraws the old calculation until coverage and totals are renewed.	holds
+2026-12-29T14:44:11Z	ui-invariant	sync	702fe70	d0aa279a36646b4c	Reviewed 5bec5fb and b903134. A changed log withdraws the old calculation until coverage and totals are renewed.	holds
+2026-12-29T14:44:12Z	ui-liveness	sync	702fe70	d0aa279a36646b4c	Reviewed 5bec5fb and b903134. A changed log withdraws the old calculation until coverage and totals are renewed.	holds
+2026-12-29T14:44:12Z	ui-system	sync	702fe70	d0aa279a36646b4c	Reviewed 5bec5fb and b903134. A changed log withdraws the old calculation until coverage and totals are renewed.	holds
