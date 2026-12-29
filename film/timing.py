@@ -11,12 +11,54 @@ from math import expm1
 
 FPS = 30
 FRAMES = 8 * FPS
-LANDING = 56
+ACCENT = 56
+LANDING = ACCENT  # The first three cuts share toe contact on the accent.
+CAPTURE_LANDING = 84
+SLOW_RATE = .16
+RAMP_FRAMES = 8
+ORIGINALS = ("impact", "matchcut", "ink")
 CUTS = {
     "impact": (40, 92, 184),
     "matchcut": (36, 96, 185),
     "ink": (42, 90, 182),
+    "capture": (22, 112, 185),
 }
+
+
+def landing(study):
+    return CAPTURE_LANDING if study == "capture" else LANDING
+
+
+def markers(study):
+    # MotionMaxxing only sees actual edits. The extra markers in Blender let
+    # the editor jump to the lens reflection and the later physical contact.
+    frames = [0, *CUTS[study]]
+    if study == "capture":
+        frames.extend((ACCENT, CAPTURE_LANDING))
+    return sorted(frames)
+
+
+def flight_time(f):
+    """Source pose time for Capture. The camera and the mix keep wall time."""
+    if f >= CAPTURE_LANDING:
+        # A floating-point Blender property must stay floating point even
+        # when the recovered motion advances by exactly one frame.
+        return float(LANDING + f - CAPTURE_LANDING)
+    # Integrate a cubic smoothstep in velocity, keeping both position and
+    # velocity continuous at the joins. The middle span advances at 16%.
+    def integral(start):
+        x = f - start
+        if x <= 0:
+            return 0
+        if x >= RAMP_FRAMES:
+            return x - RAMP_FRAMES/2
+        t = x / RAMP_FRAMES
+        return RAMP_FRAMES * t**3 * (1 - .5*t)
+
+    lost = (1-SLOW_RATE) * (integral(ACCENT-RAMP_FRAMES)
+                            - integral(CAPTURE_LANDING-RAMP_FRAMES))
+    # The existing rig expects its compression and recovery to start at 56.
+    return f - lost - SLOW_RATE * (CAPTURE_LANDING - ACCENT)
 
 
 def shot(study, f):

@@ -11,7 +11,7 @@ import subprocess
 
 import numpy as np
 
-from timing import CUTS, FPS, FRAMES, LANDING
+from timing import ACCENT, CUTS, FPS, FRAMES, ORIGINALS
 
 
 RATE = 12000
@@ -50,10 +50,10 @@ def candidates(samples):
 
     onsets = accents(samples)
     start = np.arange(blocks - length + 1)
-    hit = start + LANDING * STEPS
+    hit = start + ACCENT * STEPS
     # Give secondary cuts one frame of leeway. Keep the hero hit exact.
     near = np.maximum.reduce([np.roll(onsets, i) for i in range(-STEPS, STEPS + 1)])
-    cuts = [offset for edit in CUTS.values() for offset in edit]
+    cuts = [offset for name in ORIGINALS for offset in CUTS[name]]
     support = np.mean([near[start + offset * STEPS] for offset in cuts], axis=0)
 
     # Prefer a lift out of a quieter phrase and avoid nearly silent tails.
@@ -94,7 +94,7 @@ def main():
     except ValueError as exc:
         parser.error(str(exc))
     for n, start in enumerate(starts, 1):
-        print(f"Option {n}   --start {start:.6f}   landing at source {start + LANDING/FPS:.6f} s")
+        print(f"Option {n}   --start {start:.6f}   accent at source {start + ACCENT/FPS:.6f} s")
 
 
 if __name__ == "__main__":

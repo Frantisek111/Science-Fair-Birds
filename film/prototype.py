@@ -15,14 +15,14 @@ import tempfile
 import bpy
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from timing import CUTS, FPS, FRAMES, LANDING
+from timing import ACCENT, CUTS, FPS, FRAMES, RAMP_FRAMES, landing, markers
 
 
 def prepare(scene, study, portrait, samples):
     if (scene.frame_start, scene.frame_end, scene.render.fps, scene.render.fps_base) != (
             1, FRAMES, FPS, 1):
         raise ValueError("Check project duration and frame rate before rendering")
-    if sorted(m.frame - 1 for m in scene.timeline_markers) != [0, *CUTS[study]]:
+    if sorted(m.frame - 1 for m in scene.timeline_markers) != markers(study):
         raise ValueError("The scene markers disagree with the chosen edit")
     if "09 | Lyrics" not in scene.collection.children:
         raise ValueError("Open the local project built with the checked captions")
@@ -56,7 +56,7 @@ def prepare(scene, study, portrait, samples):
 def render_frames(scene, study, folder):
     # The camera travels between two sets in a single frame. A centred
     # shutter must never sample that jump. Keep the toes sharp on contact.
-    sharp = {0, LANDING, FRAMES - 1}
+    sharp = {0, ACCENT, landing(study), FRAMES - 1}
     for cut in CUTS[study]:
         sharp.update((cut - 1, cut))
     folder.mkdir(parents=True, exist_ok=True)
@@ -66,6 +66,11 @@ def render_frames(scene, study, folder):
         if png.is_file():
             continue
         scene.frame_set(f + 1)
+        if study == "capture":
+            # Shorten exposure as the wing comes up, then return to the
+            # regular shutter by touchdown. No time stretching of the movie.
+            ramp = max(0, min(1, 1 + (f-ACCENT)/RAMP_FRAMES, (landing(study)-f)/RAMP_FRAMES))
+            scene.render.motion_blur_shutter = .28 - .15*ramp
         scene.render.use_motion_blur = f not in sharp
         scene.render.filepath = str(pending)
         if "FINISHED" not in bpy.ops.render.render(write_still=True):
