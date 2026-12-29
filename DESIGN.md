@@ -80,6 +80,8 @@ At 844 × 390 the portrait layout left most of the bird below the navigation. Th
 
 On small screens, follow a prediction all the way to the example. Choose 23:00 and compare it with 07:00. Before following the exercise link, the visitor should see whether any full days have been recorded and see both intervals. Open the example and look for the three clips and 09:01 switch above the navigation. Putting the longer explanation first used to hide the very thing the visitor asked to see.
 
+Each bar occupies one of 24 equal hours. Centre each clock label on the boundary where that hour begins. The tick at 24 marks the right edge of the final interval, so a 23:00 pick falls just before it. Use the same boundaries in the journal and the class presentation.
+
 Inspect the picture behind individual clock numbers. A long tick crossed the edge of 04 in the Czech view even though all solid pairs passed. Shorter ticks leave room for enlarged numbers. The bright morning landscape also reached 4.48 to 1 under part of 08. The compact dial now extends the shaded area beneath the inner edge of the numerals. Check again if the artwork, type, SVG radius or phone crop changes.
 
 ## Interaction
