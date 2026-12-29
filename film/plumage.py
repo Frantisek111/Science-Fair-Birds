@@ -1,8 +1,10 @@
 """A continuous blue tit coat, fitted to the pivots in bird.make and shots.pose."""
-from math import cos, sin, tau
+from bisect import bisect_right
+from math import cos, pi, sin
+from random import Random
 
 from mathutils import Matrix, Vector
-from world import angles, bpy, paint, rgb, surface
+from world import angles, bpy, mesh, paint, rgb, strand
 
 
 _NECK = Vector((.48, 0, .287))
@@ -34,7 +36,7 @@ def _sections():
         for j in range(7):
             t = j/7
             yield b + .5*t*((c-a) + t*((2*a-5*b+4*c-d) + t*(3*(b-c)+d-a)))
-    yield _PROFILE[-1]
+    yield Vector(_PROFILE[-1])
 
 
 def _smooth(lo, hi, value):
@@ -76,8 +78,9 @@ def _markings(x, y, z):
     return body.lerp(face, _smooth(-.012, .012, collar))
 
 
-def _down():
-    mat = paint("Contour down", "ffffff", rough=.55, texture=1)
+def _fibres(name, rough, relief):
+    """One paint graph per finish. Each surface supplies its own grain and tint."""
+    mat = paint(name, "ffffff", rough=rough, texture=1)
     tree = mat.node_tree
     nodes = {node.bl_idname: node for node in tree.nodes}
     noise = nodes["ShaderNodeTexNoise"]
@@ -87,7 +90,7 @@ def _down():
     tree.links.new(coords.outputs["Vector"], noise.inputs["Vector"])
     noise.inputs["Detail"].default_value = 2.2
     noise.inputs["Roughness"].default_value = .46
-    nodes["ShaderNodeBump"].inputs["Distance"].default_value = .006
+    nodes["ShaderNodeBump"].inputs["Distance"].default_value = relief
 
     ramp = nodes["ShaderNodeValToRGB"]
     for stop, gain in zip(ramp.color_ramp.elements, (.77, 1.12)):
@@ -102,35 +105,85 @@ def _down():
     tree.links.new(tint.outputs["Color"], mix.inputs[0])
     tree.links.new(ramp.outputs[0], mix.inputs[1])
     tree.links.new(mix.outputs[0], nodes["ShaderNodeBsdfPrincipled"].inputs["Base Color"])
+    return mat
+
+
+def _attributes(data, grain, tint):
+    attr = data.attributes.new(name=_FLOW, type='FLOAT_VECTOR', domain='POINT')
+    attr.data.foreach_set("vector", grain)
+    attr = data.attributes.new(name=_TINT, type='FLOAT_COLOR', domain='POINT')
+    attr.data.foreach_set("color", tint)
+
+
+def _shell(rows, count):
+    """Join consecutive cross sections and close the two ends."""
+    faces = []
+    end = (rows-1)*count
+    for base in range(0, end, count):
+        for j in range(count):
+            p, q = base+j, base+(j+1) % count
+            faces.append((p, q, q+count, p+count))
+    faces.extend((tuple(reversed(range(count))), tuple(range(end, end+count))))
+    return faces
+
+
+def _wisps(sections, point, faces):
+    # Short, cambered vanes only where rim light grazes the outline. Their
+    # buried roots and tapered tips use the coat's own coordinates and hook.
+    rng = Random(9348)
+    xs = [p.x for p in sections]
+    for count, axis, lo, hi in ((125, pi/2, .15, .71), (165, -pi/2, -.55, .54)):
+        for i in range(count):
+            start = lo + (hi-lo)*(i+rng.random())/count
+            angle = axis + rng.uniform(-.49, .49)
+            sweep = rng.uniform(-.085, .085)
+            length = rng.uniform(.048, .098)
+            width = rng.uniform(.005, .011)
+            height = rng.uniform(.003, .010)
+            shade = rng.uniform(.94, 1.06)
+            for j in range(5):
+                t = j/4
+                x = start - length*t
+                k = bisect_right(xs, x)
+                u = (x-xs[k-1])/(xs[k]-xs[k-1])
+                section = sections[k-1].lerp(sections[k], u)
+                half = width*(.04 + (1-t)**.70)
+                lift = -.004 + .005*_smooth(0, .48, t) + height*t
+                for side in (-1, 0, 1):
+                    a = angle + sweep*t*t + side*half/section.w
+                    idx = point(section, a, lift + (.18*half if side == 0 else 0), shade)
+                    if j and side != -1:
+                        faces.append((idx-4, idx-1, idx, idx-3))
 
 
 def _coat(b):
-    rings, tint, grain, weights = [], [], [], {}
+    vertices, tint, grain, weights = [], [], [], {}
+    sections = list(_sections())
     steps = angles(144)
-    for x, top, bottom, breadth in _sections():
-        ring = []
-        radius = (top-bottom)*.5
-        # A circular texture field keeps the down continuous across the seam.
-        # Tiny cheek feathers lengthen over the nape and across the flank.
-        freq = (19 + 5*_smooth(.03, .44, x))*_smooth(.005, .205, breadth)
-        for a in steps:
-            y = breadth*cos(a)
-            z = bottom + radius*(1+sin(a))
-            tint.extend((*_markings(x, y, z), 1))
-            flow = a + .42*cos(a)*max(0, x-.25)
-            grain.extend((x*(9+3*x), freq*cos(flow), freq*sin(flow)))
-            weight = round(_smooth(-.085, .76, x+.85*z), 3)
-            if weight:
-                weights.setdefault(weight, []).append(len(rings)*len(steps)+len(ring))
-            ring.append((x, y, z))
-        rings.append(ring)
 
-    _down()
-    coat = surface("Nape to rump", rings, "Contour down", b.body)
-    attr = coat.data.attributes.new(name=_FLOW, type='FLOAT_VECTOR', domain='POINT')
-    attr.data.foreach_set("vector", grain)
-    attr = coat.data.attributes.new(name=_TINT, type='FLOAT_COLOR', domain='POINT')
-    attr.data.foreach_set("color", tint)
+    def point(section, a, lift=0, shade=1):
+        x, top, bottom, breadth = section
+        y = (breadth+lift)*cos(a)
+        z = (top+bottom)*.5 + ((top-bottom)*.5+lift)*sin(a)
+        tint.extend((*(_markings(x, y, z)*shade), 1))
+        # A circular texture field keeps the down continuous across the seam.
+        freq = (19 + 5*_smooth(.03, .44, x))*_smooth(.005, .205, breadth)
+        flow = a + .42*cos(a)*max(0, x-.25)
+        grain.extend((x*(9+3*x), freq*cos(flow), freq*sin(flow)))
+        weight = round(_smooth(-.085, .76, x+.85*z), 3)
+        if weight:
+            weights.setdefault(weight, []).append(len(vertices))
+        vertices.append((x, y, z))
+        return len(vertices)-1
+
+    for section in sections:
+        for a in steps:
+            point(section, a)
+    faces = _shell(len(sections), len(steps))
+    _wisps(sections, point, faces)
+    _fibres("Contour down", .55, .006)
+    coat = mesh("Nape to rump", vertices, faces, "Contour down", b.body)
+    _attributes(coat.data, grain, tint)
 
     # A common parent cancels the phone's non-uniform scale. Only the face
     # follows the neck fully, leaving the shoulders free for the wing rig.
@@ -144,7 +197,41 @@ def _coat(b):
     return coat
 
 
-def _face(b):
+def _wing_barbs(b):
+    """Fan the grain out from each shaft in the existing feather's own space."""
+    satin = _fibres("Flight vanes", .46, .0045)
+    for elbow, wrist, _ in b.wings:
+        for index, feather in enumerate((*elbow.children, *wrist.children)):
+            # bird.feather has 15 cambered sections of ten points. Skip the
+            # shoulder oval, empty pivots and any already shaded linked data.
+            if feather.type != "MESH":
+                continue
+            data = feather.data
+            if len(data.vertices) != 150 or _FLOW in data.attributes:
+                continue
+            color = data.materials[0].diffuse_color[:3]
+            grain, tint = [], []
+            for row in range(15):
+                u = row/14
+                right = data.vertices[row*10].co.x
+                left = data.vertices[row*10+5].co.x
+                span = max(right-left, .0001)
+                shaft = left + .54*span
+                for j in range(10):
+                    p = data.vertices[row*10+j].co
+                    offset = p.x-shaft
+                    barb = p.y - abs(offset)*(.68+.24*u)
+                    grain.extend((offset*11, barb*48, index*.71))
+                    edge = abs(offset)/span
+                    gain = .92 + .12*_smooth(0, .60, u) + .09*_smooth(.35, .50, edge)
+                    tint.extend((*[c*gain for c in color], 1))
+            _attributes(data, grain, tint)
+            data.materials[0] = satin
+
+
+def _eyes(b):
+    paint("Iris reflection", "846446", rough=.32, glow=.10)
+    rim = paint("Orbital velvet", "142133", rough=.56)
     for eye in b.eyes:
         side = 1 if eye.location.y > 0 else -1
         # Seat a shallow orbital rim on the angled cheek. The parent still
@@ -153,25 +240,60 @@ def _face(b):
             name = child.name.partition(".")[0]
             child.rotation_euler = (side*.18, 0, -side*.48)
             if name == "Orbital ring":
+                child.data.materials[0] = rim
                 child.scale = (.65, .33, .64)
             elif name == "Onyx":
                 child.location = (.004, side*.007, .001)
                 child.scale = (.66, .48, .64)
+                # A slim warm reflection on the lower iris, in corneal space.
+                arc = [-2.84 + .21*j for j in range(12)]
+                strand("Iris crescent", [(.066*cos(a), side*.0325, .066*sin(a))
+                                         for a in arc], .0024, "Iris reflection", child,
+                       [.10 + .9*sin(pi*j/11) for j in range(12)])
             elif name == "Sky reflection":
                 child.location = (.026, side*.024, .019)
-                child.scale = (.54, .58, .54)
+                child.scale = (.60, .58, .52)
 
-    # Reshape the existing two hinged mandibles. Flat meeting edges, a
-    # higher upper ridge and a shared slight downturn keep the tip fine.
+
+def _bill(b):
+    # Keep both animated hinges. The nares are shallow, dark recesses in
+    # the upper surface and the lighter cutting edges meet along flat faces.
+    horn = _fibres("Striated horn", .36, .0013)
+    edge = Vector(rgb("a28a69"))
+    rows, cols = 38, 33
+    faces = _shell(rows, cols)
     for side, part in zip((1, -1), b.bill):
-        for v in part.data.vertices:
-            u = min(1, v.co.x/.25)
-            a = tau*(v.index % 20)/20
+        vertices, grain, tint = [], [], []
+        base = Vector(rgb("303a49" if side > 0 else "625b54"))
+        for i in range(rows):
+            u = i/(rows-1)
             taper = (1-u)**.84
-            height = (.059 if side > 0 else .039)*taper + .002
-            z = side*(.001 + height*max(0, side*sin(a))) - .011*u*u
-            v.co = (.219*u, (.070*taper+.002)*cos(a), z)
-        part.data.update()
+            height = (.064 if side > 0 else .040)*taper + .002
+            for j in range(cols):
+                a = pi*j/(cols-1)
+                h = sin(a)
+                tone = base.lerp(edge, .60*_smooth(.22, 0, h)*(1-u))
+                depth = 1
+                if side > 0:
+                    r = ((u-.37)/.080)**2 + ((h-.57+.35*(u-.37))/.17)**2
+                    pit = _smooth(1.1, .30, r)
+                    lip = _smooth(.77, 0, abs(r-1.28))
+                    depth += .038*lip - .16*pit
+                    tone = tone.lerp(edge, .16*lip).lerp(_INK, pit)
+                y = side*(.070*taper+.002)*cos(a)*depth
+                z = side*(.001 + height*h*depth) - .011*u*u
+                vertices.append((.219*u, y, z))
+                grain.extend((u*2.7, cos(a)*6, h*5))
+                tint.extend((*tone, 1))
+        data = part.data
+        data.clear_geometry()
+        data.from_pydata(vertices, [], faces)
+        smooth = ([True]*(cols-1) + [False])*(rows-1) + [False, False]
+        data.polygons.foreach_set('use_smooth', smooth)
+        data.materials.clear()
+        data.materials.append(horn)
+        _attributes(data, grain, tint)
+        data.update()
 
 
 def detail(b):
@@ -179,7 +301,9 @@ def detail(b):
     if hasattr(b, "coat"):
         return
     b.coat = _coat(b)
-    _face(b)
+    _wing_barbs(b)
+    _eyes(b)
+    _bill(b)
     for parent, patches in ((b.body, {"Lemon down", "Mantle", "Breast plumage"}),
                             (b.head, {"Cheek and crown"})):
         for obj in tuple(parent.children):
