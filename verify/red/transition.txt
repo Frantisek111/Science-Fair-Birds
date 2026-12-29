@@ -1,0 +1,31 @@
+# made by 100x verify mutate
+# command: node verify/visits.mjs transition
+# defect: docs/analysis.js:69 edit: Require two missing minutes instead of one.
+# exit: 1
+# digest: 0fd29b217775c095
+FAIL  transition. a planted defect made the check fail at docs/analysis.js:69: edit: Require two missing minutes instead of one. (exit 1)
+FAIL  transition mask 1. transition to mask 5
++ actual - expected
+... Skipped lines
+
+  [
+    [
+      0,
+      0,
+      0,
+...
+      1,
+-     1,
+      0,
+      0,
+      0,
+      0,
+      0,
+...
+      0,
++     0
+    ],
+    [
+      0,
+      0,
+      0,

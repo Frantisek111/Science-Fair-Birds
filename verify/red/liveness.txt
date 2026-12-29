@@ -1,0 +1,44 @@
+# made by 100x verify mutate
+# command: node verify/visits.mjs liveness
+# defect: docs/analysis.js:138 edit: Drop the first day on snapshot export.
+# exit: 1
+# digest: c8dd9ef66a5e9ace
+FAIL  liveness. a planted defect made the check fail at docs/analysis.js:138: edit: Drop the first day on snapshot export. (exit 1)
+FAIL  liveness mask 0. Expected values to be strictly deep-equal:
++ actual - expected
+... Skipped lines
+
+  [
+    [
+      0,
+      0,
+      0,
+...
+    ],
+-   [
+-     0,
+-     0,
+-     0,
+-     0,
+-     0,
+-     0,
+-     0,
+-     0,
+-     0,
+-     0,
+-     0,
+-     0,
+-     0,
+-     0,
+-     0,
+-     0,
+-     0,
+-     0,
+-     0,
+-     0,
+-     0,
+-     0,
+-     0,
+-     0
+-   ]
+  ]

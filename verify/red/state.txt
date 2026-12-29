@@ -1,0 +1,9 @@
+# made by 100x verify mutate
+# command: node verify/visits.mjs state
+# defect: docs/analysis.js:65 edit: Count a quiet day as a recorded minute.
+# exit: 1
+# digest: 32bfa4e40f386697
+FAIL  state. a planted defect made the check fail at docs/analysis.js:65: edit: Count a quiet day as a recorded minute. (exit 1)
+FAIL  state mask 0. Expected values to be strictly equal:
+
+3 !== 0

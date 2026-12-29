@@ -6,3 +6,17 @@ ts	id	event	commit	hash	note	result
 2026-12-29T13:15:22Z	invariant	add	4d1b630	48af82ec8603b18c	Reordering or duplicating minutes preserves the report. A quiet day changes exposure but contributes no lead.	unchecked
 2026-12-29T13:15:22Z	liveness	add	4d1b630	48af82ec8603b18c	Each finite clip pattern in the model reaches a complete report and can be reopened through its anonymous snapshot.	unchecked
 2026-12-29T13:15:22Z	system	add	4d1b630	48af82ec8603b18c	The public snapshot and both CSV exports agree with the minute grid and expose no original log fields.	unchecked
+2026-12-29T13:18:59Z	state	run	2f9f184	48af82ec8603b18c	exit 0, 0.2 s	holds
+2026-12-29T13:18:59Z	transition	run	2f9f184	48af82ec8603b18c	exit 0, 0.2 s	holds
+2026-12-29T13:19:00Z	precondition	run	2f9f184	48af82ec8603b18c	exit 0, 0.2 s	holds
+2026-12-29T13:19:00Z	postcondition	run	2f9f184	48af82ec8603b18c	exit 0, 0.2 s	holds
+2026-12-29T13:19:00Z	invariant	run	2f9f184	48af82ec8603b18c	exit 0, 0.2 s	holds
+2026-12-29T13:19:00Z	liveness	run	2f9f184	48af82ec8603b18c	exit 0, 0.2 s	holds
+2026-12-29T13:19:00Z	system	run	2f9f184	48af82ec8603b18c	exit 0, 0.2 s	holds
+2026-12-29T13:19:01Z	state	mutate	2f9f184	48af82ec8603b18c	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/state.txt	killed 1 of 1
+2026-12-29T13:19:02Z	transition	mutate	2f9f184	48af82ec8603b18c	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/transition.txt	killed 1 of 1
+2026-12-29T13:19:03Z	precondition	mutate	2f9f184	48af82ec8603b18c	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/precondition.txt	killed 1 of 1
+2026-12-29T13:19:04Z	postcondition	mutate	2f9f184	48af82ec8603b18c	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/postcondition.txt	killed 1 of 1
+2026-12-29T13:19:04Z	invariant	mutate	2f9f184	48af82ec8603b18c	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/invariant.txt	killed 1 of 1
+2026-12-29T13:19:05Z	liveness	mutate	2f9f184	48af82ec8603b18c	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/liveness.txt	killed 1 of 1
+2026-12-29T13:19:06Z	system	mutate	2f9f184	48af82ec8603b18c	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/system.txt	killed 1 of 1
