@@ -29,12 +29,12 @@ async function start(touch = false) {
   return page;
 }
 
-async function enter(page) {
+async function enter(page, log = fixture, total = '2') {
   await page.click('#open-log');
-  await page.fill('#entries', fixture);
+  await page.fill('#entries', log);
   await page.check('#complete');
   await page.click(submit);
-  assert.equal(await page.textContent('#total'), '2');
+  assert.equal(await page.textContent('#total'), total);
 }
 
 async function contents(page, button) {
@@ -151,11 +151,14 @@ const scenarios = {
 
   async liveness() {
     const page = await start();
-    await enter(page);
+    await enter(page, '2027-02-01 12:00', '1');
+    assert.match(await page.textContent('#comparison'), /averaged 1 visit per day/);
+    assert.match(await page.textContent('#finding'), /1 visit in an hour/);
     await page.click('#present');
     await page.click('#cast-vote');
     await page.click('[aria-controls=evidence-scene]');
     await page.click('#reveal-local');
+    assert.match(await page.textContent('#evidence-main'), /1 visit per hour/);
     await closeRound(page);
     await page.click('#present');
     assert.equal(await page.textContent('#vote-count'), '0 votes', 'New round starts empty');
@@ -163,7 +166,7 @@ const scenarios = {
     assert.equal(await page.isVisible('#reveal-local'), true, 'Ask again before showing results');
     await page.click('#end-show');
     await page.waitForFunction(() => document.activeElement.id === 'present');
-    assert.equal(await page.textContent('#total'), '2');
+    assert.equal(await page.textContent('#total'), '1');
   },
 
   async system() {
