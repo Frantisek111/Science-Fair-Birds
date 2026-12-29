@@ -10,7 +10,9 @@ SAMPLES = RATE // FPS
 SIZE = (3840, 1608)
 LENGTH = 110
 TITLE = "THE HIDDEN HOURS"
-QUESTION = "At what time of day do birds visit the feeder most frequently?"
+QUESTION = "At what time of day do birds visit a bird feeder most frequently?"
+# Shot 12 uses the shorter question specified for the return to this feeder.
+END_QUESTION = "At what time of day do birds visit the feeder most frequently?"
 AUTHOR = "František Bajgar"
 OUTDOOR = {"01", "02", "03", "04", "05", "06", "07", "10a", "10c", "10e", "10f", "12"}
 BIRD = OUTDOOR - {"01", "02", "10f"}
