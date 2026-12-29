@@ -25,3 +25,9 @@ __pycache__/
 *.mov
 *.mkv
 *.webm
+*.lrc
+*.srt
+*.vtt
+*captions*.json
+*lyrics*.json
+/film/speech/
