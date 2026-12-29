@@ -39,6 +39,7 @@
 
   // One invented clip, evaluated once. Going backwards only changes what is visible.
   const clip = stamp.dateTime;
+  startSlot.textContent = clip;
   const example = window.Daybreak.analyse('2000-01-01 ' + clip);
   const hour = example.peaks[0];
   const body = log.querySelector('tbody');
@@ -78,7 +79,7 @@
     }
   }
 
-  // The atlases contain 64 distinct Blender poses. Only one 512px tile is drawn.
+  // The 64 Blender frames end with a five-frame hold. Only one 512px tile is drawn.
   const canvas = bird.querySelector('canvas');
   const still = bird.querySelector('img');
   const ctx = canvas.getContext('2d');
@@ -196,12 +197,13 @@
     painted(phone, ease(p, .493, .59) * device);
     phone.style.transform = shift(phoneX, phoneY);
     check.style.opacity = confirmation;
+    startSlot.style.opacity = ease(p, .762, .816);
     painted(log, ease(p, pair ? .726 : .775, .845));
     log.style.transform = shift(tableX, tableY);
     log.toggleAttribute('data-counted', p >= .87);
     log.setAttribute('aria-hidden', String(p < .87));
 
-    // Grow the 16:9 exposure around the actual lens, then fit that exact
+    // Grow the exposure around the actual lens, then fit that exact
     // image to the alert slot. No second photo or independent clock appears.
     const fx = mix(mix(cx - size * .0024, cx, appear), phoneX + screen.x, deliver);
     const fy = mix(mix(cy + size * .2033, cy, appear), phoneY + screen.y, deliver);

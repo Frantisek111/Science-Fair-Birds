@@ -98,7 +98,9 @@ End the round with **Finish**. When the audience has voted, confirm that you wan
 
 ### A demonstration for one visitor
 
-Before revealing my prediction, ask a visitor to pick an hour. They can tap a number, drag the gold marker or use the arrow keys. The sky illustrates their choice. The camera did not measure that light.
+Start at **Feeder**. Scroll until the blue tit lands. Tell the visitor, “This is an illustration. Imagine this is the first clip of the morning.” Pause on the phone and ask, “If the video starts at 08:59 but I open the alert at 09:01, which hour gets the visit?” Scroll once more. The first clip starts before nine, so the 08:00–09:00 row gets one mark. At my real feeder I check the start time in Moments. An alert might arrive late or be missing.
+
+Choose **Pick an hour** or use **Clock** to skip the story. Before revealing my prediction, ask a visitor to pick an hour. They can tap a number, drag the gold marker or use the arrow keys. The sky illustrates their choice. The camera did not measure that light.
 
 The dial starts at noon. Moving it leaves my original 07:00 prediction and all observations unchanged. On a phone, use the links at the bottom. Choose **Data** for the observations or **Count** to practise.
 

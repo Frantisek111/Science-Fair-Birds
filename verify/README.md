@@ -36,6 +36,14 @@ The system check dispatches a cancelable `beforeunload` event to check when the 
 
 The same check corrects a calculated two-visit log by adding 09:01, then closes the editor with Escape. The old tables, dial average and classroom results must disappear. Both report downloads stay disabled. When you reopen the form, the correction is still there and the coverage box is unchecked. Confirm coverage and calculate again. The corrected report and both exports should contain one visit.
 
+## Following one visit through the opening
+
+On the same Windows checkout, run `node verify/arrival.mjs`. In a wide offline Chromium window the check follows the moving bird and measures contact with the rail. It follows the camera frame to its slot in the phone and the time into the middle row of the example table. It rewinds and replays the visit. The expected rows contain zero, one and zero visits.
+
+The second pass uses Czech, touch, dark mode and reduced motion at 320 × 568. The visitor can move through the stills with Enter, Space or taps. The test switches to English, uses the shortcut to the clock and enters a two-visit fixture. Playing the story again must leave the input and hourly results untouched. Print mode hides the example. The public file is expected to start with zero days. Update this fixture check before adding real, approved results.
+
+Use `100x verify run arrival` to check the property, and `100x verify mutate arrival --edits verify/arrival-defects.json --jobs 1 --min 100` on a disposable checkout to exercise the [eight planted faults](arrival-defects.json). In a visual review also check that the bird faces the lens, the timestamp stays readable in flight, the caption fits on a short phone, and the check mark lands beside the visit count. Rectangle measurements alone cannot tell you these things.
+
 ## Checking the public file before sharing it
 
 Run `node verify/exhibit.mjs` after editing [observations.js](../docs/observations.js). A field the page never displays can still give away a date in the public source. The checker reads the assignment as data without running the script. Keep the optional header on its own line. Use JSON values with double-quoted strings. Field names may also be bare, as in the original file. Extra keys, duplicate fields and additional statements fail the check.
