@@ -63,7 +63,7 @@ def phone_model():
     return p
 
 
-def journal():
+def journal(species="Blue tit"):
     page = obj("Field notes",pos=(31.18,0,.08))
     page.rotation_euler.z = -.072
     slab(page,"Binding",(0,0,0),4.6,6,.17,.13,"Pine")
@@ -76,7 +76,8 @@ def journal():
     text(page,"Field notes", -1.72,2.273,.241,.453,"Ivory")
     text(page,"Species", -1.64,1.424,.241,.236,"Jade")
     text(page,"Visit", .555,1.424,.241,.236,"Jade")
-    text(page,"Blue tit", -1.64,.791,.241,.27,"Ivory")
+    # Keep the full label inside the left column, with the nib in the right.
+    text(page,species, -1.64,.791,.241,.236 if len(species)>10 else .27,"Ivory")
     for x in (-1.79,.29,1.799):
         box("Rule",(x,-.26,.24),(.012,4.08,.005),"Rule",page,bevel=0)
     for j in range(8):
@@ -98,7 +99,7 @@ def stylus(page):
     return pen
 
 
-def make():
+def make(species="Blue tit"):
     group("07 | Observation desk")
     for name,color in dict(Clay="cd825a",Nail="efa980",Knit="30505b",Paper="202932",
                            Rule="748587",Graphite="071118",
@@ -112,7 +113,7 @@ def make():
     paint("Haze","183f53",glow=.66)
     paint("Spruce","0b202e",glow=.47)
     box("Worktop",(30,0,-.17),(36,44,.34),"Desk")
-    page = journal()
+    page = journal(species)
     phone = phone_model()
     pen = stylus(page)
     points = [V((.744,.929,.25)),V((.946,.764,.25)),V((1.313,1.115,.25))]

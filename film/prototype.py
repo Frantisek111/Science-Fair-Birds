@@ -15,7 +15,7 @@ import tempfile
 import bpy
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from timing import ACCENT, CUTS, FPS, FRAMES, RAMP_FRAMES, landing, markers
+from timing import ACCENT, CUTS, FPS, FRAMES, RAMP_FRAMES, edit, landing, markers
 
 
 def prepare(scene, study, portrait, samples):
@@ -66,7 +66,7 @@ def render_frames(scene, study, folder):
         if png.is_file():
             continue
         scene.frame_set(f + 1)
-        if study == "capture":
+        if edit(study) == "capture":
             # Shorten exposure as the wing comes up, then return to the
             # regular shutter by touchdown. No time stretching of the movie.
             ramp = max(0, min(1, 1 + (f-ACCENT)/RAMP_FRAMES, (landing(study)-f)/RAMP_FRAMES))

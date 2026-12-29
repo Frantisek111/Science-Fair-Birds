@@ -23,17 +23,24 @@ CUTS = {
     "ink": (42, 90, 182),
     "capture": (22, 112, 185),
 }
+# Keep a separate output stem for the supplied robin. It performs the
+# same camera edit and stays aligned with both original Capture movies.
+CUTS["robin"] = CUTS["capture"]
+
+
+def edit(study):
+    return "capture" if study == "robin" else study
 
 
 def landing(study):
-    return CAPTURE_LANDING if study == "capture" else LANDING
+    return CAPTURE_LANDING if edit(study) == "capture" else LANDING
 
 
 def markers(study):
     # MotionMaxxing only sees actual edits. The extra markers in Blender let
     # the editor jump to the lens reflection and the later physical contact.
     frames = [0, *CUTS[study]]
-    if study == "capture":
+    if edit(study) == "capture":
         frames.extend((ACCENT, CAPTURE_LANDING))
     return sorted(frames)
 
