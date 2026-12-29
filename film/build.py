@@ -1,0 +1,55 @@
+"""Build a self-contained, scrubbable Daybreak study in Blender 5.1."""
+import argparse
+from pathlib import Path
+import sys
+import bpy
+
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+import bird
+import world
+import shots
+from timing import CUTS, FPS, FRAMES
+
+
+def build(study,out,portrait):
+    out.mkdir(exist_ok=True,parents=True)
+    s = bpy.context.scene
+    bpy.ops.object.select_all(action="SELECT")
+    bpy.ops.object.delete()
+    for c in list(bpy.data.collections):
+        bpy.data.collections.remove(c)
+    s.frame_start, s.frame_end = 1, FRAMES
+    s.render.fps = FPS
+    s.render.resolution_x, s.render.resolution_y = (1080,1920) if portrait else (1920,1080)
+    s.render.engine = "CYCLES"
+    s.cycles.samples = 12
+    s.cycles.use_denoising = True
+    s.cycles.max_bounces = 3
+    s.cycles.device = 'GPU'
+    s.view_settings.view_transform = "AgX"
+    s.view_settings.look = "AgX - Medium High Contrast"
+    s.render.filepath = "//frames/"+study+"_"
+    actor = bird.make()
+    prop = world.dial() if study=="clockwork" else world.feeder()
+    world.woods()
+    shots.bake(study,actor,prop,world.studio())
+    s.frame_set(113)
+    if portrait:
+        study += "-portrait"
+        s.render.filepath = "//frames/"+study+"_"
+    for screen in bpy.data.screens:
+        for area in screen.areas:
+            if area.type == "VIEW_3D":
+                area.spaces.active.region_3d.view_perspective = 'CAMERA'
+                area.spaces.active.overlay.show_overlays = False
+                area.spaces.active.shading.color_type = 'MATERIAL'
+    bpy.ops.wm.save_as_mainfile(filepath=str(out/(study+".blend")),compress=True)
+
+
+if __name__=="__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--study",choices=CUTS,required=True)
+    parser.add_argument("--portrait",action="store_true")
+    parser.add_argument("--out",type=Path,required=True)
+    args = parser.parse_args(sys.argv[sys.argv.index("--")+1:])
+    build(args.study,args.out.resolve(),args.portrait)
