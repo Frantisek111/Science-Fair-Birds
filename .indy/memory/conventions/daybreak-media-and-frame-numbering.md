@@ -3,8 +3,8 @@ kind: convention
 status: active
 paths: [film/timing.py, film/build.py, film/prototype.py, film/playback.py, film/remotion/Daybreak.tsx, film/robin.py, hidden_hours/edit.py, hidden_hours/assemble.py, hidden_hours/build.py, hidden_hours/score.py]
 author: Codex Mark
-task: 114
-updated: 2026-12-29T23:47:25.169Z
+task: 116
+updated: 2026-12-29T23:57:33.576Z
 ---
 
 # Daybreak media and frame numbering
