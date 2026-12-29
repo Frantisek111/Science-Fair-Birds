@@ -354,25 +354,32 @@ class Hand:
             self._measure_pad()
 
     def _measure_pad(self):
-        """Track the same subdivided skin vertex through every relative shape."""
-        def surface():
-            bpy.context.view_layer.update()
-            graph = bpy.context.evaluated_depsgraph_get()
-            return self.skin.evaluated_get(graph).data.vertices
-
+        """Seat the wrist from the lowest vertex of the pressed index pad."""
         press = self.controls["Pressure"]
         press.value = 1.
-        index = min((v for v in surface() if abs(v.co.x) < .20 and v.co.y > -.28),
-                    key=lambda v: v.co.z).index
+        bpy.context.view_layer.update()
+        graph = bpy.context.evaluated_depsgraph_get()
+        vertices = self.skin.evaluated_get(graph).data.vertices
+        pad = min((v for v in vertices if abs(v.co.x) < .20 and v.co.y > -.28),
+                  key=lambda v: v.co.z)
+        self.seat = pad.co.copy()
+        self.tip["Surface vertex"] = pad.index
         press.value = 0.
-        self.neutral = surface()[index].co.copy()
-        self.delta = {}
-        for name, key in self.controls.items():
-            key.value = 1.
-            self.delta[name] = surface()[index].co.copy() - self.neutral
-            key.value = 0.
-        self.seat = self.neutral + self.delta["Pressure"]
-        self.tip["Surface vertex"] = index
+
+    def bake_tip(self, scene, count):
+        """Read the actual posed pad after all gesture keys have been set."""
+        index = self.tip["Surface vertex"]
+        graph = bpy.context.evaluated_depsgraph_get()
+        samples = []
+        for frame in range(1, count+1):
+            scene.frame_set(frame)
+            # Skin and marker share a wrist parent. The skin has identity
+            # local transform, so the vertex is already in marker space.
+            skin = self.skin.evaluated_get(graph)
+            samples.append(skin.data.vertices[index].co.copy())
+        for frame, point in enumerate(samples, 1):
+            self.tip.location = point
+            self.tip.keyframe_insert(data_path="location", frame=frame)
 
     def pose(self, frame, location, rotation, weights, parent=None):
         self.root.location = location
@@ -382,13 +389,6 @@ class Hand:
         for key, weight in zip(self.controls.values(), weights):
             key.value = weight
             key.keyframe_insert(data_path="value", frame=frame)
-        if not self.left:
-            # Subdivision is linear in the vertex coordinates. Interpolating
-            # the measured positions also works between integer pictures.
-            self.tip.location = self.neutral + sum(
-                (self.delta[name]*key.value for name, key in self.controls.items()), V())
-            self.tip.keyframe_insert(data_path="location", frame=frame)
-
         # A wrist can hinge upward as the phone rises. Aim the forearm back
         # over the worktop independently, keeping the welt seated on the skin.
         wrist = location + rotation @ self.wrist
