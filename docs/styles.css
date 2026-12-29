@@ -873,7 +873,7 @@ form .actions { margin: 20px 0 12px }
   .chapter .text-button { padding-inline: 14px; font-size: .875rem; gap: 5px }
   .stats dd { font-size: 2.25rem }
   #planning { grid-template-areas: "title" "figure" "link" "copy"; gap: 16px }
-  #empty { margin-top: 6px; font-size: .9375rem; line-height: 1.35 }
+  #empty, #recalculate { margin-top: 6px; font-size: .9375rem; line-height: 1.35 }
   #empty span + span { display: none }
   .counting { grid-template-areas: "title" "figure" "copy"; gap: 20px; padding-top: 28px }
   #planning .text-link, .explanation > :first-child { margin-top: 0 }
