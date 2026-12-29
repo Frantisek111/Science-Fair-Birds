@@ -1,10 +1,10 @@
 """Outdoor photography before and after the approach and landing."""
-from math import cos, exp, pi, sin
+from math import atan, cos, exp, pi, sin, tan
 
 import bpy
 from mathutils import Vector as V
 
-from camera import BRANCH, FROST, LENS, _eye, ease, key
+from camera import ASPECT, BRANCH, FROST, LENS, _eye, ease, key
 from kinematics import SEED
 
 
@@ -36,9 +36,11 @@ def bamboo(cam, ctx, i, *unused):
     part, t = ctx.segment(i)
     if not part:
         u = .44*t+.56*ease(t, .02, 1)
-        p, aim = _orbit(_HOUSE, .65-.46*u, 24.7-1.6*u,
-                        5.6-3.85*u, 1.48-.65*u)
-        key(cam, i, p, aim, _HOUSE.lerp(LENS, u), 54+3*u, 6.7, -.012*(1-u))
+        # Travel just inside both orchard forks after the opening. The
+        # camera clears the second row before moving toward the lens.
+        p, aim = _orbit(_HOUSE, .71-.31*u, 20.25-1.35*u,
+                        4.52-3.08*u, 1.48-.65*u)
+        key(cam, i, p, aim, _HOUSE.lerp(LENS, u), 44+3*u, 6.7, -.012*(1-u))
     else:
         # A tangential look across the acrylic bay, then the lens. Sliding
         # across the faceboard moves the bright window along the front glass.
@@ -64,10 +66,51 @@ def _smooth(points, i, radius=5):
                V((0, 0, 0)))/sum(k for j, k in weights)
 
 
+def _sensor_gate(ctx, bird):
+    """Choose one field of view around the real toe, crown and wing extrema."""
+    import numpy as np
+    import robin
+
+    scene = bpy.context.scene
+    subjects = [o for o in bird.root.children_recursive
+                if o.type in {"MESH", "CURVE"} and not o.hide_render]
+    low, high, wide = float("inf"), -float("inf"), 0.
+    for i in range(ctx.cuts[0], ctx.event("capture")+1):
+        scene.frame_set(i+1)
+        graph = bpy.context.evaluated_depsgraph_get()
+        for obj in subjects:
+            posed = obj.evaluated_get(graph)
+            vertices = (robin.vertices(obj, graph) if obj.get("Imported robin")
+                        else np.asarray([tuple(v) for v in posed.bound_box]))
+            transform = np.asarray(posed.matrix_world)
+            relative = vertices @ transform[:3, :3].T + transform[:3, 3] - np.asarray(_SENSOR)
+            forward = -relative[:, 0]
+            if forward.min() <= .016:
+                raise ValueError("Check clearance between the robin and the sensor")
+            slope = relative[:, 2]/forward
+            low, high = min(low, float(slope.min())), max(high, float(slope.max()))
+            wide = max(wide, float((abs(relative[:, 1])/forward).max()))
+    # Bisect the angles, not the world heights. The head is closer to the
+    # feeder than the grip. Holding one gate avoids chasing the eye or claws.
+    tilt = .5*(atan(high)+atan(low))
+    depth = cos(tilt)+min(low*sin(tilt), high*sin(tilt))
+    slope = max(tan(.5*(atan(high)-atan(low)))/ASPECT, wide/depth)
+    focal = min(16.56, .441*36./slope)
+    aim = V((0., 0., _SENSOR.z+_SENSOR.x*tan(tilt)))
+    print("Fixed sensor aim height and final lens", round(aim.z, 4), round(focal, 4))
+    scene.frame_set(1)
+    return aim, focal
+
+
 def paths(ctx, bird, prop):
     """Sample landmarks independently of camera transforms and focus pulls."""
+    if ctx.id == "07":
+        return _sensor_gate(ctx, bird)
     if ctx.id != "06":
         return None
+    # The dipping cheek occupies the entire upper-left opening at the
+    # contact. Use the fixed tray-side gap for this complete macro angle.
+    ctx.type_box = lambda i: (.675, .674, .939, .917) if ctx.segment(i)[0] == 1 else None
     scene = bpy.context.scene
     optics, grasp = [], []
     for i in range(ctx.n):
@@ -103,7 +146,7 @@ def feed(cam, ctx, i, bird, points):
         key(cam, i, p, aim, focus, 96-9*t, 10.7-2.3*t, .009*(1-t))
 
 
-def record(cam, ctx, i, bird, _):
+def record(cam, ctx, i, bird, gate):
     part, t = ctx.segment(i)
     if part == 0:
         p, aim = _orbit(LENS, .76-.55*t, 3.04-1.46*t, .47-.39*t, .212*(1-t))
@@ -113,10 +156,11 @@ def record(cam, ctx, i, bird, _):
     # settles into a digital still. There is no flash or visible emitter.
     d = i-ctx.event("capture")
     lock = ease(d, -23, -4)
-    p, aim = _SENSOR, V((0., .016, .80))
+    p = _SENSOR
+    aim, focal = gate
     focus = _eye(bird, p)
     focus = p.lerp(focus, 1.23-.23*ease(t, .035, .24))
-    key(cam, i, p, aim, focus, 14.6+1.96*lock, 5.6+2.7*lock)
+    key(cam, i, p, aim, focus, focal*(.934+.066*lock), 5.6+2.7*lock)
 
 
 def visit(cam, ctx, i, bird, _):
@@ -149,9 +193,11 @@ def leave(cam, ctx, i, bird, _):
         # The distant bird clears the upper-left edge, leaving warm sky and
         # one side of the feeder in the wide shot while the title resolves.
         drift = .54*t+.46*ease(t, 0, 1)
-        p = V((-20., -25., 2.2)).lerp(V((-16., -20., 2.94)), drift)
-        aim = V((-8.4, 2., 4.9)).lerp(V((-6.15, 2.4, 4.56)), drift)
-        key(cam, i, p, aim, aim, 31.7+1.3*drift, 6.85)
+        # Clear the opening fork to the west and keep the last group of
+        # buds below the title. Focus between the lettering and the garden.
+        p = V((-10.56, -23.5, 5.5)).lerp(V((-8.46, -18.6, 5.6)), drift)
+        aim = V((-5.38, 2., 5.46)).lerp(V((-4.36, 2.7, 4.6)), drift)
+        key(cam, i, p, aim, p.lerp(aim, .81), 31.7+1.3*drift, 9.6)
 
 
 CAMERAS = {"01": garden, "02": bamboo, "03": watch, "06": feed, "07": record,

@@ -119,6 +119,8 @@ def _desk_frame(scene, ctx, i, desk):
 
 
 def _title(scene):
+    import spatial
+
     lines = sorted((o for o in scene.objects if "HH line" in o), key=lambda o: o["HH line"])
     check([o.data.body for o in lines] == [edit.TITLE, edit.END_QUESTION, edit.AUTHOR],
           "Closing title, question or credit differs from approved copy")
@@ -126,7 +128,9 @@ def _title(scene):
         check(not obj.hide_render and not obj.data.font.packed_file, "Check closing type")
         margin = min(_gate(scene, obj.matrix_world @ Vector(v), .05, obj.name)
                      for v in obj.bound_box)
-        print("Closing", obj.name, round(margin, 5))
+        graph = bpy.context.evaluated_depsgraph_get()
+        blocked = spatial._occlusion(scene, graph, obj.evaluated_get(graph), 128)
+        print("Closing", obj.name, round(margin, 5), "obstructions", blocked, "/ 128")
 
 
 def verify(scene, ctx, clean, rays=0, selected=None):
@@ -196,7 +200,7 @@ def verify(scene, ctx, clean, rays=0, selected=None):
             hull = scene.objects[scene["HH husk"]].matrix_world.translation
             grip = (upper.lerp(lower, .5)-hull).length
             width = (upper-lower).length
-            check(grip < .0003 and (hull-Vector(SEED)).length < .0003 and .015 < width < .115,
+            check(grip < .0003 and (hull-Vector(SEED)).length < .0003 and .075 < width < .113,
                   f"Check bill contact {grip:.5f} aperture {width:.4f}")
             print("Bite gap", round(grip, 6), "jaw width", round(width, 5),
                   "margin", round(_gate(scene, hull, .12, "Seed"), 4))
@@ -221,7 +225,7 @@ def verify(scene, ctx, clean, rays=0, selected=None):
                 if samples:
                     print("Voice coverage", json.dumps(entry), flush=True)
                 voice.append(entry)
-        if camera.full_bird(ctx, i):
+        if camera.full_bird(ctx, i) or (ctx.id == "07" and i >= ctx.cuts[0]):
             margin = .5-camera._extent(cam, subjects)*cam.data.lens/36
             check(math.isfinite(margin) and margin >= .047, f"Flight crop {margin:.3f} at {i}")
             gaps.append((margin, i))

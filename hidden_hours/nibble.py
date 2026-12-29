@@ -22,10 +22,14 @@ def _gape(actor, ctx):
     lower = _landmark(actor.rig, "Robin lower tip", "Head.Lowerpeck",
                       offset_mm=(0., 20.33, -.50))
     control = w.obj("Mandible | opening")
+    control.rotation_mode = 'XYZ'
     hinge = actor.rig.pose.bones["Head.Lowerpeck"].constraints.new("COPY_ROTATION")
     hinge.name = "Offset from the original jaw pose"
     hinge.target = control
-    hinge.owner_space = hinge.target_space = 'LOCAL'
+    # This control has no parent. Blender's local target conversion removes
+    # the object's own rotation. Read its keyed world angle into bone space.
+    hinge.target_space = 'WORLD'
+    hinge.owner_space = 'LOCAL'
     hinge.mix_mode = 'AFTER'
     for i in range(ctx.n):
         d = i - ctx.event("bite")
@@ -33,7 +37,8 @@ def _gape(actor, ctx):
         hold = move.step(d, -8, -3) - move.step(d, move.CRACK, move.CRACK+9)
         wide = move.pulse(d, -7, -3, 0)
         press = move.pulse(d, move.CRACK-6, move.CRACK, move.CRACK+4)
-        control.rotation_euler.x = .18*hold + .079*wide - .073*press
+        # A 20.33 mm jaw should hold the seed across its 6 mm diameter.
+        control.rotation_euler.x = .296*hold + .075*wide - .107*press
         flight._key(control, i+1, "rotation_euler")
     return lower
 
@@ -52,6 +57,9 @@ def prepare(actor, ctx, seed):
     scene = bpy.context.scene
     state.lower = _gape(actor, ctx)
     scene.frame_set(ctx.event("bite")+1)
+    span = (actor.bill.matrix_world.translation-state.lower.matrix_world.translation).length
+    if not .075 < span < .113:
+        raise ValueError(f"Check the lower bill hinge before fitting the grip ({span:.5f})")
     center = sum((x.matrix_world.translation for x in actor.sockets), V())*.5
     delta = _grasp(actor, state.lower) - center
     # The A2 action looks down over one shoulder. Pivot the torso as a unit,

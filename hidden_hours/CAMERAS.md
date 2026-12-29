@@ -27,6 +27,8 @@ $photo = Join-Path $assets '07\001034.png'
 
 Look at the raw still before using it. In MapV1 the marker is global picture 1034, local picture 125, Blender frame 126 in 07. The camera sits just outside the front lens. The last look holds on native source frame 48. There is no physical flash. The UI uses the clean full-size picture from this marked instant. Its recipe, dimensions, PNG structure and clock are checked on import. The actual photo, its hash and the model credit are in each interior project.
 
+The feeder stays fixed. The camera measures the angle from its lens to the highest and lowest vertices of the moving robin and its gripping feet, then bisects those angles. This protects the crown and foot at their different distances from the glass. Check the same silhouette on the unlettered still and on the version with foreground words. Use the same approved capture for every indoor build.
+
 ## Select the shots
 
 Copy the verified private `Proof\RobinWordsV1\Shots\04.blend` and `Proof\RobinV2\Shots\05.blend` to new names `04.blend` and `05.blend` in the empty version's Shots folder. Keep the originals. See [the final feather trial](WING-CHECK.md) for the eight changed positions. Render the entire selected 04 for each new revision. A fresh generic 04 build has the initial typography.
@@ -62,7 +64,7 @@ Numbers passed to the renderer are local offsets. Blender timeline markers are o
 
 ## What stays editable
 
-In 06 the lower bill has a local additive controller. The hock midpoint and both beak tips are measured from the supplied model at the bite. The upper carrier pivots around those hocks while both grips stay planted. Follow the striped husk through to the separate pieces on the tray in 07. The original source actions remain on the armature.
+In 06 the world rotation of the unparented control named Mandible | opening is applied in the lower bill's local axes. The hock midpoint and both beak tips are measured from the supplied model at the bite. The target opening is approximately 6 mm across the sunflower seed. The upper carrier pivots around those hocks while both grips stay planted. Follow the striped husk through to the separate pieces on the tray in 07. The original source actions remain on the armature.
 
 The laptop's screen, glass, return key and demonstration chart use [one coordinate system](INTERIOR.md). The camera moves back for an active vocal passage, leaving space above the screen. Every demonstration mark has an ID, an hour and a stack level. The inspector compares the records against the screen and checks actual fingertip proximity, panel margins and the handoff position. Inspect the displayed pixels too. Geometry alone cannot show whether a reflection, sleeve or foreground letter spoiled a shot.
 
