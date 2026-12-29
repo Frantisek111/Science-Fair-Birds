@@ -10,7 +10,7 @@ Distances follow the existing feeder. One metre spans 15 Blender units outdoors,
 
 ## One clock per file
 
-The lead supplies a [Shot](edit.py) context named `ctx` from the [selected map](TIMING.md). Local offset `i` is Blender frame `i+1`, global picture `ctx.start+i` and edit sample frame `2000*(ctx.start+i)` at 48 kHz. Add the source offset only when reading the recording. Every shot has its own file. Scrubbing directly to a frame must give the same pose as sequential playback.
+The [two-minute map](SCORE.md) defines a [Shot](edit.py) context named `ctx`. Local offset `i` is Blender frame `i+1`, global picture `ctx.start+i` and edit sample frame `2000*(ctx.start+i)` at 48 kHz. Add the 800-sample offset only when reading the recording. The timed words already use edit time. Every shot has its own file. Scrubbing directly to a frame must give the same pose as sequential playback.
 
 | Property | Meaning |
 |---|---|
@@ -27,7 +27,7 @@ The lead supplies a [Shot](edit.py) context named `ctx` from the [selected map](
 | `ctx.photo` | Local packed camera image for the phone or None before capture |
 | `ctx.data` | Validated private records and chart data. The lead supplies labels and the demonstration flag. |
 
-Chapter 10 is six short scenes. 10a shows a morning visit, 10b the phone, 10c a midday visit, 10d the laptop, 10e an afternoon visit and 10f the empty feeder at sunset. Use the same feeder framing for 10a, 10c and 10e. Chapter 12 begins perched and ends on the empty scene with the final card. All cue changes must propagate from the edit map. Read `ctx.n` for each duration.
+Chapter 10 is six short scenes. 10a shows a morning visit, 10b the phone, 10c a midday visit, 10d the laptop, 10e an afternoon visit and 10f the empty feeder at sunset. Match the rail position between visits and turn toward the open side of the eye in 10e. Chapter 12 begins perched and ends on the empty scene with the final card. All cue changes must propagate from the edit map. Read `ctx.n` for each duration.
 
 ## Exterior build order
 
@@ -62,18 +62,20 @@ During casting, call [robin_time.animate(ctx, rig)](robin_time.py) after import,
 
 Follow the nearest evaluated eye from the actual camera station. Smooth the dolly independently of the wingbeat. Measure the deformed skinned meshes, including feather cards, and the articulated feet when fitting the full silhouette. Target at least 5% clearance at every edge in 04 and after the wide cut in 05. The macro deliberately isolates the grip.
 
-| MapV1 cue | Local offset | Blender frame | Global picture | Pose and focus |
+| MapV2 cue | Local offset | Blender frame in shot | Global picture | Pose and focus |
 |---|---:|---:|---:|---|
-| 04 launch | 21 | 22 | 455 | Start 15. Feet release from the dipping branch. Track the eye. |
-| 04 last | 140 | 141 | 574 | Raised fan, Land 11, carrier at (−0.65, 0, 0.34). |
-| 05 first | 0 | 1 | 575 | Same Land 11 pose and carrier. Cut to the descending near foot. |
-| 05 contact | 73 | 74 | 648 | Land 16. Near pad reaches bamboo at `ctx.contact` with carrier at the origin. Transfer focus to the rail. |
-| 05 far pad | 75 | 76 | 650 | The far pad settles two pictures later. Check each contact independently of the original masked toes. |
-| 05 recovery | 101 | 102 | 676 | Land 37 joins idle. Restore full silhouette and near-eye focus. |
+| 04 launch | 21 | 22 | 489 | Start 15. Feet release from the dipping branch. Track the eye. |
+| 04 last | 140 | 141 | 608 | Raised fan, Land 11, carrier at (−0.65, 0, 0.34). |
+| 05 first | 0 | 1 | 609 | Same Land 11 pose and carrier. Cut to the descending near foot. |
+| 05 contact | 73 | 74 | 682 | Land 16. Near pad reaches bamboo at `ctx.contact` with carrier at the origin. Transfer focus to the rail. |
+| 05 far pad | 75 | 76 | 684 | The far pad settles two pictures later. Check each contact independently of the original masked toes. |
+| 05 recovery | 101 | 102 | 710 | Land 37 joins idle. Restore full silhouette and near-eye focus. |
+
+The [landing prototype](SCREENING.md) used [MapV1](TIMING.md). In that older edit the same first contact falls at picture 648. Both versions use sample 1,364,800 of the recording. The new start restores 34 pictures before launch and preserves the local rig timing.
 
 For 07, use the actual feeder viewpoint at `ctx.event("capture")` to save a clean robin image. Reuse it for the phone. Build 08, 09, 10b, 10d and 11 separately indoors with independent hand, screen and focus controls. Label illustrative rows and charts **Demonstration data**. Use **Eurasian robin** for the illustrated species and leave authentic observation records untouched. Use `edit.QUESTION` for the study and `edit.END_QUESTION` on the closing card.
 
-[spatial.bake(ctx, path)](spatial.py) receives the private UTF-8 word array via `--words`. Each entry contains `text`, `startMs` and `endMs` relative to the global edit. Use only confirmed words from the local recording. Preserve rests and continuity across the 04–05 cut. Leave at least 5% between measured glyphs and each frame edge. Keep the grip, eye, notification and scientific values clear. Omit `--words` for clean checks. The final card and observation labels are authored separately.
+[spatial.bake(ctx, path)](spatial.py) receives the private UTF-8 word array via `--words`. Each entry contains `text`, `startMs` and `endMs` relative to the global edit. Use the owner's 30 supplied lines as the only source of wording. Preserve rests and continuity across the 04–05 cut. Leave at least 5% between measured glyphs and each frame edge. Keep the grip, eye, notification and scientific values clear. [Verify the saved lettering](WORDS.md) and check the moving entrances and exits for [foreground occlusion](SONG-CHECK.md). Omit `--words` for clean checks. The final card and observation labels are authored separately.
 
 ## Checks
 

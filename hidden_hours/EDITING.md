@@ -6,6 +6,10 @@ Paste `%USERPROFILE%\Videos\The Hidden Hours` into File Explorer. The **Proof** 
 
 | What you want to do | Where to start |
 |---|---|
+| Watch the full review | In the selected version use `Review\Animatic\The Hidden Hours.mp4` after [review assembly](RENDERING.md). |
+| Locate a word or change a sound | The [full edit](TIMELINE.md) has line markers **L01–L30**, an index of the actual text objects and two separate audio strips. |
+| Get a still for the fair | The [stills folder](STILLS.md) uses the photographed compositions without song text. Keep the credit and all demonstration labels. |
+| Open the original 3D assets | [Append a collection](LIBRARY.md) from `Delivery\Library` to a fresh scene. |
 | Watch the robin land | `Proof\RobinV2\Screening\Approach.mp4` |
 | Scrub the flight, cut and impact with sound | `Proof\RobinV2\Edit\Approach.blend` |
 | Change a wingbeat or adjust the macro focus in that test | `Proof\RobinV2\Shots\04.blend` or `05.blend` |

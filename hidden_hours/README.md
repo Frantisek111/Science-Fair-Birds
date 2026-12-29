@@ -6,11 +6,15 @@
 
 One Eurasian robin (*Erithacus rubecula*) leaves a snowy branch. A claw curls around the bamboo. A finger presses a key. Through one winter day, the film follows a feeder visit from the camera to a row in a spreadsheet and a column in an hourly chart. The bird leaves and the snow keeps falling.
 
-## Watch the landing
+## Find the film
+
+Paste `%USERPROFILE%\Videos\The Hidden Hours` into File Explorer on the production PC. Choose the [reviewed version](EDITING.md) inside **Film**. Its **Review** folder is for the two-minute edit at reduced size. **Delivery** is reserved for the full-size viewing copy, master, [selected photographs](STILLS.md) and [five reusable collections](LIBRARY.md). The landing test is in a separate folder.
+
+## Watch the landing prototype
 
 In File Explorer open `%USERPROFILE%\Videos\The Hidden Hours\Proof\RobinV2`. Play **Screening → Approach.mp4** or open **Edit → Approach.blend** in Blender 5.1.2. The 287-picture movie runs for 11.96 seconds. Step to frame 215 in the edit to see the near toes touch bamboo. Read the [screening notes](SCREENING.md) and [editing guide](EDITING.md) for the controls.
 
-The [shot plan](PRODUCTION.md) follows the supplied Eurasian robin through twelve chapters. The [first timing pass](TIMING.md) used automatic readings for the landing proof. The [two-minute film clock](SCORE.md) uses the owner's 30 timed lines. The last begins 116.15 seconds into the recording, beyond the original 110-second study.
+The [shot plan](PRODUCTION.md) follows the supplied Eurasian robin through twelve chapters. The [first timing pass](TIMING.md) used automatic readings for the landing proof. The [two-minute film clock](SCORE.md) uses the owner's 30 timed lines. The last begins 116.15 seconds into the recording, beyond the original 110-second study. In the complete Blender edit, use frame **683** for the first contact and the [line index](TIMELINE.md) for the actual 3D words. [Verify the lettering](WORDS.md) after changing any camera.
 
 The [eight-second studies](../film/README.md) and winter [V1](PROOF-REVIEW.md) and [V2](SECOND-LOOK.md) are development history. Those two winter studies show a great tit. The new [robin proof](PROOF.md) uses the supplied model, its original plumage and armature, and articulated toes. Read the [production specification](CONTRACT.md) and [model credit and provenance limits](CREDITS.md) before building.
 
