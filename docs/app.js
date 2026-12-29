@@ -223,6 +223,8 @@ function dialFromPointer(event) {
 }
 ring.onpointerdown = event => {
   if (!event.isPrimary || event.button !== 0) return;
+  // The compatibility mousedown would move focus back off the native range.
+  event.preventDefault();
   ring.setPointerCapture(event.pointerId);
   $('guess').focus({ preventScroll: true });
   dialFromPointer(event);
