@@ -1,5 +1,6 @@
 """Rebuild and screen an editable, local Blender cut from the measured reel."""
 import argparse
+from hashlib import sha256
 import json
 import os
 from pathlib import Path
@@ -14,6 +15,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import assemble
 import edit
+import line_index
 import mix
 from robin_cast import CREDIT
 import watch
@@ -61,7 +63,7 @@ def view():
                         fit()
 
 
-def build(args, target, info, clock, scenes, paths, ticks):
+def build(args, target, info, clock, scenes, paths, ticks, index):
     scene = bpy.context.scene
     if bpy.data.filepath or (scene.sequence_editor and len(scene.sequence_editor.strips)):
         raise ValueError("Start in a fresh factory scene with no project open")
@@ -132,6 +134,8 @@ def build(args, target, info, clock, scenes, paths, ticks):
         "Keep this private project and the supplied material on the production PC.",
     ]))
     note("The Hidden Hours | Robin attribution", CREDIT)
+    if index:
+        note(line_index.INDEX, index)
     view()
 
 
@@ -143,7 +147,7 @@ def probe(path):
     return np.frombuffer(pixels, dtype=np.uint8).reshape(134, 320, 3).astype(np.int16)
 
 
-def verify(args, info, scenes, paths, ticks, work):
+def verify(args, info, scenes, paths, ticks, index, work):
     scene = bpy.context.scene
     first, count = info["start"], info["pictures"]
     if (scene.frame_start, scene.frame_end, scene.render.fps, scene.render.fps_base,
@@ -152,6 +156,8 @@ def verify(args, info, scenes, paths, ticks, work):
         raise ValueError("The reopened timeline has a different clock or size")
     if sorted((m.frame, m.name) for m in scene.timeline_markers) != sorted(ticks):
         raise ValueError("The edit markers moved")
+    if index and bpy.data.texts[line_index.INDEX].as_string().rstrip("\n") != index:
+        raise ValueError("The vocal index changed on reopening the edit")
     if bpy.data.texts["The Hidden Hours | Robin attribution"].as_string().strip() != CREDIT.strip():
         raise ValueError("Check the robin credit in the timeline")
     strips = scene.sequence_editor.strips
@@ -173,7 +179,9 @@ def verify(args, info, scenes, paths, ticks, work):
         if (clip.type, clip.channel, clip.frame_final_start, clip.frame_final_end) != (
                 "SOUND", channel, 1, count+1):
             raise ValueError(f"Check soundtrack duration for {filename}")
-        if not clip.sound.packed_file or clip.sound.packed_file.size != (args.reel/filename).stat().st_size:
+        packed = clip.sound.packed_file
+        if (not packed or clip.volume != 1. or
+                sha256(packed.data).hexdigest() != assemble.digest(args.reel/filename)):
             raise ValueError(f"Unpacked or different {filename}")
     test = work/"check.wav"
     if "FINISHED" not in bpy.ops.sound.mixdown(
@@ -189,8 +197,9 @@ def verify(args, info, scenes, paths, ticks, work):
     if error > .0001:
         raise ValueError(f"Reopened mix differs from the approved stems by {error:.6f} RMS")
     print("Reopened mix", sync, "RMS difference", error, flush=True)
-    for i in sorted({0, count-1, *(a for _, a, _ in expected),
-                     *(frame-1 for frame, label in ticks if label in ("Contact", "Capture", "Key"))}):
+    probes = {frame-1 for frame, label in ticks
+              if label.split()[0] in ("Contact", "Capture", "Key", "Tap", "L01", "L30")}
+    for i in sorted({0, count-1, *(a for _, a, _ in expected), *probes}):
         scene.frame_set(1+i)
         output = work/"edit.png"
         scene.render.filepath = str(output)
@@ -223,9 +232,9 @@ def main():
     paths, _, recipes = assemble.pictures(args.frames, args.shots, scenes)
     if recipes != info["recipes"]:
         parser.error("Use the original shot projects and exact rendered pictures")
-    first = info["start"]
-    ticks = [(frame-first+1, label) for frame, label in edit.markers(clock)
-             if first <= frame < first+len(paths)]
+    sections = line_index.read(args.map, clock, info)
+    index = line_index.reference(sections) if sections else None
+    ticks = line_index.markers(clock, info, sections)
     target.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=target.parent) as temp:
         work = Path(temp)
@@ -233,14 +242,14 @@ def main():
         staged = target.with_name(work.name+"-"+target.name)
         if staged.exists():
             raise FileExistsError("Use a new private destination")
-        build(args, target, info, clock, scenes, paths, ticks)
+        build(args, target, info, clock, scenes, paths, ticks, index)
         if "FINISHED" not in bpy.ops.wm.save_as_mainfile(
                 filepath=str(staged), copy=True, compress=True, relative_remap=False):
             raise RuntimeError("Could not save the private edit")
         if "FINISHED" not in bpy.ops.wm.open_mainfile(
                 filepath=str(staged), load_ui=False, use_scripts=False):
             raise RuntimeError("Could not reopen the private edit")
-        verify(args, info, scenes, paths, ticks, work)
+        verify(args, info, scenes, paths, ticks, index, work)
         staged.rename(target)
     print("Verified edit saved", target.name, flush=True)
 

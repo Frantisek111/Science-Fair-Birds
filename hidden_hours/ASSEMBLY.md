@@ -1,6 +1,8 @@
 # Screening a private reel
 
-The launch and contact proof lasts **287 frames**, or about 11.96 seconds. Its first frame is global offset 434. The first pad touches at proof offset 214, exactly 428,000 sample frames into the clip. This uses the [selected clock](TIMING.md). Recut versions follow their own edit map.
+The [owner's song edit](SCORE.md) lasts **2,880 frames**, exactly two minutes. Its first pad touches at global offset 682, exactly 1,364,000 sample frames into the movie. The original source includes an extra 800 samples before the in-point. Both the review and final mixes should have 5,760,000 stereo sample frames.
+
+The [earlier launch and contact proof](TIMING.md) lasts **287 frames**, or about 11.96 seconds. Its first frame is global offset 434 in MapV1. The first pad touches at proof offset 214, exactly 428,000 sample frames into that clip.
 
 ## What goes into the mix
 

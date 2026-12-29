@@ -12,6 +12,23 @@ const Player: React.FC<Range> = ({label, first}) => (
   />
 );
 
+const isLine = ({id}: {id: string}) => id.startsWith('Line-');
+const detail = programme.ranges.filter((entry) => !isLine(entry));
+const lines = programme.ranges.filter(isLine);
+
+const composition = ({id, label, first, count}: (typeof programme.ranges)[number]) => (
+  <Composition
+    key={id}
+    id={id}
+    component={Player}
+    width={programme.width}
+    height={programme.height}
+    fps={programme.fps}
+    durationInFrames={count}
+    defaultProps={{label, first}}
+  />
+);
+
 const Viewer = () => (
   <>
     <Composition
@@ -23,20 +40,8 @@ const Viewer = () => (
       durationInFrames={programme.frames}
       defaultProps={{label: 'Continuous screening', first: 0}}
     />
-    <Folder name="Detail">
-      {programme.ranges.map(({id, label, first, count}) => (
-        <Composition
-          key={id}
-          id={id}
-          component={Player}
-          width={programme.width}
-          height={programme.height}
-          fps={programme.fps}
-          durationInFrames={count}
-          defaultProps={{label, first}}
-        />
-      ))}
-    </Folder>
+    <Folder name="Detail">{detail.map(composition)}</Folder>
+    {lines.length > 0 && <Folder name="Lines">{lines.map(composition)}</Folder>}
   </>
 );
 
