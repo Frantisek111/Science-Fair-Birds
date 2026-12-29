@@ -63,8 +63,11 @@ def view():
 
 def build(args, target, info, clock, scenes, paths, ticks):
     scene = bpy.context.scene
-    if scene.sequence_editor or bpy.data.filepath:
+    if bpy.data.filepath or (scene.sequence_editor and len(scene.sequence_editor.strips)):
         raise ValueError("Start in a fresh factory scene with no project open")
+    if scene.sequence_editor:
+        # Blender 5.1 creates this unused editor even at factory startup.
+        scene.sequence_editor_clear()
     bpy.ops.object.select_all(action="SELECT")
     bpy.ops.object.delete()
     scene.name = "The Hidden Hours | Edit"
