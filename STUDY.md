@@ -49,7 +49,8 @@ Write `0` only after confirming that the camera worked all day and recorded no b
 
 For CSV, use the optional header `date,time` and one date and time per line. Extra rows for the same date add times. You can include seconds. The site groups clips by minute. This format belongs to the project. I could not verify an official Birdfy CSV exporter.
 
-6. Confirm full days and press **Calculate visits**. To save your times, open **Add observations → Save private log** and check that the text file downloaded. To add another day, open Daybreak in a fresh tab, choose **Observations** (**Data** on a phone), then **Add observations → Append TXT or CSV**. Choose your saved log and add the new line. Calculate again and save the updated file. Reloading clears local entries.
+6. Confirm full days and press **Calculate visits**. To save your times, open **Add observations → Save private log**. Open the downloaded text file and check the last entry before closing the tab. If the download failed, copy the times into a private text file. Reloading clears local entries.
+7. To add another day, open Daybreak in a fresh tab, choose **Observations** (**Data** on a phone), then **Add observations → Append TXT or CSV**. Choose your saved log and add the new line. Calculate again and save the updated file.
 
 ## How the calculation works
 

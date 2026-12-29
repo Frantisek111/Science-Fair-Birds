@@ -37,7 +37,7 @@ Open `docs/index.html` in a current desktop browser. Keep the whole `docs` folde
 
 ### Continue on another day
 
-1. Select **Add observations → Save private log**. Check that `daybreak-private.txt` downloaded before closing the tab. Refreshing or closing clears local entries.
+1. Select **Add observations → Save private log**. Open the downloaded `daybreak-private.txt` and check the last entry. If the file is missing, keep the tab open and copy your entries to a private text file. The browser may warn you about leaving even after a download. Refreshing or closing clears local entries.
 2. Open Daybreak in a fresh tab. Choose **Observations** on desktop or **Data** on a phone, then **Add observations → Append TXT or CSV**. Select the saved text file.
 3. Add the next complete day on a new line. Check the times against Birdfy Moments, confirm coverage and choose **Calculate visits**. Save the updated private log again.
 

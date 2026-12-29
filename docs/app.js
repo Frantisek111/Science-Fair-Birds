@@ -458,7 +458,6 @@ const messages = {
   file: ['Choose a readable TXT or CSV file.', 'Vyber čitelný soubor TXT nebo CSV.'],
   check: ['Confirm that all days were complete.', 'Potvrď, že všechny dny byly úplné.']
 };
-let dirty = false;
 function clearErrors() {
   $('problem').textContent = $('coverage-problem').textContent = '';
   entries.removeAttribute('aria-invalid');
@@ -469,11 +468,11 @@ function changed() {
   clearErrors();
   $('feedback').textContent = '';
   $('complete').checked = false;
-  dirty = Boolean(entries.value.trim());
 }
 entries.oninput = changed;
 window.addEventListener('beforeunload', event => {
-  if (dirty) {
+  // Requesting a download gives no confirmation that the browser saved a file.
+  if (local || entries.value.trim()) {
     event.preventDefault();
     event.returnValue = true;
   }
@@ -548,8 +547,11 @@ $('records').onsubmit = event => {
 $('save-log').onclick = () => {
   if (!entries.value.trim()) return fail(Error('empty'));
   download('daybreak-private.txt', entries.value, 'text/plain;charset=utf-8');
-  dirty = false;
-  $('feedback').textContent = t('Check that your private log downloaded before closing this tab. Keep it off the public site.', 'Před zavřením karty ověř, že se deník stáhl. Soukromý deník na web nepatří.');
+  $('feedback').textContent = t(
+    'Check your downloads for daybreak-private.txt. Until you clear this log, your browser may warn you before you leave.',
+    'Ve stažených souborech najdi daybreak-private.txt. Dokud deník nesmažeš, může tě prohlížeč při odchodu upozornit.'
+  );
+  $('feedback').scrollIntoView({ block: 'nearest', behavior: 'instant' });
 };
 
 // Media stays separate from counts, even when a file contains a readable timestamp.
