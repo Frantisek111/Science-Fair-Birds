@@ -50,8 +50,8 @@
     },
     {
       "file": "docs/presentation.js",
-      "find": "visits. The gap at 09:01 separates them.",
-      "replace": "visits. A blank minute separates them.",
+      "find": "the 09:01 gap",
+      "replace": "the gap",
       "why": "Remove the exact minute that explains the two visits"
     }
   ],

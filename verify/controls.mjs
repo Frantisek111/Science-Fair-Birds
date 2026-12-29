@@ -114,9 +114,15 @@ const scenarios = {
     for (const id of ['cast-vote', 'vote-later', 'cast-vote', 'undo-vote', 'cast-vote']) await page.click('#' + id);
     assert.equal(await page.textContent('#vote-count'), '2 votes');
     await page.click('#show-next');
-    await page.click('#answers button[value="2"]');
+    const gap = page.locator('.clip-sequence .blank b');
+    assert.equal(await gap.evaluate(el => getComputedStyle(el).opacity), '0');
+    await page.click('#answers button[value="1"]');
+    assert.equal(await page.locator('#answers [aria-pressed=true]').getAttribute('value'), '1');
     assert.equal(await page.locator('#answers .solution').getAttribute('value'), '2');
-    assert.match(await page.textContent('#explain-answer'), /09:01/);
+    assert.equal(await gap.evaluate(el => getComputedStyle(el).opacity), '1', 'Reduced motion shows the missing clip immediately');
+    await page.click('#answers button[value="2"]');
+    assert.equal(await page.locator('#answers .solution').getAttribute('aria-pressed'), 'true');
+    assert.match(await page.textContent('#explain-answer'), /09:01.*09:02/);
     await page.click('#show-next');
     assert.equal(await page.locator('#show-bars .high').count(), 2);
     assert.match(await page.textContent('#show-reading'), /1 vote/);
