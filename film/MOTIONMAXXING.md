@@ -11,20 +11,29 @@ $skills = Join-Path $HOME '.codex/skills'
 python "$skills/.system/skill-installer/scripts/install-skill-from-github.py" --repo Tejashmakwana/motionmaxxing --ref 8c8ec0f2a6f6c9a0da15cd24f7b1298ab298368c --path . --name motionmaxxing --method download
 ```
 
-## Stage a six-second study
+## Stage an eight-second study
 
-At 30 fps, plan 180 frames. In Clockwork, carry the bird's screen direction across the cut through the dial. Keep its silhouette clear against the rim with one directional key and a softer edge light. Check both sides of the cut at thumbnail size.
+At 30 fps, plan 240 frames. Follow the [storyboard](STORYBOARD.md) from the empty bamboo feeder to the mark on the page. Contact falls on export offset 56, Blender frame 57. Follow the outermost tail and wing feathers through the braking action. Check the entire bird at the edges of both the horizontal and vertical views.
 
 Use the measured curves from `runtime/motion.js` for camera moves. For elapsed fraction `t` clamped to [0, 1], settle a 12-frame reframe with `softLand = (1 - exp(-3.41*t)) / (1 - exp(-3.41))`. Accelerate into a cut with `accelExit = t**2.6`. Sample directly at each frame to preserve the same pose when scrubbing. Time wing joints and foot contact separately.
 
-## Review a local preview
+## Screen all six local previews
 
-Make FFmpeg and ffprobe available in the current shell. From the directory containing the preview, run
+Use the editor's Windows Python 3.11 with NumPy. Make FFmpeg and ffprobe available in the current shell. From the checkout root, choose the [six-movie folder](remotion/README.md), the original recording and a separate private folder for review. Keep these out of the web project.
 
 ```powershell
-python -X utf8 "$HOME/.codex/skills/motionmaxxing/scripts/look.py" clockwork.mp4 --out look-clockwork --expect 6 --strict
+$movies = Read-Host 'Folder with six MP4s'
+$source = Read-Host 'Path to your original recording'
+$proof = Read-Host 'Separate folder for the review sheets'
+py -3.11 -X utf8 film/screen.py "$movies" "$source" --out "$proof" --start 4.000
 ```
 
-Supply actual cuts as `--events cuts.json` if available, using entries like `[{"type":"cut","frame":60}]` with zero-based offsets. Add `--expect-audio` for a planned mix.
+The helper checks the dimensions, frame count, frame rate, duration and stream formats. It measures the music offset by comparing the audio decoded from each MP4 with the eight seconds beginning at the given start. A positive offset means the movie sound is late. For these straight cuts with short edge fades, review a delay over half a frame or a correlation below 0.90. A remix or a new song section needs a fresh reference.
 
-Read `gates.json` for playback, motion and duration (G0), runs of more than three flat frames (G2), and the ending (G3). Allow at most 45 frames for the last shot and 42 for an unchanged hold. Inspect `sheet.jpg`, cut strips and real-time playback for readable action (G1) and a single focal subject (G4). HTML lint (G5) cannot evaluate Blender output. Check manually for stray labels and overlays.
+For each movie that passes these checks, the helper calls the installed `scripts/look.py` with `--expect 8 --expect-audio --frames 24 --strict`. Its `--events` file comes directly from `timing.events(study)`, so a quick change of lens is distinguishable from a cut. Each movie gets its own folder.
+
+## Judge the pictures
+
+Read `gates.json` for playback, motion and duration (G0), runs of more than three flat frames (G2), and the ending (G3). Allow at most 60 frames for the last shot and 42 for an unchanged hold. Check the loudness, especially the true peak, and listen for audible edge clicks.
+
+Inspect `sheet.jpg`, the cut strips and real-time playback for readable action (G1) and a single focal subject (G4). Can you follow the same bird from the garden to the phone? Can you read Birdfy and see the nib make contact before the mark appears? Check for clipped words, reflected faces and stray overlays by eye. HTML lint (G5) cannot evaluate Blender output. Record the measured numbers and visual findings in `NOTE.md`. The prototype screening ends with a choice of cut and tuning notes.
