@@ -83,3 +83,24 @@ ts	id	event	commit	hash	note	result
 2026-12-29T14:10:06Z	ui-invariant	sync	c553dbd	330c4dedaeb303b5	Checked 99a597f to e4bff96 for lesson labels and singular display, same votes, exports and consent.	holds
 2026-12-29T14:10:06Z	ui-liveness	sync	c553dbd	330c4dedaeb303b5	Checked 99a597f to e4bff96 for lesson labels and singular display, same votes, exports and consent.	holds
 2026-12-29T14:10:06Z	ui-system	sync	c553dbd	330c4dedaeb303b5	Checked 99a597f to e4bff96 for lesson labels and singular display, same votes, exports and consent.	holds
+2026-12-29T14:24:19Z	ui-system	run	75c74ec	33bbd0f7f401b3b8	exit 0, 2.5 s	holds
+2026-12-29T14:24:21Z	ui-state	run	75c74ec	33bbd0f7f401b3b8	exit 0, 1.4 s	holds
+2026-12-29T14:24:23Z	ui-transition	run	75c74ec	33bbd0f7f401b3b8	exit 0, 2 s	holds
+2026-12-29T14:24:25Z	ui-precondition	run	75c74ec	33bbd0f7f401b3b8	exit 0, 2 s	holds
+2026-12-29T14:24:27Z	ui-postcondition	run	75c74ec	33bbd0f7f401b3b8	exit 0, 1.7 s	holds
+2026-12-29T14:24:29Z	ui-invariant	run	75c74ec	33bbd0f7f401b3b8	exit 0, 2.1 s	holds
+2026-12-29T14:24:31Z	ui-liveness	run	75c74ec	33bbd0f7f401b3b8	exit 0, 1.9 s	holds
+2026-12-29T14:24:44Z	ui-state	mutate	75c74ec	33bbd0f7f401b3b8	killed 2, survived 0, invalid 0. 2 planted. Report in verify/mutation/ui-state.txt	killed 2 of 2
+2026-12-29T14:24:49Z	ui-transition	mutate	75c74ec	33bbd0f7f401b3b8	killed 2, survived 0, invalid 0. 2 planted. Report in verify/mutation/ui-transition.txt	killed 2 of 2
+2026-12-29T14:24:55Z	ui-precondition	mutate	75c74ec	33bbd0f7f401b3b8	killed 2, survived 0, invalid 0. 2 planted. Report in verify/mutation/ui-precondition.txt	killed 2 of 2
+2026-12-29T14:25:01Z	ui-postcondition	mutate	75c74ec	33bbd0f7f401b3b8	killed 2, survived 0, invalid 0. 2 planted. Report in verify/mutation/ui-postcondition.txt	killed 2 of 2
+2026-12-29T14:25:07Z	ui-invariant	mutate	75c74ec	33bbd0f7f401b3b8	killed 2, survived 0, invalid 0. 2 planted. Report in verify/mutation/ui-invariant.txt	killed 2 of 2
+2026-12-29T14:25:13Z	ui-liveness	mutate	75c74ec	33bbd0f7f401b3b8	killed 2, survived 0, invalid 0. 2 planted. Report in verify/mutation/ui-liveness.txt	killed 2 of 2
+2026-12-29T14:25:22Z	ui-system	mutate	75c74ec	33bbd0f7f401b3b8	killed 3, survived 0, invalid 0. 3 planted. Report in verify/mutation/ui-system.txt	killed 3 of 3
+2026-12-29T14:25:23Z	ui-state	sync	75c74ec	33bbd0f7f401b3b8	Reviewed 0dddadc and 9cc67e1, private log retains exit warning after download requests. Seven UI journeys rechecked.	holds
+2026-12-29T14:25:23Z	ui-transition	sync	75c74ec	33bbd0f7f401b3b8	Reviewed 0dddadc and 9cc67e1, private log retains exit warning after download requests. Seven UI journeys rechecked.	holds
+2026-12-29T14:25:23Z	ui-precondition	sync	75c74ec	33bbd0f7f401b3b8	Reviewed 0dddadc and 9cc67e1, private log retains exit warning after download requests. Seven UI journeys rechecked.	holds
+2026-12-29T14:25:23Z	ui-postcondition	sync	75c74ec	33bbd0f7f401b3b8	Reviewed 0dddadc and 9cc67e1, private log retains exit warning after download requests. Seven UI journeys rechecked.	holds
+2026-12-29T14:25:23Z	ui-invariant	sync	75c74ec	33bbd0f7f401b3b8	Reviewed 0dddadc and 9cc67e1, private log retains exit warning after download requests. Seven UI journeys rechecked.	holds
+2026-12-29T14:25:24Z	ui-liveness	sync	75c74ec	33bbd0f7f401b3b8	Reviewed 0dddadc and 9cc67e1, private log retains exit warning after download requests. Seven UI journeys rechecked.	holds
+2026-12-29T14:25:24Z	ui-system	sync	75c74ec	33bbd0f7f401b3b8	Reviewed 0dddadc and 9cc67e1, private log retains exit warning after download requests. Seven UI journeys rechecked.	holds
