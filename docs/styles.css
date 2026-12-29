@@ -1018,6 +1018,16 @@ form .actions { margin: 20px 0 12px }
   #difference, .example-strip figcaption { font-size: .9375rem }
   .minutes { gap: 10px 2px; margin-block: 14px 8px; font-size: .8125rem }
 }
+@media screen and (min-width: 35em) and (max-width: 56em) and (max-height: 21.5em) {
+  /* Leave the interval difference above the dock, including at 568 × 320. */
+  #activity .spread { padding-top: 8px }
+  #activity .chapter { min-height: 44px; margin-bottom: 6px }
+  .predictions { padding-block: 8px }
+  .guesses div + div, .day-axis, #difference { margin-top: 4px }
+  .hour-track { height: 22px }
+  .hour-track span:not(.picked) { height: 12px }
+  .hour-track span:nth-child(6n+1):not(.picked) { height: 16px }
+}
 @media screen and (max-width: 19em) {
   :root { --dock: 0px; --mast: 0px }
   /* The wrapped header sits above the woodland at this width. */
