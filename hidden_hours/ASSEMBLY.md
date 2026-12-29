@@ -32,6 +32,8 @@ Omit `--ids 04 05` for all 17 projects. Supply `--shots` pointing to the matchin
 
 ## Native finish
 
+The measured V8 PNGs use full-range RGB with Rec. 709 primaries and the sRGB transfer curve. The camera has already applied AgX. Convert the range and matrix for video and keep the original transfer so that the shadows match the review. The [FFmpeg setparams filter](https://ffmpeg.org/ffmpeg-filters.html#setparams) marks the output frames after conversion. The [Blender display guide](https://docs.blender.org/manual/en/latest/render/color_management/displays_views.html) explains the display transform. The delivery probe must read back `tv`, `bt709`, `iec61966-2-1`, `bt709` for range, primaries, transfer and matrix respectively on both encodes.
+
 Review the all-shot animatic and native stills first. Use the clean 3840 × 1608 RGB16 feeder photo for a short technical check in a private Windows folder. This checks both delivery codecs with 32 repeated frames and a quiet, filtered nonmusical test signal. Its temporary files are removed when the check ends. Use a Windows account that can create a temporary folder beside the image.
 
 ```powershell
@@ -58,3 +60,5 @@ The first folder has `The Hidden Hours.mp4`, a 4:2:0 H.264 file with AAC audio. 
 The program compares project hashes to the render receipts, checks each PNG header and end marker, encodes the reel and decodes every picture of the export. It checks the number of pictures, duration, frame rate, sound channels, video format and alignment against the intended mix at four points. Timing checks operate on decoded samples, including encoder priming. A private `audit.json` lists the main picture changes, near-black images, possible holds and sound cues. These are review points. Look for an intended camera change or still subject before diagnosing a fault.
 
 Watch the export once at full speed with sound. Check that the wing strokes widen with the slowing bird and the near claw lands with the musical accent. Then step through the macro transition, including the frame before and after the edit, and inspect all words against the foreground. Listen separately to the two WAV stems and compare with the combined mix. Keep the entire folder on the review computer.
+
+Run the [three-film comparison](COMPARE.md) to check packet timing and match the actual decoded frames of the viewing copy, preview and master.
