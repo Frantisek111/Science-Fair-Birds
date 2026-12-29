@@ -31,13 +31,13 @@ Chapter 10 is six short scenes. 10a shows a morning visit, 10b the phone, 10c a 
 
 ## Exterior build order
 
-The [builder](build.py) currently targets the [04–05 proof](PROOF.md). The following contract extends to the rest of the [board](PRODUCTION.md). The lead sets up the scene, lens, timing, focus, camera animation, quality settings and export. Use `w.group` for collections, `w.obj` and the existing mesh helpers for native geometry. Give new materials and controls unique names.
+The [builder](build.py) produces all 17 camera files on the [board](PRODUCTION.md), including the [04–05 proof](PROOF.md). Use the same private edit and timed words throughout a version. When the clock changes, rebuild the clean feeder exposure before the five interior shots. Its filename follows the new global capture frame. The [camera guide](CAMERAS.md) describes the sequence. Use `w.group` for collections, `w.obj` and the existing mesh helpers for native geometry. Give new materials and controls unique names.
 
 1. For outdoor scenes, `prop = world.feeder()` creates the animated seed and loose tray grains. `feeder_root = feeder.make()` adds the original bamboo geometry, lens, sides and bins. These names and dimensions are fixed.
 2. `winter.make(ctx, feeder_root)` builds and keys the entire outdoor garden, material refinements, lights, snow, launch branch and contact particles. It owns exterior lighting. The lead does not add the old night studio or grove. Avoid dense world volumes or particle systems that need an external cache.
 3. `actor = robin_cast.make(ctx, path)` creates one supplied **Eurasian robin** in 03–07, 10a, 10c, 10e and 12. Pass the original private FBX path via `--model`. Use `actor = None` in 01, 02 and 10f.
 4. [bough.animate(ctx, actor, prop)](bough.py) samples the posed sockets, keys the parent motion and feet, and animates the tray response. For shots with a bird, record the actor and landmark names in the scene's `HH bird` property. Reset to Blender frame 1.
-5. [camera.build(ctx, actor, prop)](camera.py) keys the camera from the evaluated actor. Bake private lettering only after the lens and framing are final.
+5. [camera.build(ctx, actor, prop)](camera.py) keys the camera from the evaluated actor. The [closing title](title.py) has its own three depth planes. Bake private lettering only after the lens and framing are final.
 
 ## Supplied rig and motion
 
