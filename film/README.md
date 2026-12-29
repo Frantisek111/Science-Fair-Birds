@@ -4,13 +4,14 @@ How does a bird landing on a feeder become a mark on a page? Follow one blue tit
 
 ## Pick an edit
 
-Start with **B · Matchcut**. Watch the bird’s eye as the camera reveals the phone. Then compare the landing in A and the pen stroke in C. Each preview runs eight seconds. Play the MP4s on the Windows PC or open [the comparison timeline](remotion/README.md) to scrub all three together.
+Start with **D · Capture**. Watch the flight slow down at the glint in the feeder lens. Compare the same moment in B, where the bird is already on the perch. Each preview runs eight seconds. Play the MP4s on the Windows PC or open [the comparison timeline](remotion/README.md) to scrub all four together.
 
 | Study | What to watch | Preview files on the PC |
 | --- | --- | --- |
 | [A · Impact](review/impact.jpg) | The bird brakes, its toes grip the rail and the seeds jump. | `impact.mp4` · `impact-portrait.mp4` |
 | [B · Matchcut](review/matchcut.jpg) | The bird’s eye stays in place as the garden becomes the live view. | `matchcut.mp4` · `matchcut-portrait.mp4` |
 | [C · Ink](review/ink.jpg) | The nib pauses at the blank cell for four extra frames before the first stroke. | `ink.mp4` · `ink-portrait.mp4` |
+| [D · Capture](CAPTURE.md) | The camera moves past the opening wing while the bird slows in midair. | `capture.mp4` · `capture-portrait.mp4` |
 
 ![Matchcut, from the bamboo feeder at night to the phone and the checked Blue tit row. The lower strip shows the separate portrait framing.](review/matchcut.jpg)
 
@@ -18,20 +19,23 @@ The shared stills omit the lyrics. Keep all captions, music, preview movies and 
 
 ## Find a moment in Blender
 
-Open the corresponding [listening copy](PROTOTYPES.md#scrub-the-music-in-blender) in Blender 5.1.2. It starts at frame 1. Press Space in the 3D viewport to play. The silent camera originals open on the landing at frame 57. Use solid view for fast scrubbing and rendered view to check the light on the feathers and bamboo.
+Open the corresponding [listening copy](PROTOTYPES.md#scrub-the-music-in-blender) in Blender 5.1.2. It starts at frame 1. Press Space in the 3D viewport to play. The silent camera originals open on frame 57. Use solid view for fast scrubbing and rendered view to check the light on the feathers and bamboo.
 
 | Blender frame | Action |
 | --- | --- |
 | 1 | Empty feeder, first words behind the roof in captioned projects |
-| 57 | Toes meet the perch in every edit |
+| 57 | The lens catches the bird in D. The toes meet the perch in A, B and C. |
+| 57 → 77 | In D the wing opens at 16% speed while the camera moves around the bird. |
+| 85 | The bird lands in D. |
 | 96 → 97 | Last outdoor frame and first phone frame in Matchcut |
+| 112 → 113 | The same eye transition in Capture |
 | 152 → 172 | The hand releases the phone and the case settles beside the notebook |
 | 202 | The nib reaches the paper. Ink holds here through frame 206. |
 | 222 | The checkmark is complete |
 
 ## Inspect the proof sheets
 
-Each sheet shows six landscape frames in reading order, then four portrait frames. These offsets use the editor's count from zero. Add one for Blender.
+The [Capture guide](CAPTURE.md) gives the best moments for inspecting the flight feathers and feet. Each of the original sheets below shows six landscape frames in reading order, then four portrait frames. These offsets use the editor's count from zero. Add one for Blender.
 
 | Study | Landscape offsets | Portrait offsets |
 | --- | --- | --- |
@@ -61,7 +65,7 @@ if (Test-Path -LiteralPath $out) { throw 'Choose a new build folder' }
 & $blender --background --factory-startup --python-exit-code 1 --python film/build.py -- --study matchcut --out $out --portrait
 ```
 
-Use `impact`, `matchcut` or `ink` after `--study`. The first command makes a 1920 × 1080 project. The second makes a separate 1080 × 1920 project with the suffix `-portrait`. The portrait camera changes position, roll, lens and aim during the same action. Both use native geometry and Cycles. The phone display uses the original keyed bird under a second transform at the camera cut. It is an illustrated interpretation. No camera footage, network connection or application login is involved.
+Use `capture`, `impact`, `matchcut` or `ink` after `--study`. The first command makes a 1920 × 1080 project. The second makes a separate 1080 × 1920 project with the suffix `-portrait`. The portrait camera changes position, roll, lens and aim during the same action. Both use native geometry and Cycles. The phone display uses the original keyed bird under a second transform at the camera cut. It is an illustrated interpretation. No camera footage, network connection or application login is involved.
 
 To bake editable type, add `--lyrics PATH` to the build command, passing a local JSON array of timed words. Each row has `text`, `startMs` and `endMs` relative to the eight-second clip. Omit the option for review sheets. Keep captions, captioned projects and exports outside the repository. The Windows builds use local system fonts when available.
 

@@ -17,33 +17,35 @@ The [field journal](https://github.com/Frantisek111/Science-Fair-Birds/tree/b53b
 | The table | A ruled field log on charcoal paper. Show the empty cell before the nib touches down. The fresh mint mark stays visible as the tip lifts. |
 | Light and color | Night throughout. Separate the bird from a midnight blue forest with a cool feather edge, a small catchlight and warm reflected light from the bamboo. Use pools of amber and blue on dark wood. Keep the screen, notebook and hands in the same low light. Reserve the lightest values for the lyric faces, eye, glass edges and mark. |
 
-## One action, three edits
+## One action, four edits
 
-Each version runs eight seconds at 30 fps. Offsets run from 0 to 239. Add one for the Blender frame. The leading impact lands at offset **56** in all versions. No introductory title, no narration and no face. Start in motion.
+Each version runs eight seconds at 30 fps. Offsets run from 0 to 239. Add one for the Blender frame. The main beat falls on **56**. In the first three edits the toes hit the perch on that beat. In the fourth, the feeder camera catches the bird in flight on the beat and the feet land at **84**. Start in motion with no introductory title, narration or face.
 
 The key frame is the first contact. The toes curl around bamboo while the last flight feathers are still open. Pick out the blue crown, white cheek and the feeder’s glass lens. In the next few frames the breast drops and the grains lift from the tray. The next cut carries the same bird into the phone.
 
-| Shot | A · Impact | B · Matchcut | C · Ink | What changes on screen |
-|---|---|---|---|---|
-| Feeder | 0–39 | 0–35 | 0–41 | Move in on the empty feeder. The first sung words already sit between the trees and the roof. The camera leads the eye to the rail. |
-| Landing | 40–91 | 36–95 | 42–89 | The bird brakes, toes meet the rail, grains jump, the breast compresses and the wings recover. One quick camera reaction sells the weight. The bird turns toward the lens. |
-| Birdfy | 92–183 | 96–184 | 90–181 | Keep the bird legible as the frame reveals the live view on a phone. A left hand holds it above a desk. The phone lowers beside a blank field log and reveals the writing hand. |
-| Record | 184–239 | 185–239 | 182–239 | Follow the lowering motion to the cell. The pen touches the page, deposits a single mark in two strokes and lifts. Leave enough time to read the result. |
+| Shot | A · Impact | B · Matchcut | C · Ink | D · Capture | What changes on screen |
+|---|---|---|---|---|---|
+| Feeder | 0–39 | 0–35 | 0–41 | 0–21 | Move in on the empty feeder. The first sung words already sit between the trees and the roof. The camera leads the eye to the rail. |
+| Flight and landing | 40–91 | 36–95 | 42–89 | 22–111 | The bird brakes, toes meet the rail, grains jump, the breast compresses and the wings recover. One quick camera reaction sells the weight. The bird turns toward the lens. |
+| Birdfy | 92–183 | 96–184 | 90–181 | 112–184 | Keep the bird legible as the frame reveals the live view on a phone. A left hand holds it above a desk. The phone lowers beside a blank field log and reveals the writing hand. |
+| Record | 184–239 | 185–239 | 182–239 | 185–239 | Follow the lowering motion to the cell. The pen touches the page, deposits a single mark in two strokes and lifts. Leave enough time to read the result. |
 
 **A · Impact** puts the most speed into the bird's arrival. Give the approach a low sweeping camera, the contact a sharp two- or three-frame recoil, and the final pen stroke a quick deceleration.
 
-**B · Matchcut** makes the bird the bridge between sites. Match its size and position as we move from the feeder into the Birdfy image. Pull out to reveal the hand. This is the preferred starting point because the viewer can follow one bird from the garden to the page.
+**B · Matchcut** keeps the eye in place as we move from the feeder into the Birdfy image. Pull out to reveal the hand.
 
 **C · Ink** makes the mark the payoff. Use close texture, the diagonal of the landing rail, the phone edge and the ruled line to steer the eye toward the nib. Pause briefly before contact. Keep a little light or paper movement through the last frame.
+
+**[D · Capture](CAPTURE.md)** follows the fast flight until a small reflection catches in the feeder lens. The camera keeps moving while the wing and feet slow to 16% speed through offsets 56–76. Accelerate into the landing, then hold the eye across the transition to the handset.
 
 ## Framing and sound
 
 Make a separate Blender camera pass for each screen. In 16∶9, let the bird cross the wide frame, then hand the picture from the phone on the left to the log on the right. In 9∶16, leave space above the roof for lyrics and follow a descending diagonal to the page. Widen for the spread wing. Check at 720p that neither a thumb nor a crop masks the Birdfy identification or the mark.
 
-Use seconds 4.000 to 12.000 of the owner's “Waterfalls (feat. Sam Harper & Bobby Harvey)” recording for every test. The landing meets the accent at 5.867 seconds in the original track. Use only locally transcribed and checked words. The first phrase arrives with the opening picture, just ahead of the voice. Give a short phrase time to read, accelerate it out and let its replacement settle. Stage the letters in Blender beyond the feeder and in front of the distant trees. In the desk shot the type sits just above the wood. The phone and page cover it naturally. The paper takes over the whole view in the wide pen close-up.
+Use seconds 4.000 to 12.000 of the owner's “Waterfalls (feat. Sam Harper & Bobby Harvey)” recording for every test. The main accent is at 5.867 seconds in the original track. Keep the song running at full speed throughout the slow flight. Use only locally transcribed and checked words. The first phrase arrives with the opening picture, just ahead of the voice. Give a short phrase time to read, accelerate it out and let its replacement settle. Stage the letters in Blender beyond the feeder and in front of the distant trees. In the desk shot the type sits just above the wood. The phone and page cover it naturally. The paper takes over the whole view in the wide pen close-up.
 
 ## Before the screening
 
-Check the empty perch, first contact, motion inside the phone, phone touchdown, nib contact and completed mark. Inspect the cuts and peak frames in the actual movies, with and without sound. Judge framing, readability, pacing and fidelity to the exhibit. Verify all six files, inspect MotionMaxxing's contact sheets and compare them locally in Remotion. Keep all recordings, transcriptions, private projects and mixes on the owner's PC.
+Check the empty perch, feather motion, first contact, motion inside the phone, phone touchdown, nib contact and completed mark. Inspect the cuts and peak frames in the actual movies, with and without sound. Judge framing, readability, pacing and fidelity to the exhibit. Verify all eight files, inspect MotionMaxxing's contact sheets and compare them locally in Remotion. Keep all recordings, transcriptions, private projects and mixes on the owner's PC.
 
 The student chooses a cut, adjusts the pace and checks the words before a final render.
