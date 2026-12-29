@@ -133,9 +133,11 @@ class _Cage:
         hidden = self.ring([self.vertices[i] - V((0, .35, 0)) for i in rows[0]])
         self.faces.append(hidden[::-1])
         self.join(hidden, rows[0])
+        # The opposing thumb rolls forward on the thenar pad in the pinch.
+        saddle = 2 if left else 1
         for j, (a, b) in enumerate(zip(rows, rows[1:])):
-            self.join(a, b, skip=range(1, 6) if j == 1 else ())
-        self.thumb = rows[1][1:7] + rows[2][6:0:-1]
+            self.join(a, b, skip=range(1, 6) if j == saddle else ())
+        self.thumb = rows[saddle][1:7] + rows[saddle+1][6:0:-1]
 
         k = self.knuckles
         edges = [k[0]+.48*(k[0]-k[1]), *(a.lerp(b, .5) for a, b in zip(k, k[1:])),
@@ -184,7 +186,8 @@ class _Cage:
             self.regions[len(self.faces)] = 1
             self.faces.append((plate[i-1], plate[i], plate[i+1], mid[9]))
 
-    def digit(self, web, m, d, pad, radius, nail, rail=0, spread=0., hook=0., push=0.):
+    def digit(self, web, m, d, pad, radius, nail, rail=0, spread=0., hook=0.,
+              push=0., rail_from=4):
         """Transport the nail frame through both hinges, keeping a soft pad."""
         origin = sum((self.vertices[j] for j in web), V())/len(web)
         m, d, pad = map(V, (m, d, pad))
@@ -219,7 +222,7 @@ class _Cage:
                 depth = .89 if j > 6 else 1.04
                 point = p + radius*(lip*axis - size*cos(t)*width
                                     - (size-flex)*sin(t)*depth*back)
-                if rail and i >= 4:
+                if rail and i >= rail_from:
                     # The pinch starts on the two straight side rails. Only
                     # once clear of the desk may the pad wrap under the case.
                     under = min(.052, max(0., -.076-point.z))*hook
@@ -270,10 +273,15 @@ def _left(opening=0., cradle=0., relax=0.):
         delta = V((-.025*i, .093+.024*i, .126-.015*i))*relax
         cage.digit(cage.webs[i], V(p)+delta*.27, V(q)+delta*.62, V(tip)+delta,
                    r, (-.78, .51, .28))
-    cage.digit(cage.thumb, (.406+.047*a, -1.722, .435+.028*a),
-               (.678+.084*a, -1.315, .260+.072*a-.026*b),
-               (.669+.13*a, -.973, .077+.167*a-.092*b), .138, (.92, .05, .40),
-               1, .123*a, b)
+    # Work back from the same pad targets using the writing thumb's two
+    # lengths. Only the distal rings reach the rail past the lower corner.
+    pad = V((.669+.13*a, -.973, .077+.167*a-.092*b))
+    distal = V((.03+.17*a, .87+.06*a-.07*b, -.49+.19*a-.11*b))
+    proximal = V((.42+.18*a+.08*b, .75-.01*a-.05*b, -.50+.21*a-.01*b))
+    hinge = pad - .292*distal.normalized()
+    knuckle = hinge - .380*proximal.normalized()
+    cage.digit(cage.thumb, knuckle, hinge, pad, .138, (.92, .05, .40),
+               1, .123*a, b, rail_from=7)
     return cage
 
 
