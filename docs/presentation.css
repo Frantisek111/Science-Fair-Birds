@@ -323,7 +323,6 @@
   #presentation { --stage-inset: max(14px, env(safe-area-inset-left), env(safe-area-inset-right)) }
   .show-top, .show-bottom { min-height: 56px }
   .show-top .brand { font-size: 1rem }
-  #presentation:not(.with-chart) #show-art { height: min(50vw, 15svh) }
   #presentation h2, #presentation.with-chart h2 { font-size: clamp(1.875rem, 9.5vw, 2.375rem) }
   #presentation .show-lead { font-size: var(--text-body); margin-top: 10px }
   .show-note { margin-top: 12px; font-size: 1rem }
@@ -337,6 +336,7 @@
    The centre pane can still scroll for a long tie, larger fonts or browser zoom. */
 @media (max-width: 46em) and (max-height: 44em) and (orientation: portrait) {
   #presentation .show-spread { padding-block: 8px }
+  #presentation:not(.with-chart) #show-art { height: min(50vw, 15svh) }
   #presentation:has(#puzzle-scene:not([hidden])) #show-art { height: 9svh }
   .clip-sequence { margin-block: 10px }
   .clip-sequence span::before { height: 38px }
@@ -358,9 +358,9 @@
   #answers { grid-template-columns: 1fr }
 }
 @media (max-height: 28em) and (orientation: landscape) {
-  .show-top, .show-bottom { min-height: 52px }
+  .show-top, .show-bottom { min-height: 48px }
   /* The speaker should still see the vote button with a phone on its side. */
-  #presentation .show-spread { padding-block: 6px }
+  #presentation .show-spread { padding-block: 4px }
   #presentation .scene-name { font-size: 1.125rem; margin-bottom: 4px }
   #presentation h2 { font-size: clamp(1.625rem, 3.5vw, 2rem) }
   #presentation .show-lead, .show-note { font-size: 1rem; line-height: 1.25; margin-top: 6px }
@@ -373,11 +373,11 @@
   #cast-vote { padding: 8px 16px; font-size: 1rem; min-height: 44px }
   #vote-count { font-size: 1rem }
   .ballot { gap: 4px 12px }
-  .clip-sequence { margin-block: 8px; font-size: .875rem; line-height: 1.2 }
+  .clip-sequence { margin-block: 6px; font-size: .875rem; line-height: 1.2 }
   .clip-sequence span { padding-bottom: 8px }
   .clip-sequence span::before { height: 32px; margin-bottom: 4px }
   #answers button { min-height: 44px; font-size: .875rem; padding: 6px 4px }
-  #explain-answer { margin-top: 6px; min-height: 3.6em; line-height: 1.2; font-size: .9375rem }
+  #explain-answer { margin-top: 4px; min-height: 3.6em; line-height: 1.2; font-size: .9375rem }
   #show-credit { font-size: var(--text-footnote) }
   #presentation.with-chart .show-spread { gap: 4vw; padding-block: 8px 26px }
   #presentation.with-chart h2 { font-size: clamp(1.75rem, 3.8vw, 2.25rem) }
