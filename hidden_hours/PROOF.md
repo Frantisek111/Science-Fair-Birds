@@ -62,10 +62,25 @@ foreach ($id in @('04','05')) {
     if ($id -eq '04') { $ink = @(8, 40, 71, 140) } else { $ink = @(0, 6, 73) }
     & $blender @flags $file --python hidden_hours/inspect_shot.py -- --type-rays 16 --frames @ink
     if ($LASTEXITCODE) { throw "Voice inspection $id" }
+    $cleanFile = Join-Path $clean "$id.blend"
+    & $blender @flags $cleanFile --python hidden_hours/render.py -- --stage check --out "$pass\Check" --frames @ink
+    if ($LASTEXITCODE) { throw "Clean reference $id" }
+    & $blender @flags $file --python hidden_hours/render.py -- --stage check --out "$pass\PrivateCheck" --frames @ink
+    if ($LASTEXITCODE) { throw "Private check $id" }
 }
 ```
 
 The offsets above are active under MapV1. Expect 44 pictures carrying type in 04 and 23 in 05. For a different cut, use the local **one-based** `HH_TYPE` first and last numbers to choose a visible frame. Subtract one for `--frames` on both tools. A blocked ray can mean intentional wing overlap or an obstruction. Inspect a still to distinguish those cases. Only clean original CGI without private words leaves the PC.
+
+### Compare the sky with the rail
+
+Use the same source revision, map, camera, sample count and shutter for each pair. The check profile renders both at 1280 × 536 with six samples and a closed shutter. A picture from an earlier camera version would measure the camera change along with the lettering. The two key filenames are `04/000574.png` and `05/000575.png` in both the Check and PrivateCheck folders. Check the revised `HH_TYPE` report for the same external font on both sides, preferably `seguisb.ttf`, with `ink_strength` near 1.569 on the phrase crossing the cut.
+
+1. Use the private inspector's projected box in left, bottom, right, top order. Multiply horizontal coordinates by image width. For the upper image row multiply one minus top by image height. For the lower image row use one minus bottom.
+2. Compare the same crop in each image. Convert both to 8-bit grayscale and then to signed or floating point values before subtraction. Take the 95th percentile of the absolute differences. Save the number and blocked ray count privately.
+3. In [V1](PROOF-REVIEW.md) the wide frame at 04 offset 140 gave only 45 levels out of 255, with two of 16 sampled strokes behind the wing. One picture later the macro gave 218 and no blocked strokes. Inspect both at the intended viewing size. Look for a clear phrase that survives the cut and a wing that still passes naturally in front of the letters. Noise also affects the difference score.
+
+### Watch the joined motion
 
 ```powershell
 foreach ($id in @('04','05')) {
