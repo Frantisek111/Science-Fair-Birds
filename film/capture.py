@@ -1,5 +1,5 @@
 """Capture. The bird brakes in the air as the feeder catches its image."""
-from math import cos, exp, pi, sin
+from math import atan, cos, exp, pi, sin
 
 from mathutils import Vector as V
 
@@ -76,6 +76,17 @@ def fly(b, prop, f):
     y = .012*remaining*sin(.18*v)
     z = .086*remaining/(1+.0125*remaining)
     reach = tween(v, 45, 54.5, "softInOut")
+    yaw = -.13*(1-reach)
+    native = hasattr(b, "place")
+    if native:
+        # Enter a little toward the far end of the perch, then curve in.
+        # The bill follows the tangent. The slope and its derivative vanish
+        # at both ends, so the toes arrive square to the round bamboo.
+        length, drift = 2.2, .46
+        u = min(1., -x/length)
+        y *= tween(-x, length, 2*length, "softInOut")
+        y += drift*u**3*(10+u*(6*u-15))
+        yaw = -atan(30*drift/length*(u*(1-u))**2)
     braking = tween(v, 43, 47, "softInOut")
     fold = tween(v, 57, 79, "softInOut")
     shock = max(0, 1-abs(v-59)/4)
@@ -87,9 +98,9 @@ def fly(b, prop, f):
     bank = .17*sin(v*.33)*(1-braking) - .10*braking*(1-reach)
     pitch = -.31*braking + .34*fold + .21*shock
     nod = .22*tween(v, 71, 81)
-    eye = pose(b, v, (x, y, z), -.13*(1-reach), flap, fold, bank, pitch, nod,
+    eye = pose(b, v, (x, y, z), yaw, flap, fold, bank, pitch, nod,
                -.14*braking*(1-reach) - .29*fold, .005, reach)
-    if not hasattr(b, "place"):
+    if not native:
         _spread(b, v, flap, key)
     kernels(b, prop, v)
 
@@ -111,10 +122,11 @@ def fly(b, prop, f):
         width -= .46*close
     camera = V((x-.74-2.6*lens + 1.18*arc,
                 y-7+.63*close, z+1.95-.64*close-.23*settle))
-    if hasattr(b, "place"):
-        # The supplied rig fans its wings sideways. Arc toward the bill
-        # through the slow beat to reveal the two fans and orange breast.
-        camera.x += 3.2*close
+    if native:
+        # From behind, the near wing covers the face on the shutter beat.
+        # Stay level with the eye at the glint while keeping the front of
+        # the feeder lens visible. Let the turn carry us into the wing fan.
+        camera.x += 2.94*lens + 1.54*close
         camera.z += .32*close
     focus = eye.lerp(V((1.84, 0, .91)), .22*lens)
     look(camera, center, width, focus, roll=.035*lead-.042*close+.046*kick,
