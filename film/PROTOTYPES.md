@@ -25,3 +25,19 @@ Use one of `impact`, `matchcut`, `ink`, `impact-portrait`, `matchcut-portrait` o
 If interrupted, repeat the same command. Completed frames are reused only when the project, export script and sample count match. For a new mix, choose a new movie folder. The same picture frames can be reused. FFmpeg takes eight seconds from the original recording, makes short edge fades and writes H.264 with AAC. The initial gain is −2.5 dB. Inspect true peak and listen before accepting the mix. Changing the music start also requires new relative lyric timings in the projects.
 
 After all six movies finish, run the [screening checks](MOTIONMAXXING.md) and open the [local comparison timeline](remotion/README.md). Keep the original song, captions and intermediate frames out of the media directory.
+
+## Scrub the music in Blender
+
+The private listening copies start on frame **1**. Open a copy, press Space in the 3D viewport and drag the timeline to hear the sound at the playhead. For a clear view of contact, type **57** in the current frame field. The [sound strip](https://docs.blender.org/manual/en/5.0/video_editing/edit/montage/strips/sound.html) sits on channel 1 in the Video Sequencer. Mute it there to study the animation in silence. Playback follows the audio and can skip viewport frames on a busy PC. Use the screened MP4 for a smooth preview of the full lighting and motion.
+
+To make a listening copy after screening, use the same Windows shell and paths as above. Use a fresh folder outside the movie directory. Each study takes its own eight-second mix from the corresponding local MP4, so the short fades and level match the screening. The [Blender sound packer](https://github.com/blender/blender/blob/v5.1.2/source/blender/makesrna/intern/rna_sound_api.cc) stores that sound inside the new project. Keep the copies private.
+
+```powershell
+$listening = Read-Host 'New folder for the private listening copies'
+foreach ($study in 'impact','impact-portrait','matchcut','matchcut-portrait','ink','ink-portrait') {
+    & $blender --background --factory-startup --disable-autoexec (Join-Path $projects "$study.blend") --python-exit-code 1 --python film/playback.py -- --movies "$movies" --out "$listening"
+    if ($LASTEXITCODE -ne 0) { throw "Check the listening copy for $study" }
+}
+```
+
+The helper reopens each copy after removing its temporary WAV, checks the packed strip and landing, and leaves the original camera projects untouched. It refuses to overwrite an existing listening copy. To redo one study, use the single Blender command in the loop with that study's name and a fresh destination.
