@@ -181,6 +181,18 @@ def _place(scene, face, ctx, i, area, anchor, size, motion):
     x0, y0, width, height = _gate(camera, scene)
     macro = ctx.id == "05"
     focus, gap, blur = _depth(camera, width, macro)
+    # Keep the entire angled text surface in the air behind the subject.
+    # Near the desk a second surface (walnut or the display) is less than
+    # one unit behind focus. Leave room for both tracking and the far corner.
+    clearance = None
+    if ctx.id == "08" and i < 90:
+        gap = min(gap, .37 + 1.4 * design._glide((i-64)/26))
+        if i <= 64:
+            clearance = .65
+    elif ctx.id == "09" and i < ctx.cuts[1]:
+        wide = i < ctx.cuts[0]
+        gap = min(gap, .18 if wide else .21)
+        clearance = .45 if wide else .40
     u, enter, leave, _ = motion
     breath = sin(pi * u)
     near = focus + gap * (1 + .21 * enter + .13 * leave - .08 * breath)
@@ -221,6 +233,8 @@ def _place(scene, face, ctx, i, area, anchor, size, motion):
     ys = [y + k * (p.y + ry*p.z) / ((1-k*p.z) * height) for p in offsets]
     margin = min(min(xs), min(ys), 1-max(xs), 1-max(ys))
     far = depth - scale * min(p.z for p in offsets)
+    if clearance is not None and far > focus + clearance:
+        raise ValueError(f"Outside the measured desk clearance in {ctx.id} at {i+1}")
     if margin < .05 or near <= focus or far >= camera.data.clip_end:
         raise ValueError(f"Unsafe type projection in {ctx.id} at {i+1}")
     return margin, (max(ys)-min(ys))*1608, blur * (1/focus - 1/far)
