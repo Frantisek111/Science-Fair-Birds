@@ -2,7 +2,32 @@
 
 A visitor at the science fair should be able to pick the busiest hour for one Birdfy feeder, understand the counting rule and compare their prediction with evidence. The interactive field journal runs as local HTML, CSS and JavaScript. The same files serve English and Czech on GitHub Pages.
 
-## Design review
+## Following one visit
+
+The first page now belongs to the student’s Birdfy Feeder Bamboo. The question a visitor should be able to answer after scrolling is how a landing becomes a number. The previous clock remains the place to predict the busiest hour. A new Feeder link brings visitors back to the opening, and Clock bypasses the story.
+
+### Composition
+
+Use the same [web design tokens](https://github.com/dickwu/apple-design-skill/blob/1a49b2289d23e34be196334786c8d176827586a5/references/tokens.md) and forest colours as the journal. Keep the shot centred on the physical rail and lens, even on a phone. Keep the action on the page. The presentation, language switch and all six section links remain available. Our choice is a desktop toolbar with visible destinations and an iOS-like compact bottom bar with text and original line icons. See [tab-bars.md › Best practices](https://github.com/dickwu/apple-design-skill/blob/1a49b2289d23e34be196334786c8d176827586a5/references/hig/tab-bars.md#best-practices).
+
+~~~text
+Regular width                                     Compact width
+Daybreak    Feeder   Clock …     Present EN CS    Daybreak   Present EN CS
+                Question                                Question
+           Camera and two bins                       Bamboo feeder
+            Bird on the rail                       Bird on the rail
+Example       Scroll / Next        Back  Next      Example and controls
+Phone on left, time moves into the table           Phone gives way to table
+                                                  Six section links
+~~~
+
+### The shot that explains the study
+
+One clip starts at 08:59. An articulated Eurasian blue tit extends its feet, lands and looks into the camera. The frame from that angle travels to the phone. The clip time then travels to its place in the 08:00–09:00 row. Use the same timestamp throughout and calculate the example with the same function as the study. A table with labelled columns is easier to read here than a second chart. See [lists-and-tables.md › Content](https://github.com/dickwu/apple-design-skill/blob/1a49b2289d23e34be196334786c8d176827586a5/references/hig/lists-and-tables.md#content).
+
+The composition is specific to this instrument. The shutter originates at the lens, the feet touch the dowel and the one minute before 09:00 connects to the counting exercise. We left out simulated operating system controls, decorative scroll effects on the rest of the journal and an auto-playing introduction. People can stop, reverse or skip at any point. Buttons, a text summary and still poses preserve the story without motion. This follows [motion.md › Best practices](https://github.com/dickwu/apple-design-skill/blob/1a49b2289d23e34be196334786c8d176827586a5/references/hig/motion.md#best-practices). Neither a notification request nor a call to Birdfy is part of the demonstration.
+
+## Clock design review
 
 ### Summary
 
@@ -10,7 +35,7 @@ The earlier journal at [9f2c536](https://github.com/Frantisek111/Science-Fair-Bi
 
 ### Improvements
 
-- **Navigation, high priority.** The header left the screen as soon as the visitor compared predictions. Keep all five destinations in reach and indicate the current one. These are links to sections in a single document, so use real anchors with history, an active state and a skip link. This is a web adaptation of [layout.md › Visual hierarchy](https://github.com/dickwu/apple-design-skill/blob/1a49b2289d23e34be196334786c8d176827586a5/references/hig/layout.md#visual-hierarchy), which recommends “Order content by relative importance.”
+- **Navigation, high priority.** The header left the screen as soon as the visitor compared predictions. Keep all six destinations in reach and indicate the current one. These are links to sections in a single document, so use real anchors with history, an active state and a skip link. This is a web adaptation of [layout.md › Visual hierarchy](https://github.com/dickwu/apple-design-skill/blob/1a49b2289d23e34be196334786c8d176827586a5/references/hig/layout.md#visual-hierarchy), which recommends “Order content by relative importance.”
 - **Reading, high priority.** The earlier pages forced a light appearance and used a second dark surface for every chart. Follow the device appearance for the paper, chart, grouped rows and forms. Keep a dark foreground behind light text on the illustrated cover. See [dark-mode.md › Best practices](https://github.com/dickwu/apple-design-skill/blob/1a49b2289d23e34be196334786c8d176827586a5/references/hig/dark-mode.md#best-practices) and [color.md › Inclusive color](https://github.com/dickwu/apple-design-skill/blob/1a49b2289d23e34be196334786c8d176827586a5/references/hig/color.md#inclusive-color).
 - **Field guide, medium priority.** A student may know what an eye stripe is without knowing where to look for one. Let them reveal a marker on the illustration. The identifying clue always stays available in words. Keep the three examples clearly separated from actual camera files.
 
@@ -20,19 +45,19 @@ The sky belongs to the hour a visitor chooses. Let that light reach the woodland
 
 ## Layout and signature
 
-The key screen pairs a large question and a time choice with a blue tit about to land over an engraved valley. On a phone held upright the bird and clock sit between the question and the controls. Turn the phone sideways and the question and controls sit to the left of the bird.
+The prediction screen pairs a large question and a time choice with a blue tit about to land over an engraved valley. On a phone held upright the bird and clock sit between the question and the controls. Turn the phone sideways and the question and controls sit to the left of the bird.
 
 ```text
 Regular width                                   Compact width
-Daybreak  Five links  Present  EN CS            Daybreak  Present  EN CS
+Daybreak  Six links  Present  EN CS            Daybreak  Present  EN CS
                                                 Question
 Question                Clock and bird          Clock and bird
 Study in one sentence   Woodland and sky        Illustration caption
 Time · Compare          Illustration caption    Time · Compare
-                                                Five chapter links
+                                                Six chapter links
 ```
 
-The desktop toolbar keeps both columns available for the artwork and question. A permanent sidebar would reduce the space needed by the 24-hour scale. On compact widths a labelled bottom bar brings the five destinations within reach. Its links remain keyboard accessible. A single segmented language control replaces the slash separator. The controls use the site's own line icons and standard browser buttons, links, ranges, disclosure elements and dialogs. No SF Symbols or embedded system fonts are needed.
+The desktop toolbar keeps both columns available for the artwork and question. A permanent sidebar would reduce the space needed by the 24-hour scale. On compact widths a labelled bottom bar brings the six destinations within reach. Its links remain keyboard accessible. A single segmented language control replaces the slash separator. The controls use the site's own line icons and standard browser buttons, links, ranges, disclosure elements and dialogs. No SF Symbols or embedded system fonts are needed.
 
 ## Colour and typography
 
