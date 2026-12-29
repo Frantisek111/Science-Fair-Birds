@@ -1,0 +1,172 @@
+"""Private stereo edit and a separate, original effects stem. No music synthesis."""
+from math import exp, pi, sqrt
+import subprocess
+
+import numpy as np
+
+import edit
+import kinematics
+
+
+RATE = edit.RATE
+FRAME = edit.SAMPLES
+SCORE = "Waterfalls.wav"
+EFFECTS = "Foley.wav"
+COMBINED = "Screening mix.wav"
+
+
+def decode(path, start=0, stop=None):
+    """Always decode from source zero, including any MP3 priming information."""
+    selector = f"aresample={RATE},atrim=start_sample={start}"
+    if stop is not None:
+        selector += f":end_sample={stop}"
+    block = subprocess.check_output([
+        "ffmpeg", "-nostdin", "-v", "error", "-xerror", "-i", str(path),
+        "-map", "0:a:0", "-vn", "-af", selector, "-ac", "2", "-ar", str(RATE),
+        "-f", "f32le", "-"
+    ])
+    samples = np.frombuffer(block, dtype="<f4").reshape(-1, 2).copy()
+    if not np.isfinite(samples).all() or not samples.size:
+        raise ValueError("Check decoded stereo samples")
+    if stop is not None and len(samples) != stop-start:
+        raise ValueError("The decoded track is shorter than the picture edit")
+    return samples
+
+
+def save(path, signal):
+    if np.max(np.abs(signal)) > .9999:
+        raise ValueError("Protect the master from clipping")
+    subprocess.run([
+        "ffmpeg", "-nostdin", "-v", "error", "-n", "-f", "f32le", "-ar", str(RATE),
+        "-ac", "2", "-i", "-", "-map_metadata", "-1", "-c:a", "pcm_s24le", str(path)
+    ], input=np.asarray(signal, dtype="<f4").tobytes(), check=True)
+
+
+def rush(rng, duration, low, high, rise, decay):
+    """A short filtered stream of air or granular friction with tapered ends."""
+    count = round(duration*RATE)
+    t = np.arange(count)/RATE
+    spectrum = np.fft.rfft(rng.standard_normal(count))
+    f = np.fft.rfftfreq(count, 1/RATE)
+    spectrum *= (1-np.exp(-(f/low)**2))*np.exp(-(f/high)**2)
+    wave = np.fft.irfft(spectrum, n=count)
+    wave *= (1-np.exp(-t/rise))*np.exp(-t/decay)
+    wave *= np.minimum(1, (duration-t)/.008)
+    return np.asarray(wave/max(np.max(abs(wave)), 1.e-7), dtype=np.float32)
+
+
+def knock(rng, stiffness):
+    """Impulse of a tiny pad on hollow timber, or a switch on a metal deck."""
+    base = rush(rng, .165, 490, 6400, .00018, .0045)
+    t = np.arange(len(base))/RATE
+    for hz, strength, tail in ((153, .47, .028), (371, .28, .021), (947, .16, .008)):
+        base += (strength*np.sin(2*pi*hz*stiffness*t)*np.exp(-t/tail)
+                 * (1-np.exp(-t/.00047)))
+    return base
+
+
+def prepare_effects(scenes):
+    first, end = scenes[0].start, scenes[-1].start+scenes[-1].n
+    effects = np.zeros(((end-first)*FRAME, 2), dtype=np.float32)
+    cues = []
+
+    def place(label, frame, waveform, gain, pan=0., delay=0.):
+        index = round((frame-first)*FRAME+delay*RATE)
+        a = max(0, index)
+        b = min(len(effects), index+len(waveform))
+        if a >= b:
+            return
+        pan = max(-1, min(1, pan))
+        stereo = np.array([sqrt(.5-.5*pan), sqrt(.5+.5*pan)], dtype=np.float32)
+        effects[a:b] += waveform[a-index:b-index, None] * (stereo*gain)
+        cues.append(dict(cue=label, global_frame=round(frame, 3), local_sample=a, count=b-a))
+
+    for ctx in scenes:
+        rng = np.random.default_rng(95461 + ctx.start)
+        start = ctx.start
+        if ctx.id in edit.OUTDOOR:
+            length = ctx.n/edit.FPS
+            for j in range(2):
+                breeze = rush(rng, length, 120, 690, .42, length*.73)
+                breeze *= np.clip(np.arange(len(breeze))[::-1]/(RATE*.45), 0, 1)
+                place("Garden air", start, breeze, .005, -.86 if j == 0 else .86)
+        if ctx.id == "01":
+            place("Rime", start+round(.18*(ctx.n-1)), rush(rng, .53, 2350, 10800, .006, .1),
+                  .019, -.44)
+        if ctx.id in ("04", "12"):
+            release = ctx.event("launch" if ctx.id == "04" else "depart")
+            place("Timber release", start+release, knock(rng, 1.65), .032, -.17)
+            place("Snow slip", start+release, rush(rng, .41, 1950, 8500, .011, .075), .025)
+            # Locate the actual shoulder strokes on the retimed flight path.
+            lifts = [kinematics.pose(ctx, i).lift for i in range(release, ctx.n)]
+            previous = release
+            for j in range(1, len(lifts)-1):
+                if not lifts[j-1] > lifts[j] <= lifts[j+1]:
+                    continue
+                i = release+j
+                if ctx.id == "12" and j > 58:
+                    break
+                stretch = min(2.5, max(.74, (i-previous)/7))
+                previous = i
+                gain = .032*exp(-j/28) if ctx.id == "12" else .038+.01*ctx.u(i)
+                whoosh = rush(rng, .26*stretch, 225, rng.uniform(1650, 2800)/stretch,
+                              .031*stretch, .052*stretch)
+                place("Wing", start+i, whoosh, gain, -.18+.36*ctx.u(i), -.062*stretch)
+        if ctx.id == "05":
+            hit = start+ctx.contact
+            place("Near pad", hit, knock(rng, .84), .105, -.08)
+            place("Far pad", hit+2, knock(rng, 1.3), .044, .24)
+            place("Rail", hit, rush(rng, .24, 50, 165, .004, .031), .079)
+            for j in range(12):
+                offset = rng.uniform(.002, .32)
+                place("Snow chip", hit, rush(rng, .06, 1880, 7690, .0006, .009),
+                      .021*exp(-offset*4), rng.uniform(-.6, .55), offset)
+            place("Claw grip", hit+4, rush(rng, .19, 800, 3900, .012, .04), .021, -.23)
+        if ctx.id == "06":
+            bite = start+ctx.event("bite")
+            place("Beak", bite, knock(rng, 3.4), .032, .09)
+            for j, offset in enumerate((0, .014, .062, .23, .36)):
+                crack = rush(rng, .09, 1440, 6600, .0002, .006)
+                place("Sunflower", bite+kinematics.CRACK, crack, .042/(j+1)**.78, .12, offset)
+        if "notice" in ctx.events:
+            frame = start+ctx.event("notice")
+            for offset in (0, .135):
+                motor = rush(rng, .12, 118, 276, .016, .066)
+                motor *= .68+.32*np.cos(np.arange(len(motor))*2*pi*144/RATE)
+                place("Desk vibration", frame, motor, .045, .18, offset)
+            place("Glass tap", start+ctx.event("tap"), knock(rng, 2.95), .025, .09)
+        if "key" in ctx.events:
+            key = start+ctx.event("key")
+            place("Enter", key, knock(rng, 2.2), .045, .17)
+            place("Return spring", key, knock(rng, 3.6), .014, .14, .086)
+    return effects, sorted(cues, key=lambda row: row["local_sample"])
+
+
+def stems(music, timeline, scenes, folder, level=1.):
+    first, end = scenes[0].start, scenes[-1].start+scenes[-1].n
+    a = timeline["start_sample"] + first*FRAME
+    b = timeline["start_sample"] + end*FRAME
+    track = decode(music, a, b)
+    if not 0 <= level <= 2 or np.max(np.abs(track)) < .001:
+        raise ValueError("Check the score and effects gain")
+    effects, cues = prepare_effects(scenes)
+    effects *= level
+    track *= 10**(-2.6/20)
+    # Fade only the outside edges of the contiguous excerpt.
+    for seconds, reverse in ((.22 if first == 0 else .055, False),
+                             (1.84 if end == timeline["frames"] else .14, True)):
+        n = round(seconds*RATE)
+        envelope = np.sin(np.linspace(0, pi/2, n, dtype=np.float32))**2
+        for stem in (effects, track):
+            part = stem[::-1] if reverse else stem
+            part[:n] *= envelope[:, None]
+    peak = max(float(np.max(abs(signal))) for signal in (track, track+effects, effects))
+    gain = min(1., 10**(-1.6/20)/peak)
+    track *= gain
+    effects *= gain
+    mixed = track+effects
+    for name, signal in ((SCORE, track), (EFFECTS, effects), (COMBINED, mixed)):
+        save(folder/name, signal)
+    return dict(first_sample=a, last_sample_exclusive=b, sample_count=b-a, cues=cues,
+                mix_peak=float(np.max(abs(mixed))), gain=gain, foley_gain=level,
+                foley_peak=float(np.max(abs(effects)))), mixed
