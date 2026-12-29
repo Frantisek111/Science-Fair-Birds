@@ -99,7 +99,7 @@ def _watch(u, root=BRANCH, yaw=0.):
 
 
 def _push(i, start, leaving):
-    """Stay on the perch through the leg drive. The outside claws release last."""
+    """Stay on the perch through the leg drive."""
     lead = min(18, start) if leaving else start
     if i < start - lead:
         # Angle the tail past the convex lens while facing out from the rail.
@@ -109,6 +109,10 @@ def _push(i, start, leaving):
     spring = step(t, .73, 1.)
     spread = step(t, .37, 1.)
     toes = tuple(step(t, onset, 1.) for onset in (.87, .83, .89, .78))
+    if leaving:
+        # Facing -X puts the rear claw next to the apron at X .136.
+        # Its wrapped edge reaches .132, but the open tip would reach .205.
+        toes = (*toes[:3], 0.)
     foot = Foot(reach=toes)
     return Pose(root=RAIL if leaving else BRANCH, yaw=pi if leaving else 0.,
                 body=(.053*spring + .047*load, 0., .64 - .095*load + .037*spring),
@@ -196,7 +200,11 @@ def _land(ctx, i):
 def _fly_away(d):
     turn = step(d, 0, 40)
     p = _air(tau*d/6.5, step(d, 0, 8))
-    return replace(p, root=(-.22*d, .10*d*turn, .095*d),
+    # Hold through the last supported picture. At +1 the pads are already
+    # at X about -.207. Ease the halluces into the existing tuck by +2.
+    release = step(d, 0, 2)
+    feet = tuple(replace(f, reach=(*f.reach[:3], f.reach[3]*release)) for f in p.feet)
+    return replace(p, feet=feet, root=(-.22*d, .10*d*turn, .095*d),
                    yaw=pi - .43*turn, bank=-.21*pulse(d, 0, 19, 51),
                    twist=-.43*(1 - step(d, 0, 10)), pitch=p.pitch - .23*step(d, 0, 10))
 
