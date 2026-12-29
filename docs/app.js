@@ -547,7 +547,7 @@ $('save-log').onclick = () => {
   if (!entries.value.trim()) return fail(Error('empty'));
   download('daybreak-private.txt', entries.value, 'text/plain;charset=utf-8');
   dirty = false;
-  $('feedback').textContent = t('Keep this private log off the public site.', 'Tento soukromý deník nepatří na veřejný web.');
+  $('feedback').textContent = t('Check that your private log downloaded before closing this tab. Keep it off the public site.', 'Před zavřením karty ověř, že se deník stáhl. Soukromý deník na web nepatří.');
 };
 
 // Media stays separate from counts, even when a file contains a readable timestamp.
@@ -586,7 +586,7 @@ function gallery() {
   } else if (publicPhotos.length) {
     status.textContent = t('Selected observations from my Birdfy feeder.', 'Vybraná pozorování z mého krmítka Birdfy.');
   } else {
-    status.textContent = t('No feeder photos have been added yet.', 'Zatím tu nejsou snímky z krmítka.');
+    status.textContent = t('I haven’t added a feeder photo yet.', 'Zatím tu nejsou snímky z krmítka.');
   }
   if (skippedMedia) status.textContent += t(
     ' Skipped ' + skippedMedia + '. Choose up to 12 JPG, PNG, WebP, MP4 or WebM files.',

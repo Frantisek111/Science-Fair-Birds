@@ -78,8 +78,8 @@
     $('puzzle-scene').classList.toggle('answered', Boolean(choice));
     const reply = choice && Number(choice.value) === correct ? t('Yes. ', 'Správně. ') : '';
     $('explain-answer').textContent = choice ? reply + t(
-      'I count ' + correct + ' visits. The gap at 09:01 separates the last clip from the first two. The same bird could have returned.',
-      'Počítám ' + correct + ' návštěvy. Mezera v 09:01 odděluje poslední klip od prvních dvou. Mohl se vrátit stejný pták.'
+      correct + ' visits. The gap at 09:01 separates them. The same bird could have returned.',
+      correct + ' návštěvy. Dělí je mezera v 09:01. Mohl se vrátit stejný pták.'
     ) : '';
   }
   for (const button of answers) button.onclick = () => answerPuzzle(button);
@@ -161,8 +161,8 @@
     if (!report?.rows.length) {
       source.textContent = t('My study plan', 'Plán pozorování');
       title.textContent = t('Can one morning fool us?', 'Může nás jedno ráno zmást?');
-      main.textContent = t('One busy morning could lift the average. I’ll compare all 24 hours over 14 full days, then check how often the busiest hour came first.',
-        'Jediné rušné ráno může zvýšit průměr. Porovnám všech 24 hodin za 14 celých dnů a pak zjistím, jak často nejrušnější hodina vedla.');
+      main.textContent = t('One busy morning could lift the average. I’ll compare all 24 hours over 14 full days. Then I’ll check how often the busiest hour led.',
+        'Jediné rušné ráno může zvýšit průměr. Porovnám všech 24 hodin za 14 celých dnů. Pak zjistím, jak často nejrušnější hodina vedla.');
       note.textContent = report ? t('I haven’t logged a full day yet.', 'Zatím nemám žádný celý den pozorování.') :
         t('The published counts could not be read.', 'Zveřejněné údaje nelze přečíst.');
       return;

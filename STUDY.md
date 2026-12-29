@@ -45,7 +45,9 @@ This is a repeated **observational study**. Time passes naturally. I am choosing
 2027-02-02 0
 ```
 
-A single 0 after the date means a confirmed full day without any bird clips. A missing day is excluded. A CSV can have the header `date,time` and one date and time per line. A second entry for the same day adds times. The site also accepts seconds, then works at minute resolution. These are project input formats. I could not verify an official Birdfy CSV exporter.
+Write `0` only after confirming that the camera worked all day and recorded no bird clips. Leave a day out if you cannot confirm coverage. Missing days stay out of the average.
+
+For CSV, use the optional header `date,time` and one date and time per line. Extra rows for the same date add times. You can include seconds. The site groups clips by minute. This format belongs to the project. I could not verify an official Birdfy CSV exporter.
 
 6. Confirm full days and press **Calculate visits**. Save the private log on your own device. Reopen it with **Append TXT or CSV** in a fresh tab when adding another day. Download the tables whenever needed. The website does not keep a copy of entries after reload.
 
@@ -65,7 +67,9 @@ Imagine that four visits start between 07:00 and 08:00 on one day and none durin
 
 ## Check the camera against what you can see
 
-Before the trial, choose three short time windows at different times of day when you can watch the feeder directly. For example, watch for ten minutes in the morning, at midday and in the afternoon. Stay in the same unobtrusive spot. Note every visible landing. Compare your direct notes with the camera groups from the same windows. Mark the visits already underway at the start. A small check gives examples of camera limitations and does not provide a correction factor for all days.
+Before the trial, choose three short periods when you can watch the feeder. Try ten minutes each in the morning, at midday and in the afternoon. Stay in the same spot where you won’t disturb the birds. Note every landing you see and mark any visit already underway when you start.
+
+Compare your notes with the camera groups from those same periods. Look for an example of a landing the camera missed or a bird that stayed through two recordings. The check is too small to calculate a correction factor for all days.
 
 | Date and window | Landings I saw | Visit starts from clips | Possible reason for a difference |
 | --- | --- | --- | --- |
@@ -93,7 +97,9 @@ End the round with **Finish**. When the audience has voted, confirm that you wan
 
 ### A demonstration for one visitor
 
-Before revealing my prediction, invite someone to choose an hour on the dial. They can tap a number, drag the gold marker or use the arrow keys. The changing sky illustrates the time they chose. The camera has not measured the light shown in the picture. The dial starts at noon and never changes my original 07:00 prediction or any observations. On a phone, the section links sit at the bottom. Choose **Data** for the observation area or **Count** for the practice example.
+Before revealing my prediction, ask a visitor to pick an hour. They can tap a number, drag the gold marker or use the arrow keys. The sky illustrates their choice. The camera did not measure that light.
+
+The dial starts at noon. Moving it leaves my original 07:00 prediction and all observations unchanged. On a phone, use the links at the bottom. Choose **Data** for the observations or **Count** to practise.
 
 Open **Try counting** and ask why three practice clips make two visits. Ask what will happen if the camera also records a clip at 09:01. Switch on **Include a clip at 09:01**. All four clips now form a single visit, counted in the 08:00 hour because it started at 08:59. The example stays out of the results.
 

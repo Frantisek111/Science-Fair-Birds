@@ -6,7 +6,7 @@
 
 ![Desktop preview of Daybreak with a blue tit inside the 24-hour dial](preview.jpg)
 
-[View the mobile layout](mobile-preview.jpg)
+[View the mobile layout](mobile-preview.jpg) · [See the classroom vote](presentation-preview.jpg)
 
 ## Present at the fair
 
@@ -40,7 +40,9 @@ The site counts repeat visits. Neither a video count nor an AI species label giv
 
 ## Official Birdfy sources
 
-The [Birdfy app guide](https://support.birdfy.com/birdfy-app/introduction-birdfyapp/) documents Moments, AI labels, a collection and summary statistics. The [FAQ](https://support.birdfy.com/faq-troubleshooting/) describes downloading videos. I could not verify a documented public API, event webhook or automatic photo feed. This independent project uses records you choose from the official app. It has no Birdfy account connection. Filenames are optional suggestions that must be checked against the app. No password, access code or device share link belongs in this project.
+The [Birdfy app guide](https://support.birdfy.com/birdfy-app/introduction-birdfyapp/) documents Moments, AI labels, a collection and summary statistics. The [FAQ](https://support.birdfy.com/faq-troubleshooting/) explains how to download videos. I could not verify a documented public API, event webhook or automatic photo feed.
+
+Daybreak reads the records you choose from the official app. It does not sign in to Birdfy. If you use filenames to suggest times, check each one against Moments. Keep passwords, access codes and device sharing links private.
 
 ## Publishing on GitHub Pages
 
@@ -61,6 +63,9 @@ The film and music are reserved for a later brief. When the original film, music
 
 ## Implementation and verification
 
-- [analysis.js](docs/analysis.js) groups bird-positive minutes and validates daily summaries. [app.js](docs/app.js) renders the bilingual exhibit and manages temporary local previews and file downloads. [presentation.js](docs/presentation.js) keeps the presentation and its votes separate. [styles.css](docs/styles.css) and [presentation.css](docs/presentation.css) handle the two layouts, print and reduced motion.
-- On the approved Windows checkout run `node --test tests/analysis.test.js`. The tests use artificial inputs separate from the exhibit. Verify keyboard interaction, both languages, narrow screens, offline use, print expansion, image previews, CSV and day summaries in a browser.
+- [analysis.js](docs/analysis.js) groups minutes with bird clips and validates daily summaries.
+- [app.js](docs/app.js) displays the bilingual journal and manages local previews and downloads.
+- [presentation.js](docs/presentation.js) keeps classroom votes separate from the study.
+- [styles.css](docs/styles.css) and [presentation.css](docs/presentation.css) handle the layouts, printing and reduced motion.
+- On the approved Windows checkout run `node --test tests/analysis.test.js`. The tests use artificial inputs separate from the exhibit. The [minute grid](verify/README.md) checks all 256 combinations of eight clip minutes and compares both exports. Verify keyboard interaction, both languages, narrow screens, offline use, print expansion, image previews, CSV and day summaries in a browser.
 - [Design direction](DESIGN.md), [design tools](DESIGN-TOOLS.md) and [artwork and font credits](docs/assets/credits.md) document the visual decisions and asset sources. Typography is local Newsreader and DM Sans under their included SIL Open Font Licenses. This is a student project independent of Birdfy.
