@@ -4,7 +4,7 @@ The test joins **04** and **05**. Watch the feet hang just above the rail as the
 
 ## Set up the private edit
 
-Use the isolated Windows project checkout, Blender 5.1.2, Python 3.11 with NumPy and FFmpeg on the process path. Confirm the Windows checkout and session revision before each run. Keep the recording, words, projects and rendered media outside Git. Set `$blender` to the installed executable and `$music` to the approved local MP3. Use a fresh version number for any new camera, voice or sample pass.
+Use the isolated Windows project checkout, Blender 5.1.2, Python 3.11 with NumPy and FFmpeg on the process path. Confirm the Windows checkout and session revision before each run. Keep the recording, words, projects and rendered media outside Git. Set `$blender` to the installed executable and `$music` to the approved local MP3. Reuse [MapV1](TIMING.md) for all camera tests. Use a fresh proof version for a different camera, voice or sample pass.
 
 ```powershell
 $homeFilm = Join-Path $env:USERPROFILE 'Videos\The Hidden Hours'
@@ -16,8 +16,10 @@ $shots = Join-Path $pass 'Shots'
 $editMap = Join-Path $map 'edit.json'
 $words = Join-Path $map 'words.json'
 $flags = @('--background','--factory-startup','--disable-autoexec','--python-exit-code','1')
-py -3.11 hidden_hours/listen.py --music $music --words $voice --reviewed --out $map
-if ($LASTEXITCODE) { throw 'Review the source or timings' }
+if (-not (Test-Path -LiteralPath $editMap)) {
+    py -3.11 hidden_hours/listen.py --music $music --words $voice --reviewed --start 1.4333333333333333 --out $map
+    if ($LASTEXITCODE) { throw 'Review the source or timings' }
+}
 $clock = Get-Content -Raw -Encoding UTF8 $editMap | ConvertFrom-Json
 $flight = $clock.scenes | Where-Object id -eq '04'
 $grip = $clock.scenes | Where-Object id -eq '05'
@@ -39,7 +41,7 @@ foreach ($id in @('04','05')) {
     if ($id -eq '04') {
         $picks = @(0, ($launch+4), ($launch+10), [int]($flight.n/2), ($flight.n-1))
     } else {
-        $picks = @(0, ($touch-6), $touch, ($touch+6), ($grip.n-1))
+        $picks = @(0, ($touch-6), $touch, ($touch+3), ($touch+6), ($touch+10), ($grip.n-1))
     }
     & $blender @flags $file --python hidden_hours/render.py -- --stage check --out "$pass\Check" --frames @picks
     if ($LASTEXITCODE) { throw "Camera check $id" }
@@ -48,6 +50,8 @@ foreach ($id in @('04','05')) {
 
 In the flight view, check wing tips, gaze, yellow breast, white cheeks, feet and all four framing edges. Look at the near pad on the macro cut, the direction of the talons, light under the grip, snow release and the return to a quiet body pose. Review actual frames before committing to a moving test.
 
+The inspector prints the largest relative focal length step away from hard cuts. Check any abrupt jump against the pictures. The ray aimed at the eye should usually see the cornea named Onyx. A twig, flake or vane can pass in front. Investigate prolonged obstructions. On 05, read the paired clearance reports in near, far order. Values use Blender units. Zero means the deformed toe surface meets the ideal round rail. A negative value indicates penetration into the cylinder. The second number counts vertices inside the apron. It should stay at zero.
+
 ## Review the private typography and motion
 
 ```powershell
@@ -55,12 +59,13 @@ foreach ($id in @('04','05')) {
     & $blender @flags --python hidden_hours/build.py -- --map $editMap --id $id --words $words --out $shots
     if ($LASTEXITCODE) { throw "Voice build $id" }
     $file = Join-Path $shots "$id.blend"
-    & $blender @flags $file --python hidden_hours/inspect_shot.py --
+    if ($id -eq '04') { $ink = @(8, 40, 71, 140) } else { $ink = @(0, 6, 73) }
+    & $blender @flags $file --python hidden_hours/inspect_shot.py -- --type-rays 16 --frames @ink
     if ($LASTEXITCODE) { throw "Voice inspection $id" }
 }
 ```
 
-Use the local **one-based** `HH_TYPE` first and last numbers to choose a visible frame. Subtract one for `--frames` on both tools. A diagnostic such as `--type-rays 16 --frames 17 20` samples the strokes at those offsets. A blocked ray can mean intentional wing overlap or an obstruction. Inspect a still to distinguish those cases. Only clean original CGI without any words leaves the PC.
+The offsets above are active under MapV1. Expect 44 pictures carrying type in 04 and 23 in 05. For a different cut, use the local **one-based** `HH_TYPE` first and last numbers to choose a visible frame. Subtract one for `--frames` on both tools. A blocked ray can mean intentional wing overlap or an obstruction. Inspect a still to distinguish those cases. Only clean original CGI without private words leaves the PC.
 
 ```powershell
 foreach ($id in @('04','05')) {

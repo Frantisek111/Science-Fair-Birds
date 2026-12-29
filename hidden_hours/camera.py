@@ -1,5 +1,5 @@
 """Move a physical scope camera through the exterior performances."""
-from math import exp, pi, sin
+from math import cos, exp, pi, sin
 
 import bpy
 from mathutils import Euler, Vector as V
@@ -66,19 +66,33 @@ def _eye(actor, position):
                key=lambda e: (position-e).length_squared)
 
 
-def _flight(cam, ctx, i, a):
+def _carriage(ctx):
+    """Translate the dolly on a smoothed path, independent of the shoulder beat."""
+    from kinematics import pose
+
+    positions = [V(pose(ctx, i).root) for i in range(ctx.n)]
+    weights = [(j, exp(-.5*(j/3.2)**2)) for j in range(-9, 10)]
+    total = sum(k for j, k in weights)
+    return [sum((positions[max(0, min(i+j, ctx.n-1))]*k for j, k in weights),
+                V((0, 0, 0))) / total for i in range(ctx.n)]
+
+
+def _flight(cam, ctx, i, a, track):
     t = ctx.u(i)
     r = a.root.matrix_world.translation.copy()
-    u = ease(t, .11, .75)
-    brake = ease(t, .54, .99)
-    # Low, lateral tracking reveals the far set of flight feathers during
-    # braking. A small lead at takeoff settles into space for the next word.
-    p = r + V((-1.65 + 4.88*u + 1.18*brake, -15.6 + 1.85*brake,
-               2.45 - 1.85*u + .77*brake))
-    aim = r + V((.47-.71*u-.21*brake, .03, .86+.16*brake))
+    u = ease(t, .055, .79)
+    brake = ease(t, .57, 1)
+    # Come around the breast as the bird slows. From the V1 side angle the
+    # two fans projected onto one another. Keep a clear line past the bin at
+    # the end of the move while the near shoulder clears the white cheek.
+    arc = -.114 + .625*u + .142*brake
+    radius = 15.9 - .76*u - .85*brake
+    p = track[i] + V((radius*sin(arc), -radius*cos(arc),
+                      3.27 - 1.79*u + 1.55*brake))
+    aim = r.lerp(track[i], .33) + V((.47-.71*u-.13*brake, .03, .83+.25*brake))
     focus = _eye(a, p)
-    key(cam, i, p, aim, focus, 85 + 9*u + 6*brake, 5.6+1.6*brake,
-        -.012 + .037*sin(t*pi)**2)
+    key(cam, i, p, aim, focus, 87+10*u+7*brake, 5.1+1.5*brake,
+        -.014 + .039*sin(t*pi)**2)
 
 
 def _landing(cam, ctx, i, a):
@@ -90,17 +104,17 @@ def _landing(cam, ctx, i, a):
         # while focus transfers from the nearest pad to the curved grip.
         settle = ease(elapsed, -22, 5)
         pad = a.feet[0].matrix_world.translation.copy()
-        focus = pad.lerp(PAD+V((.042, -.012, -.018)), .74*settle)
-        aim = pad.lerp(PAD, .62*settle) + V((-.105, .004, .064-.05*settle))
+        focus = pad.lerp(PAD+V((.011, -.020, .002)), .9*settle)
+        aim = pad.lerp(PAD, .62*settle) + V((-.114, .004, .061-.047*settle))
         p = aim+V((-1.46+.76*t, -2.94+.28*t, 1.06-.41*t+.017*rebound))
-        key(cam, i, p, aim, focus, 101+8*t, 13.5+3.5*settle,
+        key(cam, i, p, aim, focus, 101+8*t, 13.5+5.5*settle,
             .034-.056*t+.012*rebound)
     else:
         # Allow a full body recovery before moving to the seed. The optical
         # centre stays almost still while the head and chest settle.
-        p = V((2.02-2.95*t, -13.6+1.4*t, 2.74-.8*t))
-        aim = V((-.44+.19*t, 0, .88+.06*t))
-        key(cam, i, p, aim, _eye(a, p), 88+13*t, 6.8, -.011*(1-t))
+        p = V((.84-3.38*t, -13.1+.71*t, 3.12-.85*t))
+        aim = V((-.46+.22*t, 0, .87+.045*t))
+        key(cam, i, p, aim, _eye(a, p), 88+14*t, 6.3, -.011*(1-t))
 
 
 def _extent(cam, objects):
@@ -121,9 +135,11 @@ def _extent(cam, objects):
 
 def _soft_fit(ctx, cam, planned):
     """Protect the whole flight without zooming in and out on every beat."""
-    for i, (focal, needed) in planned.items():
+    for i, (focal, _) in planned.items():
         group = ctx.segment(i)[0]
-        factor = max(1+(ratio-1)*exp(-((i-j)/11)**2)
+        # A long envelope spans multiple beats. A per-pose focal adjustment
+        # otherwise zooms in during every upstroke and pulses at normal speed.
+        factor = max(1+(ratio-1)*exp(-((i-j)/30)**2)
                      for j, (_, ratio) in planned.items()
                      if ctx.segment(j)[0] == group)
         cam.data.lens = focal/factor
@@ -143,10 +159,11 @@ def build(ctx, actor, prop):
     subjects = [] if not actor else [item for item in actor.root.children_recursive
                                      if item.type in {"MESH", "CURVE"}]
     planned = {}
+    track = _carriage(ctx) if ctx.id == "04" else None
     for i in range(ctx.n):
         scene.frame_set(i+1)
         if ctx.id == "04":
-            _flight(cam, ctx, i, actor)
+            _flight(cam, ctx, i, actor, track)
         elif ctx.id == "05":
             _landing(cam, ctx, i, actor)
         else:
