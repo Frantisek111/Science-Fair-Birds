@@ -78,7 +78,7 @@ At 320 × 640, the first layout put the comparison action behind the bottom navi
 
 At 844 × 390 the portrait layout left most of the bird below the navigation. The landscape layout reserves space for the heading, navigation and illustration credit before sizing the dial. Each chapter icon sits beside its label to leave more room for the bird. At 568 × 320 check the interval between the arrows as well as the small dial numbers. All five destinations and the two hour buttons keep at least 44 px of height.
 
-On small screens, follow a prediction all the way to the example. Choose 23:00 and compare it with 07:00. Both intervals should be visible before the link to the next exercise. Open the example and look for the three clips and 09:01 switch above the navigation. Putting the longer explanation first used to hide the very thing the visitor asked to see.
+On small screens, follow a prediction all the way to the example. Choose 23:00 and compare it with 07:00. Before following the exercise link, the visitor should see whether any full days have been recorded and see both intervals. Open the example and look for the three clips and 09:01 switch above the navigation. Putting the longer explanation first used to hide the very thing the visitor asked to see.
 
 Inspect the picture behind individual clock numbers. A long tick crossed the edge of 04 in the Czech view even though all solid pairs passed. Shorter ticks leave room for enlarged numbers. The bright morning landscape also reached 4.48 to 1 under part of 08. The compact dial now extends the shaded area beneath the inner edge of the numerals. Check again if the artwork, type, SVG radius or phone crop changes.
 
