@@ -164,6 +164,14 @@ def _daylight(ctx):
     rim = w.light("Winter | Snow bank beyond the rail", (-2.47, 1.32, 1.06),
                   (-.04, -.16, .055), 0, 1.76, "c1e0ff").data
     rim.shape, rim.size_y = 'RECTANGLE', .61
+    if ctx.id in {"03", "04"}:
+        # A patch of snow outside the frame reflects the early sunlight.
+        # Its fixed position near the shaded branch lets the bird naturally
+        # leave the reflection as the blue sky opens above the feeder.
+        snow = w.light("Winter | Sunlit snow under the apple tree",
+                       (-8.13, -4.17, 2.68), (-9.72, .19, 2.02),
+                       58., 3.65, "fff4ea").data
+        snow.shape, snow.size_y = 'RECTANGLE', 2.05
 
     frames = sorted({0, ctx.n-1, *range(0, ctx.n, 6), *ctx.cuts,
                      *(cut-1 for cut in ctx.cuts)})
