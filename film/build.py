@@ -36,7 +36,7 @@ def build(study,out,portrait,caption_path):
     s.view_settings.look = "AgX - Medium High Contrast"
     s.render.filepath = "//frames/"+study+"_"
     actor = bird.make()
-    plumage.detail(actor)
+    plumage.detail(actor, close=study == "capture")
     if study == "capture":
         import flight_detail
         flight_detail.detail(actor)

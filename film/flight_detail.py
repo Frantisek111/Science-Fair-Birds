@@ -1,10 +1,10 @@
 """Capture's close flight pass. Call after plumage.detail, before shots.bake."""
-from math import hypot, pi, sin, sqrt
+from math import cos, hypot, pi, sin, sqrt
 
 from mathutils import Vector
 
 from plumage import _FLOW, _TINT, _attributes, _smooth
-from world import paint, palette, rgb
+from world import mesh, paint, palette, rgb
 
 
 # Keep bird.feather's closed 15 x 10 mesh. Spend the last six rings on
@@ -44,7 +44,8 @@ def _trace(curve, paths, width, material):
             u = co[1]/length
             p.co = co
             p.handle_left_type = p.handle_right_type = 'VECTOR'
-            p.radius = (.65 + .35*_smooth(0, .22, u))*(1-.96*u**1.7)
+            p.radius = (.12 + .88*_smooth(.025, .24, u))*(1-.86*u**1.7)
+            p.radius *= 1-.99*_smooth(.63, .92, u)
 
 
 def _vane(feather, index):
@@ -64,26 +65,30 @@ def _vane(feather, index):
     bias = .14 + .23*outer
     sweep = -.14
     dorsal = _SLATE.lerp(_BLUE, .49-.29*outer)
-    ventral = _SILVER.lerp(_PEARL, .28-.19*outer)
+    ventral = _SMOKE.lerp(_SILVER, .56-.31*outer)
+    if kind == "Secondary":
+        ventral = _BLUE.lerp(_SMOKE, .57)
     if tail:
         # Feather X points across the tail. Mirror the narrow outer vane
         # about the middle rectrix instead of hooking the whole fan sideways.
         side = (4-index)/4
         bias, sweep = .15*side, .022*side
         dorsal = _BLUE.lerp(_TEAL, .21+.14*abs(side))
-        ventral = _SMOKE.lerp(_SILVER, .35*abs(side))
+        ventral = _SLATE.lerp(_BLUE, .39+.28*abs(side))
 
     # Keep neighbouring tips in order. The small variations in grain and
     # width can change faster than the bend across the fan.
     bend = .004*sin(.62*index)
-    twist = .04*sin(.62*index+.6) + .13*outer
+    twist = .022*sin(.62*index+.6) + .068*outer
     vertices, grain, tint = [], [], []
     for u, broad, narrow in _SECTIONS:
         spread = broad + (narrow-broad)*outer
         radius = width*spread*(1 + .018*sin(phase)*u)
         y = length*u
-        mid = length*(sweep*u*u + .112*outer*u**5)
+        mid = length*(sweep*u*u + .078*outer*u**5)
         z = .043*sin(pi*u) - .062*u*u + bend*u**3
+        if kind == "Primary":
+            z -= .005*index*u*u
         roll = twist*u*u
         thickness = .001 + .010*sqrt(spread)*(1-.54*u)
         # Round the narrow side first. Bring the shaft back towards the
@@ -102,9 +107,12 @@ def _vane(feather, index):
             rake = .58 + .36*u + (.21 if q < 0 else 0)
             grain.extend((offset*10, (y-rake*abs(offset))*54, phase))
             if abs(q) == 1:
-                color = dorsal.lerp(_SMOKE, .64)
+                color = dorsal.lerp(_SMOKE, .45)
             elif lower:
-                color = ventral.lerp(_PEARL, .30*(1-u))
+                # The outer fingers carry pale silver towards the tips.
+                # The closer blue coverts cast a softer shadow at the base.
+                light = .12*_smooth(.39, .87, u) if kind == "Primary" else .065*u
+                color = ventral.lerp(_TEAL if tail else _PEARL, light)
             else:
                 color = dorsal.lerp(_TEAL, .38*max(q, 0))
             shade = .91 + .08*u + .045*sin(phase) + .05*abs(q)
@@ -121,16 +129,16 @@ def _vane(feather, index):
     data.update()
     for child in feather.children:
         if child.name.startswith("Shaft"):
-            _trace(child, (vertices[2::10], vertices[8::10]), .0038, "Quill")
+            _trace(child, (vertices[2::10], vertices[8::10]), .0031, "Quill")
         elif child.name.startswith("Fringe"):
             _trace(child, (vertices[5::10],), .0018, "Vane edge")
 
 
 _UNDER = {
-    "Underwing": _SMOKE.lerp(_SILVER, .54),
-    "Pale band": _SILVER.lerp(_PEARL, .32),
-    "Underwing tip": _SILVER,
-    "Axillary": _SILVER.lerp(_PEARL, .43),
+    "Underwing": _BLUE.lerp(_SMOKE, .28),
+    "Pale band": _SILVER.lerp(_PEARL, .13),
+    "Underwing tip": _BLUE.lerp(_TEAL, .34),
+    "Axillary": _BLUE.lerp(_SMOKE, .43),
 }
 
 
@@ -140,10 +148,20 @@ def _covert(feather, kind):
     if kind in _UNDER:
         tint = []
         for row in range(15):
-            base = _UNDER[kind].lerp(_PEARL, .32*(1-row/14))
+            u = row/14
+            base = _UNDER[kind].lerp(_SILVER, .25*_smooth(.40, .96, u))
             for j in range(10):
-                color = base if 0 < j < 5 else base.lerp(_SMOKE, .57)
+                color = base if 0 < j < 5 else base.lerp(_SLATE, .34)
+                if kind == "Axillary":
+                    # The old straight bases poked through the shoulder as
+                    # white chevrons. Seat the root inside, then sweep out.
+                    p = data.vertices[row*10+j].co
+                    relief = p.z - (.043*sin(pi*u) - .062*u*u)
+                    p.z = relief*(.15+.68*sin(pi*u)**.58) - .088*_smooth(.06, .89, u)
                 tint.extend((*color, 1))
+        if kind == "Axillary":
+            feather.location.x = .012
+            feather.location.z = -.056
         data.attributes[_TINT].data.foreach_set("color", tint)
         data.update()
 
@@ -160,10 +178,54 @@ def _covert(feather, kind):
             _trace(child, (edge,), .0014, "Snow" if kind == "Wing bar" else "Vane edge")
 
 
+def _shoulder(elbow):
+    """Short coverts follow the curved leading edge and turn over the arm."""
+    shoulder = next(o for o in elbow.children if o.name.startswith("Leading edge"))
+    shoulder.data.materials[0] = palette["Shoulder down"]
+    vertices, faces, flow, tint = [], [], [], []
+    # Parametrize the existing elliptical cushion from the leading edge
+    # around the underside. Each overlapping course starts inside it. The
+    # individual tips stand free of the next course and catch the rim.
+    for band in range(4):
+        for i in range(16):
+            phase = 2.4*i + 1.73*band
+            start = -.40 + .79*band + .042*sin(phase)
+            arc = 1.25 + .072*cos(phase)
+            lat = -1.26 + .159*(i + .43*(band % 2))
+            span = .132 + .009*sin(2*phase)
+            for row in range(11):
+                u = row/10
+                width = span*(.04 + sin(pi*u**1.25)**.56)
+                angle = start + arc*u
+                for col in range(7):
+                    q = (col-3)/3
+                    a = lat + width*q + .085*u - .04*lat*u
+                    x = cos(a)*cos(angle)
+                    y = sin(a)
+                    z = -cos(a)*sin(angle)
+                    normal = Vector((x/.19, y/.42, z/.125)).normalized()
+                    crest = .003*(1-q*q)*sin(pi*u)
+                    lift = -.009 + .014*_smooth(.03, .44, u) + .008*u*u + crest
+                    p = Vector((.19*x, .42*y, .125*z)) + normal*lift
+                    idx = len(vertices)
+                    vertices.append(p)
+                    flow.extend((width*q*4, u*8 - abs(q)*1.5, phase))
+                    base = _SLATE.lerp(_BLUE, .62 + .25*sin(angle))
+                    color = base.lerp(_TEAL, (.13 + .055*band)*_smooth(.25, .92, u))
+                    gain = .88 + .045*sin(phase) + .13*u + .045*(1-abs(q))
+                    tint.extend((*(color*gain), 1))
+                    if row and col:
+                        faces.append((idx-8, idx-1, idx, idx-7))
+    cover = mesh("Shoulder coverts", vertices, faces, "Flight vanes", shoulder)
+    _attributes(cover.data, flow, tint)
+
+
 def _wings(b):
     paint("Quill", "435969", rough=.40)
     paint("Vane edge", "67899e", rough=.52)
+    paint("Shoulder down", "224e77", rough=.56, texture=71)
     for elbow, wrist, fingers in b.wings:
+        _shoulder(elbow)
         for i, feather in enumerate(fingers):
             _vane(feather, i)
         arm = sorted((o for o in elbow.children if o.name.startswith("Secondary")),
