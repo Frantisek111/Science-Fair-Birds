@@ -157,17 +157,20 @@ def _soft_fit(ctx, cam, planned):
 
 
 def full_bird(ctx, i):
-    return ctx.id == "04" or (ctx.id == "05" and i >= ctx.cuts[0])
+    return (ctx.id in {"03", "04", "10a", "10c", "10e"}
+            or (ctx.id == "05" and i >= ctx.cuts[0])
+            or (ctx.id == "12" and i < ctx.cuts[0]))
 
 
 def build(ctx, actor, prop):
     """Bake the camera after every animated object has finished keying."""
+    import outdoor
     scene = bpy.context.scene
     cam = place_camera(scene, ctx.label)
     subjects = [] if not actor else [item for item in actor.root.children_recursive
                                      if item.type in {"MESH", "CURVE"}]
     planned = {}
-    track = _carriage(ctx) if ctx.id == "04" else None
+    track = _carriage(ctx) if ctx.id == "04" else outdoor.paths(ctx, actor, prop)
     for i in range(ctx.n):
         scene.frame_set(i+1)
         if ctx.id == "04":
@@ -175,7 +178,7 @@ def build(ctx, actor, prop):
         elif ctx.id == "05":
             _landing(cam, ctx, i, actor)
         else:
-            raise ValueError("Select the proof cameras 04 and 05")
+            outdoor.CAMERAS[ctx.id](cam, ctx, i, actor, track)
         if full_bird(ctx, i):
             ratio = _extent(cam, subjects)*cam.data.lens/(36*.446)
             planned[i] = cam.data.lens, max(1., ratio)

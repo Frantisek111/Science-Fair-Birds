@@ -51,6 +51,84 @@ def sightline(scene, cam, eyes):
     return blocker.name.partition(".")[0] if hit else "miss"
 
 
+def _gate(scene, point, margin, label):
+    p = world_to_camera_view(scene, scene.camera, point)
+    remaining = min(p.x, 1-p.x, p.y, 1-p.y)
+    check(p.z > 0 and remaining >= margin, f"{label} gate {tuple(round(v, 4) for v in p)}")
+    return remaining
+
+
+def _desk(scene, ctx):
+    import records
+    data = records.validate(json.loads(scene["HH observations"]))
+    check(data == records.example(), "Unexpected data in the demonstration")
+    photo = bpy.data.images[scene["HH photo"]]
+    check(photo.packed_file and tuple(photo.size) == edit.SIZE, "Missing 07 capture")
+    desk = {k: scene.objects[n] for k, n in json.loads(scene["HH desk"]).items()}
+    if ctx.id in ("08", "09"):
+        capture = desk["capture"]
+        check(any(n.type == 'TEX_IMAGE' and n.image == photo for s in capture.material_slots
+                  for n in s.material.node_tree.nodes), "Wrong phone picture")
+    if ctx.id == "11":
+        screen = desk["screen"]
+        check(screen["HH demonstration"] and list(screen["HH counts"]) == data["counts"],
+              "Incorrect on-screen hourly bins")
+        visits = [m for m in scene.objects if "visit_id" in m]
+        check(len(visits) == len(data["rows"]), "Wrong number of chart marks")
+        times = {row["id"]: int(row["time"][:2]) for row in data["rows"]}
+        check({m["visit_id"]: m["hour"] for m in visits} == times, "Wrong visit marks")
+        check({(m["hour"], m["level"]) for m in visits}
+              == {(h, j) for h, n in enumerate(data["counts"]) for j in range(n)},
+              "Missing or duplicated stack position")
+        labels = {o.data.body for o in scene.objects if o.type == "FONT"}
+        check({"Demonstration data", edit.QUESTION, "00", "23"}.issubset(labels),
+              "Missing status, question or edge hour")
+        print("Demonstration", len(visits), "visits, 24 bins, hold", screen["HH chart hold"])
+    print("Capture signature", scene["HH photo hash"])
+    return desk
+
+
+def _desk_frame(scene, ctx, i, desk):
+    if ctx.id == "08" and i == ctx.event("tap"):
+        gap = (desk["tap_tip"].matrix_world.translation-desk["alert"].matrix_world.translation).length
+        check(gap <= .018, f"Finger misses phone target by {gap:.4f}")
+        print("Tap gap", round(gap, 6))
+    if ctx.id in ("09", "10d") and i == ctx.event("key"):
+        top = desk["enter"].matrix_world.translation
+        gap = (desk["key_tip"].matrix_world.translation-top).length
+        check(abs(top.z-.204) <= .001 and gap <= .018,
+              f"Finger misses depressed Enter by {gap:.4f} or incorrect travel {top.z:.4f}")
+        print("Enter gap", round(gap, 6))
+    if (ctx.id == "08" and i == ctx.n-1) or (ctx.id == "09" and i in (0, 42)):
+        handle = desk["phone"].matrix_world
+        print("Phone at", i, tuple(round(v, 4) for v in handle.translation),
+              tuple(round(v, 4) for v in handle.to_euler()))
+        if i == 42:
+            check(abs(handle.translation.z-.066) < .003, "Phone did not reach desk")
+        else:
+            check((handle.translation-Vector((-2.78, -.74, 2.57))).length < .025,
+                  "Phone moved at the handoff")
+    if ctx.id in ("10d", "11") or (ctx.id == "09" and i >= ctx.cuts[-1]):
+        mat = desk["screen"].matrix_world
+        return min(_gate(scene, mat @ Vector((x, y, .006)), .025, f"Table {i}")
+                   for x in (-2.08, 2.08) for y in (-.82, .82))
+    if ctx.id == "08" and i >= ctx.event("tap")+12:
+        mat = desk["glass"].matrix_world
+        return min(_gate(scene, mat @ Vector((x, y, .006)), .025, f"Phone {i}")
+                   for x in (-.478, .478) for y in (-.234, .675))
+
+
+def _title(scene):
+    lines = sorted((o for o in scene.objects if "HH line" in o), key=lambda o: o["HH line"])
+    check([o.data.body for o in lines] == [edit.TITLE, edit.END_QUESTION, edit.AUTHOR],
+          "Closing title, question or credit differs from approved copy")
+    for obj in lines:
+        check(not obj.hide_render and not obj.data.font.packed_file, "Check closing type")
+        margin = min(_gate(scene, obj.matrix_world @ Vector(v), .05, obj.name)
+                     for v in obj.bound_box)
+        print("Closing", obj.name, round(margin, 5))
+
+
 def verify(scene, ctx, clean, rays=0, selected=None):
     check(not bpy.data.libraries, "Unexpected external linked library")
     check(scene.render.engine == 'CYCLES' and scene.view_settings.view_transform == 'AgX',
@@ -63,6 +141,8 @@ def verify(scene, ctx, clean, rays=0, selected=None):
     events = set((m.frame-1) for m in scene.timeline_markers)
     check(events == {0, *ctx.cuts, *ctx.events.values()}, "Missing timeline markers")
     subjects = []
+    desk = _desk(scene, ctx) if ctx.id not in edit.OUTDOOR else None
+    panels = []
     if ctx.id in edit.BIRD:
         names = json.loads(scene["HH bird"])
         root = scene.objects[names["root"]]
@@ -105,6 +185,29 @@ def verify(scene, ctx, clean, rays=0, selected=None):
     for i in range(ctx.n):
         scene.frame_set(i+1)
         cam = scene.camera
+        if desk:
+            gap = _desk_frame(scene, ctx, i, desk)
+            if gap is not None:
+                panels.append((gap, i))
+        if ctx.id == "06" and i == ctx.event("bite"):
+            from kinematics import SEED
+            upper = scene.objects[names["bill"]].matrix_world.translation
+            lower = scene.objects[scene["HH lower bill"]].matrix_world.translation
+            hull = scene.objects[scene["HH husk"]].matrix_world.translation
+            grip = (upper.lerp(lower, .5)-hull).length
+            width = (upper-lower).length
+            check(grip < .0003 and (hull-Vector(SEED)).length < .0003 and .015 < width < .115,
+                  f"Check bill contact {grip:.5f} aperture {width:.4f}")
+            print("Bite gap", round(grip, 6), "jaw width", round(width, 5),
+                  "margin", round(_gate(scene, hull, .12, "Seed"), 4))
+        if ctx.id == "07" and i == ctx.event("capture"):
+            check((cam.matrix_world.translation-camera.LENS).length < .05, "Moved off sensor")
+            point = min((o.matrix_world.translation for o in eyes),
+                        key=lambda v: (v-cam.matrix_world.translation).length_squared)
+            print("Capture eye", sightline(scene, cam, eyes),
+                  "margin", round(_gate(scene, point, .045, "Feeder eye"), 4))
+        if ctx.id == "12" and i in (ctx.event("title")+62, ctx.n-1):
+            _title(scene)
         lenses.append(cam.data.lens)
         if i and i not in ctx.cuts:
             zoom.append((abs(lenses[-1]/lenses[-2]-1), i))
@@ -125,9 +228,10 @@ def verify(scene, ctx, clean, rays=0, selected=None):
             if i % 6 == 0 or i in (*ctx.events.values(), ctx.n-1):
                 front = sightline(scene, cam, eyes)
                 eye_checks.setdefault(front, []).append(i)
-        if ctx.id in {"04", "05"}:
-            translations.append(root.matrix_world.translation.copy())
-            rotations.append(wrists[0].matrix_world.to_quaternion().copy())
+        if ctx.id in edit.BIRD:
+            if ctx.id in {"04", "05", "12"}:
+                translations.append(root.matrix_world.translation.copy())
+                rotations.append(wrists[0].matrix_world.to_quaternion().copy())
             for foot, socket, shin in zip(feet, sockets, shins):
                 length = (foot.matrix_world.translation-socket.matrix_world.translation).length
                 check(math.isfinite(length) and .07 < length < .82,
@@ -155,6 +259,8 @@ def verify(scene, ctx, clean, rays=0, selected=None):
                   tuple(round(v, 4) for v in position))
     if gaps:
         print("Full flight minimum margin and offset", min(gaps))
+    if panels:
+        print("Minimum active display margin and offset", min(panels))
     if zoom:
         print("Maximum relative lens step and offset", max(zoom))
     if eye_checks:
@@ -168,6 +274,7 @@ def verify(scene, ctx, clean, rays=0, selected=None):
         lift = max(q.rotation_difference(rotations[0]).angle for q in rotations)
         check(lift > .15, "Wrist is static")
         print("Unique root positions", len(keys), "wrist change", round(lift, 5))
+    if joint_lengths:
         print("Leg span", round(min(joint_lengths), 4), round(max(joint_lengths), 4),
               "max socket error", round(max(joint_errors), 7))
     # Seek non-sequentially to catch stateful expressions and dependencies.

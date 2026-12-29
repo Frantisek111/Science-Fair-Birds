@@ -12,6 +12,7 @@ sys.path[:0] = [str(HERE), str(HERE.parent/"film")]
 import camera
 import edit
 import render
+import type_design
 import world
 
 
@@ -76,6 +77,37 @@ def exterior(scene, ctx, model):
         ))
     scene.frame_set(1)
     camera.build(ctx, actor, prop)
+    if ctx.id == "12":
+        import title
+        title.build(ctx)
+
+
+def _capture(path, data):
+    """Use only the delivered gate and the actual marked picture from 07."""
+    ctx = edit.scene(data, "07")
+    frame = ctx.start+ctx.event("capture")
+    if not path or not path.is_file() or path.resolve().is_relative_to(HERE.parent):
+        raise ValueError("Select the private clean camera picture for this interior")
+    path = path.resolve()
+    if path.name != f"{frame:06}.png" or path.parent.name != "07":
+        raise ValueError("Use the global capture picture from 07")
+    recipe = json.loads((path.parent/"recipe.json").read_text(encoding="utf-8-sig"))
+    if (recipe["stage"] != "still" or recipe["shot"] != "07" or
+            recipe["first"] != ctx.start or recipe["frames"] != ctx.n or
+            (recipe["width"], recipe["height"]) != edit.SIZE or
+            recipe["depth"] != 16 or not render.complete(path, recipe)):
+        raise ValueError("Make a clean full-size 16-bit still from the marked photo first")
+    return path
+
+
+def _voice(ctx, words):
+    # Frame the top of the laptop for any words that actually intersect this
+    # camera. Keep the chart large during the unvoiced end of the sequence.
+    ctx.voice = []
+    if words:
+        for phrase in type_design.phrases(words, ctx.fps):
+            if phrase.stop-phrase.first >= type_design.MIN_SECONDS*ctx.fps:
+                ctx.voice.extend(type_design.sections(ctx, phrase))
 
 
 def viewport():
@@ -93,26 +125,32 @@ def main():
     p.add_argument("--map", type=Path, required=True)
     p.add_argument("--id", choices=edit.BOARD, required=True)
     p.add_argument("--model", type=Path, help="Local supplied FBX next to its texture files")
+    p.add_argument("--photo", type=Path, help="Marked frame in the clean 07 still sequence")
     p.add_argument("--words", type=Path)
     p.add_argument("--out", type=Path, required=True)
     args = p.parse_args(sys.argv[sys.argv.index("--")+1:])
     dest = args.out.resolve()/(args.id+".blend")
     if os.name != 'nt' or dest.is_relative_to(HERE.parent) or dest.exists():
         p.error("Use a new private destination on the Windows PC")
-    if args.words and not args.words.is_file():
+    if args.words and (not args.words.is_file() or args.words.resolve().is_relative_to(HERE.parent)):
         p.error("Select the approved word intervals or omit --words for a clean test")
     if args.id in edit.BIRD and (
         not args.model or not args.model.is_file() or args.model.suffix.lower() != ".fbx"
         or args.model.resolve().is_relative_to(HERE.parent)
     ):
         p.error("Choose the supplied Eurasian robin FBX in its private Windows folder")
-    if args.id not in {"04", "05"}:
-        p.error("The first proof uses 04 and 05")
+    if bpy.data.filepath:
+        p.error("Use a new private Blender factory process per camera")
     render.optix()
     data = edit.read(args.map)
     ctx = edit.scene(data, args.id)
     scene = new_scene(ctx, data)
-    exterior(scene, ctx, args.model)
+    _voice(ctx, args.words)
+    if ctx.id in edit.OUTDOOR:
+        exterior(scene, ctx, args.model)
+    else:
+        import indoor
+        indoor.make(scene, ctx, _capture(args.photo, data))
     scene["HH private words"] = bool(args.words)
     if args.words:
         import spatial
