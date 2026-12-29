@@ -1,12 +1,18 @@
 # Daybreak
 
-**Birds by the hour** is an English and Czech science fair project about the busiest hour at one Birdfy feeder. The study is ready for its first verified observation. The cover and field guide are labelled AI illustrations. Turn the clock to change the light across the whole woodland. The report follows your device’s light or dark appearance.
+**Birds by the hour** is an English and Czech science fair project about the busiest hour at one Birdfy feeder. The study is ready for its first verified observation. Scroll from the bamboo perch to a phone and see exactly where the clip belongs in the hourly table. Turn the clock to change the light across the woodland. The report follows your device’s light or dark appearance.
 
 [Open Daybreak in English](https://frantisek111.github.io/Science-Fair-Birds/) · [Otevřít česky](https://frantisek111.github.io/Science-Fair-Birds/?lang=cs) · [Study guide](STUDY.md)
 
-![Desktop preview of Daybreak with a blue tit inside the 24-hour dial](preview.jpg)
+![Daybreak opens on a bamboo feeder in a woodland clearing](preview.jpg)
 
 [View the mobile layout](mobile-preview.jpg) · [See the classroom vote](presentation-preview.jpg)
+
+## Follow the blue tit
+
+Scroll or use the yellow button to follow a visit. A blue tit lands at **08:59**. The camera records a clip and the student checks it in the Birdfy app. Watch the time move into the **08:00–09:00** row. Scroll back or use the up arrow to see it again. With reduced motion enabled, the buttons switch between five still scenes.
+
+The story uses illustrations and an invented time. It sends nothing, asks for no camera permission and adds nothing to the report. The [real study](STUDY.md#collect-evidence-from-birdfy) uses verified clips from the official app. Select [Clock](https://frantisek111.github.io/Science-Fair-Birds/#home) to go straight to the prediction or **Feeder** to start over.
 
 ## Present at the fair
 
@@ -25,7 +31,7 @@ Use the arrows at the bottom, select a scene, or press the left and right arrow 
 
 Open `docs/index.html` in a current desktop browser. Keep the whole `docs` folder together. There is no build, dependency install, account, analytics service or external font request. The page also works at a GitHub Pages project subpath.
 
-- On desktop, use **Observations** and **Try counting** at the top. On a phone, the same links are **Data** and **Count** at the bottom.
+- Use **Observations** and **Try counting** in the top bar. On phones and smaller screens the same links read **Data** and **Count**.
 - Choose **EN** or **CS**. Add `?lang=cs` to an HTTP link to open in Czech.
 - Turn the 24-hour dial, tap the hour marks or use the arrow keys to make a prediction. Noon is the starting position. The changing sky is artwork and uses no location, weather or actual sunrise data. Select **Compare predictions** to see how this compares with the student’s guess. Once records exist, the clock shows the mean visits for the selected hour. **Compare with results** highlights that hour in the chart. The dial never changes the counts.
 - Open **Try counting**. The first three practice clips make two visits. Switch on **Include a clip at 09:01** to close the gap and watch the count fall to one. The same calculation runs on a separate practice input that never reaches the study.
@@ -69,6 +75,7 @@ The film and music are reserved for a later brief. When the original film, music
 
 ## Implementation and verification
 
+- [visit.js](docs/visit.js) and [visit.css](docs/visit.css) animate the [original Blender bird](artwork/README.md) and move the example time into a separate table.
 - [analysis.js](docs/analysis.js) groups minutes with bird clips and validates daily summaries.
 - [app.js](docs/app.js) displays the bilingual journal and manages local previews and downloads.
 - [presentation.js](docs/presentation.js) keeps classroom votes separate from the study.

@@ -1,0 +1,56 @@
+[
+  {
+    "file": "docs/visit.js",
+    "find": "const remaining = 1 - Math.min(1, frame / 42);",
+    "replace": "const remaining = 0;",
+    "why": "Leave the flying bird at the perch from the beginning"
+  },
+  {
+    "file": "docs/visit.js",
+    "find": "painted(picture, ease(p, .323, .36) * device);",
+    "replace": "painted(picture, 0);",
+    "why": "Hide the captured frame"
+  },
+  {
+    "file": "docs/visit.js",
+    "find": "phoneX + screen.x, deliver",
+    "replace": "phoneX + screen.x + 36, deliver",
+    "why": "Miss the target on the phone"
+  },
+  {
+    "file": "docs/visit.js",
+    "find": "tableX + entry.x, transfer",
+    "replace": "tableX + entry.x + 36, transfer",
+    "why": "Place the time outside its column"
+  },
+  {
+    "file": "docs/visit.js",
+    "find": "count.textContent = example.totals[h];",
+    "replace": "count.textContent = example.totals[h + 1];",
+    "why": "Count a visit in the preceding hour"
+  },
+  {
+    "file": "docs/visit.js",
+    "find": "log.toggleAttribute('data-counted', p >= .84);",
+    "replace": "if (p >= .84) log.setAttribute('data-counted', '');",
+    "why": "Keep the counted mark after rewinding"
+  },
+  {
+    "file": "docs/visit.js",
+    "find": "scrolling = !reduced.matches &&",
+    "replace": "scrolling = true &&",
+    "why": "Ignore the request to reduce motion"
+  },
+  {
+    "file": "docs/visit.js",
+    "find": "visit.dataset.step = step + 1;",
+    "replace": "visit.dataset.step = step + 1; if (step === 4) document.getElementById('entries').value = clip;",
+    "why": "Let the example overwrite the private log"
+  },
+  {
+    "file": "docs/visit.js",
+    "find": "const pinned = prior.offset <= prior.range + 1;",
+    "replace": "const pinned = true;",
+    "why": "Pull a reader out of the clock after switching motion"
+  }
+]

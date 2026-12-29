@@ -19,10 +19,12 @@
   <link rel="icon" href="assets/icon.svg">
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="presentation.css">
+  <link rel="stylesheet" href="visit.css">
   <script defer src="analysis.js"></script>
   <script defer src="observations.js"></script>
   <script defer src="app.js"></script>
   <script defer src="presentation.js"></script>
+  <script defer src="visit.js"></script>
 </head>
 <body>
   <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -47,9 +49,10 @@
   <a class="skip" href="#activity" data-cs="Přejít na pozorování">Skip to observations</a>
   <header class="mast">
     <div class="wrap toolbar">
-      <a class="brand" href="#home" translate="no"><img src="assets/icon.svg" width="32" height="32" alt="">Daybreak</a>
+      <a class="brand" href="#visit" translate="no"><img src="assets/icon.svg" width="32" height="32" alt="">Daybreak</a>
       <nav id="navigation" aria-label="Main">
-        <a href="#home" aria-current="location"><svg class="icon" aria-hidden="true"><use href="#clock-icon"/></svg><span data-cs="Hodiny">Clock</span></a>
+        <a href="#visit" aria-current="location"><svg class="icon" aria-hidden="true"><use href="#camera"/></svg><span data-cs="Krmítko">Feeder</span></a>
+        <a href="#home"><svg class="icon" aria-hidden="true"><use href="#clock-icon"/></svg><span data-cs="Hodiny">Clock</span></a>
         <a href="#activity"><svg class="icon" aria-hidden="true"><use href="#data-icon"/></svg><span class="wide" data-cs="Pozorování">Observations</span><span class="compact" data-cs="Data">Data</span></a>
         <a href="#method"><svg class="icon" aria-hidden="true"><use href="#book-icon"/></svg><span data-cs="Metoda">Method</span></a>
         <a href="#counting"><svg class="icon" aria-hidden="true"><use href="#count-icon"/></svg><span class="wide" data-cs="Příklad">Try counting</span><span class="compact" data-cs="Příklad">Count</span></a>
@@ -67,9 +70,100 @@
     </div>
   </header>
   <main>
+    <figure id="visit" aria-labelledby="visit-name" aria-describedby="visit-description">
+      <figcaption class="visit-access">
+        <span id="visit-name" data-cs="Od příletu k záznamu">From landing to logbook</span>
+        <span id="visit-description" data-cs="V této ilustrované ukázce přistane v 08:59 na krmítku Birdfy Feeder Bamboo sýkora modřinka. Kamera pořídí záznam. Aplikace Birdfy mě upozorní na telefonu. Ověřím, že je na záběru pták, a podle času začátku zapíšu jednu návštěvu do řádku 08:00–09:00. Ukázka se do studie nepočítá.">In this illustrated example, a blue tit lands on my Birdfy Feeder Bamboo at 08:59. The camera records a clip. The Birdfy app alerts me on my phone. I check that the clip shows a bird, then use its start time to count one visit in the 08:00–09:00 row. This example stays out of my study.</span>
+      </figcaption>
+      <div class="visit-window">
+        <img class="visit-grove" src="assets/grove.webp" width="1672" height="941" alt="" draggable="false" fetchpriority="high">
+        <div class="visit-copy" aria-live="polite" aria-atomic="true">
+          <div>
+            <p class="visit-title" data-cs="Kdy ptáci přilétají?">When do birds land?</p>
+            <p translate="no">Birdfy Feeder Bamboo</p>
+          </div>
+          <div aria-hidden="true">
+            <p class="visit-title">08:59</p>
+            <p data-cs="Na bidýlko přistává sýkora modřinka.">A blue tit lands on the perch.</p>
+          </div>
+          <div aria-hidden="true">
+            <p class="visit-title" data-cs="Pohled z krmítka">The camera’s view</p>
+            <p data-cs="Kamera Birdfy natočí krátké video.">Birdfy records a short clip of the landing.</p>
+          </div>
+          <div aria-hidden="true">
+            <p class="visit-title" data-cs="Přijde mi upozornění.">I get an alert.</p>
+            <p data-cs="V aplikaci Birdfy zkontroluju ptáka a čas začátku videa.">I check the bird and the start time in the Birdfy app.</p>
+          </div>
+          <div aria-hidden="true">
+            <p class="visit-title" data-cs="Jedna návštěva.">One visit.</p>
+            <p data-cs="Čas 08:59 patří do řádku 08:00–09:00.">08:59 goes in the 08:00–09:00 row.</p>
+          </div>
+        </div>
+
+        <div class="visit-stage">
+          <div class="visit-feeder" aria-hidden="true">
+            <div class="visit-post"></div>
+            <img class="visit-bamboo" src="assets/bamboo.webp" width="1254" height="1254" alt="" draggable="false" fetchpriority="high">
+            <span class="visit-nameplate" translate="no">Birdfy</span>
+            <span class="visit-lens"></span>
+            <span class="visit-shadow"></span>
+            <div class="visit-bird">
+              <img src="assets/perched.webp" alt="" width="512" height="512" draggable="false">
+              <canvas width="512" height="512" hidden></canvas>
+            </div>
+          </div>
+
+          <div class="visit-phone" aria-hidden="true">
+            <div class="visit-screen">
+              <div class="visit-app"><svg class="icon"><use href="#camera"/></svg> Birdfy</div>
+              <strong class="visit-alert" data-cs="Nový návštěvník">New visitor</strong>
+              <div class="visit-slot"></div>
+              <div class="visit-confirm"><span data-cs="Sýkora modřinka">Eurasian blue tit</span><svg class="icon"><use href="#done"/></svg></div>
+              <div class="visit-start"><span data-cs="Začátek">Clip start</span><span class="visit-slot-time"></span></div>
+            </div>
+          </div>
+
+          <div class="visit-log" aria-hidden="true">
+            <table>
+              <caption data-cs="Ukázka záznamu">Example log</caption>
+              <thead>
+                <tr>
+                  <th scope="col" data-cs="Hodina">Hour</th>
+                  <th scope="col" data-cs="Začátek">Clip start</th>
+                  <th scope="col" data-cs="Návštěvy">Visits</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <div class="visit-picture" aria-hidden="true">
+            <img src="assets/moment.webp" alt="" width="1672" height="941" draggable="false" decoding="async">
+            <div class="visit-viewfinder"></div>
+          </div>
+          <time class="visit-stamp" datetime="08:59" aria-hidden="true">08:59</time>
+        </div>
+
+        <div class="visit-controls wrap">
+          <small class="visit-credit"><span data-cs="Ukázka">Example</span><span data-cs="Ilustrace AI">AI illustration</span></small>
+          <div class="visit-actions interactive">
+            <button type="button" class="step" id="visit-back" aria-label="Previous step" aria-disabled="true">
+              <svg class="icon up" aria-hidden="true"><use href="#arrow"/></svg>
+            </button>
+            <button type="button" id="visit-forward">
+              <span data-cs="Posuň stránku dolů">Scroll to follow a visit</span>
+              <svg class="icon down" aria-hidden="true"><use href="#arrow"/></svg>
+            </button>
+          </div>
+          <div class="visit-position interactive" aria-hidden="true">
+            <span id="visit-index">1</span><span class="visit-track"></span>5
+          </div>
+        </div>
+      </div>
+    </figure>
+
     <section class="hero" id="home" aria-labelledby="question">
       <div class="panorama" aria-hidden="true">
-        <img src="assets/woodland.webp" alt="" width="1536" height="1024" draggable="false" fetchpriority="high">
+        <img src="assets/woodland.webp" alt="" width="1536" height="1024" draggable="false" loading="lazy" decoding="async">
       </div>
       <div class="cover wrap">
         <div class="intro">
@@ -113,7 +207,7 @@
               </g>
               <circle class="interactive" id="ring" cx="300" cy="300" r="240" stroke-width="120"/>
             </svg>
-            <img class="flight" src="assets/flight.webp" alt="" width="1536" height="1024" fetchpriority="high" draggable="false">
+            <img class="flight" src="assets/flight.webp" alt="" width="1536" height="1024" draggable="false" loading="lazy" decoding="async">
           </div>
           <figcaption>
             <a href="#gallery" id="meet-tit"><span data-cs="Sýkora modřinka">Eurasian blue tit</span><svg class="icon" aria-hidden="true"><use href="#chevron"/></svg></a>
@@ -337,10 +431,10 @@
   </main>
   <footer>
     <div class="wrap">
-      <a class="brand" href="#home" translate="no"><img src="assets/icon.svg" width="32" height="32" alt="">Daybreak</a>
+      <a class="brand" href="#visit" translate="no"><img src="assets/icon.svg" width="32" height="32" alt="">Daybreak</a>
       <span data-cs="Nezávislá školní studie">Independent science fair study</span>
       <a href="https://support.birdfy.com/birdfy-app/introduction-birdfyapp/" target="_blank" rel="noopener noreferrer" data-cs="Průvodce Birdfy (EN)">Birdfy app guide</a>
-      <a href="#home"><span data-cs="Nahoru">Back to top</span><svg class="icon up" aria-hidden="true"><use href="#arrow"/></svg></a>
+      <a href="#visit"><span data-cs="Nahoru">Back to top</span><svg class="icon up" aria-hidden="true"><use href="#arrow"/></svg></a>
     </div>
   </footer>
 

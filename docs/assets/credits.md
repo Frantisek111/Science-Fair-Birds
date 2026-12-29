@@ -4,9 +4,15 @@ The European robin, Eurasian blue tit and great spotted woodpecker are original 
 
 [Newsreader](https://fontsource.org/fonts/newsreader) and [DM Sans](https://fontsource.org/fonts/dm-sans) are local Fontsource variable Latin and Latin Extended subsets. See [the Newsreader license](OFL.txt) and [the DM Sans license](OFL-sans.txt).
 
-## Cover illustration
+## A visit to the bamboo feeder
 
-The cover shows an AI illustration of a Eurasian blue tit in the style of a hand-coloured engraving. The built-in OpenAI image generator produced `flight.png` at 1536 × 1024 with transparency. The hour scale is an interactive part of the site. Daybreak’s navigation, controls and field markers use custom inline SVG and CSS drawn for this site.
+The [Birdfy Feeder Bamboo](https://www.birdfy.com/products/birdfy-feeder-bamboo) provided the reference for the two seed windows, camera and front perch. OpenAI’s built-in image generator made the original woodland (`grove.webp`), transparent feeder (`bamboo.webp`) and close view of a Eurasian blue tit (`moment.webp`). The phone is a simplified illustration of the alert and review described in the [Birdfy app guide](https://support.birdfy.com/birdfy-app/introduction-birdfyapp/). It contains no screenshot or personal data.
+
+The landing uses a procedural model created for this project in Blender (`artwork/blue_tit.py`). Files `wing-0.webp` through `wing-3.webp` hold 64 transparent frames. The reduced-motion alternative uses `perched.webp`. The time 08:59 was chosen to illustrate the boundary between two hours. All of these files and the sample table are independent of the study.
+
+## Clock illustration
+
+The clock shows an AI illustration of a Eurasian blue tit in the style of a hand-coloured engraving. The built-in OpenAI image generator produced `flight.png` at 1536 × 1024 with transparency. The hour scale is an interactive part of the site. Daybreak’s navigation, controls and field markers use custom inline SVG and CSS drawn for this site.
 
 ### Cover prompt
 
@@ -14,7 +20,7 @@ Transparent cutout. A single hand-coloured naturalist engraving of an adult Euro
 
 ### Woodland and sky
 
-OpenAI’s built-in image generator produced the woodland at 1536 × 1024 with a transparent sky. The original woodland plate is in `artwork/woodland.png` in the source repository. The coloured sky, sun and moon illustrate a visitor’s choice on the time dial. The sky is independent of real lighting or local sunrise and sunset times. The five WebP illustrations on the website retain the original dimensions and transparency. The cover places the landscape across the screen and draws its changing light in CSS and SVG. The guide places a removable marker over each bird’s identifying feature.
+OpenAI’s built-in image generator produced the woodland at 1536 × 1024 with a transparent sky. The original woodland plate is in `artwork/woodland.png` in the source repository. The coloured sky, sun and moon illustrate a visitor’s choice on the time dial. The sky is independent of real lighting or local sunrise and sunset times. The five WebP illustrations for the clock and field guide retain the original dimensions and transparency. The clock places the landscape across the screen and draws its changing light in CSS and SVG. The guide places a removable marker over each bird’s identifying feature.
 
 One wide 3:2 horizontal image, 1536 × 1024, true transparent PNG. A continuous beautifully engraved woodland landscape cutout for a natural history exhibit: a pine valley in the rolling forested hills of Central Europe. The sky is fully removed, true transparent alpha above the skyline and between branches so that the website can show its own changing sky. Compose the image as the lower part of a detailed antique scientific plate, edge-to-edge at left, right and bottom. Tall exquisite firs at both outer edges frame misty layers of rolling tree-covered hills descending to a low open valley in the middle. One fine larch on the far right leans inward a little. Treetops taper toward the centre. Center of image is open transparent sky down to 60 percent of canvas height, distant tree line at 60 percent in center. Keep the highest firs at the outer edges visible from 12 percent canvas height. Foreground undulating band of near-black pine trees and a few small ferns at the bottom, solid down to bottom edge, overlapping more distant pines. The farthest ridges recede into lighter sage green and faded muted teal green. Expertly hand-engraved copperplate, late 19th-century ornithological book, subtle translucent watercolour pigments inside linework, fine etched hatching, graceful natural irregularity, small highlights in warm buff. Crisp, restrained colours, precise and tactile. Beautifully natural dense woodland. No page, no border, no photographs, no lettering or graphics, no wildlife or birds, no people, no buildings, no rivers, no mountains with snow, no sun, no moon, no stars, no clouds, no sky pigment or paper background. Only the landscape, with a transparent sky.
 

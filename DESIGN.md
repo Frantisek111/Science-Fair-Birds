@@ -2,7 +2,32 @@
 
 A visitor at the science fair should be able to pick the busiest hour for one Birdfy feeder, understand the counting rule and compare their prediction with evidence. The interactive field journal runs as local HTML, CSS and JavaScript. The same files serve English and Czech on GitHub Pages.
 
-## Design review
+## Following one visit
+
+The first page now belongs to the student’s Birdfy Feeder Bamboo. The question a visitor should be able to answer after scrolling is how a landing becomes a number. The previous clock remains the place to predict the busiest hour. A new Feeder link brings visitors back to the opening, and Clock bypasses the story.
+
+### Composition
+
+Use the same [web design tokens](https://github.com/dickwu/apple-design-skill/blob/1a49b2289d23e34be196334786c8d176827586a5/references/tokens.md) and forest colours as the journal. Keep the shot centred on the physical rail and lens, even on a phone. Keep the action on the page. The presentation, language switch and all six section links remain available. Our choice is a desktop toolbar with visible destinations and an iOS-like compact bottom bar with text and original line icons. See [tab-bars.md › Best practices](https://github.com/dickwu/apple-design-skill/blob/1a49b2289d23e34be196334786c8d176827586a5/references/hig/tab-bars.md#best-practices).
+
+~~~text
+Regular width                                     Compact width
+Daybreak    Feeder   Clock …     Present EN CS    Daybreak   Present EN CS
+                Question                                Question
+           Camera and two bins                       Bamboo feeder
+            Bird on the rail                       Bird on the rail
+Example       Scroll / Next        Back  Next      Example and controls
+Phone on left, time moves into the table           Phone gives way to table
+                                                  Six section links
+~~~
+
+### The shot that explains the study
+
+One clip starts at 08:59. An articulated Eurasian blue tit extends its feet, lands and looks into the camera. The frame from that angle travels to the phone. The clip time then travels to its place in the 08:00–09:00 row. Use the same timestamp throughout and calculate the example with the same function as the study. A table with labelled columns is easier to read here than a second chart. See [lists-and-tables.md › Content](https://github.com/dickwu/apple-design-skill/blob/1a49b2289d23e34be196334786c8d176827586a5/references/hig/lists-and-tables.md#content).
+
+The composition is specific to this instrument. The shutter originates at the lens, the feet touch the dowel and the one minute before 09:00 connects to the counting exercise. We left out simulated operating system controls, decorative scroll effects on the rest of the journal and an auto-playing introduction. People can stop, reverse or skip at any point. Buttons, a text summary and still poses preserve the story without motion. This follows [motion.md › Best practices](https://github.com/dickwu/apple-design-skill/blob/1a49b2289d23e34be196334786c8d176827586a5/references/hig/motion.md#best-practices). Neither a notification request nor a call to Birdfy is part of the demonstration.
+
+## Clock design review
 
 ### Summary
 
@@ -10,7 +35,7 @@ The earlier journal at [9f2c536](https://github.com/Frantisek111/Science-Fair-Bi
 
 ### Improvements
 
-- **Navigation, high priority.** The header left the screen as soon as the visitor compared predictions. Keep all five destinations in reach and indicate the current one. These are links to sections in a single document, so use real anchors with history, an active state and a skip link. This is a web adaptation of [layout.md › Visual hierarchy](https://github.com/dickwu/apple-design-skill/blob/1a49b2289d23e34be196334786c8d176827586a5/references/hig/layout.md#visual-hierarchy), which recommends “Order content by relative importance.”
+- **Navigation, high priority.** The header left the screen as soon as the visitor compared predictions. Keep all six destinations in reach and indicate the current one. These are links to sections in a single document, so use real anchors with history, an active state and a skip link. This is a web adaptation of [layout.md › Visual hierarchy](https://github.com/dickwu/apple-design-skill/blob/1a49b2289d23e34be196334786c8d176827586a5/references/hig/layout.md#visual-hierarchy), which recommends “Order content by relative importance.”
 - **Reading, high priority.** The earlier pages forced a light appearance and used a second dark surface for every chart. Follow the device appearance for the paper, chart, grouped rows and forms. Keep a dark foreground behind light text on the illustrated cover. See [dark-mode.md › Best practices](https://github.com/dickwu/apple-design-skill/blob/1a49b2289d23e34be196334786c8d176827586a5/references/hig/dark-mode.md#best-practices) and [color.md › Inclusive color](https://github.com/dickwu/apple-design-skill/blob/1a49b2289d23e34be196334786c8d176827586a5/references/hig/color.md#inclusive-color).
 - **Field guide, medium priority.** A student may know what an eye stripe is without knowing where to look for one. Let them reveal a marker on the illustration. The identifying clue always stays available in words. Keep the three examples clearly separated from actual camera files.
 
@@ -20,19 +45,19 @@ The sky belongs to the hour a visitor chooses. Let that light reach the woodland
 
 ## Layout and signature
 
-The key screen pairs a large question and a time choice with a blue tit about to land over an engraved valley. On a phone held upright the bird and clock sit between the question and the controls. Turn the phone sideways and the question and controls sit to the left of the bird.
+The prediction screen pairs a large question and a time choice with a blue tit about to land over an engraved valley. On a phone held upright the bird and clock sit between the question and the controls. Turn the phone sideways and the question and controls sit to the left of the bird.
 
 ```text
 Regular width                                   Compact width
-Daybreak  Five links  Present  EN CS            Daybreak  Present  EN CS
+Daybreak  Six links  Present  EN CS            Daybreak  Present  EN CS
                                                 Question
 Question                Clock and bird          Clock and bird
 Study in one sentence   Woodland and sky        Illustration caption
 Time · Compare          Illustration caption    Time · Compare
-                                                Five chapter links
+                                                Six chapter links
 ```
 
-The desktop toolbar keeps both columns available for the artwork and question. A permanent sidebar would reduce the space needed by the 24-hour scale. On compact widths a labelled bottom bar brings the five destinations within reach. Its links remain keyboard accessible. A single segmented language control replaces the slash separator. The controls use the site's own line icons and standard browser buttons, links, ranges, disclosure elements and dialogs. No SF Symbols or embedded system fonts are needed.
+The desktop toolbar keeps both columns available for the artwork and question. A permanent sidebar would reduce the space needed by the 24-hour scale. On compact widths a labelled bottom bar brings the six destinations within reach. Its links remain keyboard accessible. A single segmented language control replaces the slash separator. The controls use the site's own line icons and standard browser buttons, links, ranges, disclosure elements and dialogs. No SF Symbols or embedded system fonts are needed.
 
 ## Colour and typography
 
@@ -76,7 +101,7 @@ On the primary buttons #102520 reads at 11.34 on #ffd45e and 12.82 on #ffe492. W
 
 At 320 × 640, the first layout put the comparison action behind the bottom navigation. At 320 × 568, the extra Czech line left even less room. On short phones the full interval and the compact **Compare** button share a row. Its longer accessible name still distinguishes a prediction from actual results. The touch area of the SVG rim extends inward as the available diameter shrinks.
 
-At 844 × 390 the portrait layout left most of the bird below the navigation. The landscape layout reserves space for the heading, navigation and illustration credit before sizing the dial. Each chapter icon sits beside its label to leave more room for the bird. At 568 × 320 check the interval between the arrows as well as the small dial numbers. All five destinations and the two hour buttons keep at least 44 px of height.
+At 844 × 390 the portrait layout left most of the bird below the navigation. The landscape layout reserves space for the heading, navigation and illustration credit before sizing the dial. Each chapter icon sits beside its label to leave more room for the bird. At 568 × 320 check the interval between the arrows as well as the small dial numbers. All six destinations and the two hour buttons keep at least 44 px of height.
 
 On small screens, follow a prediction all the way to the example. Choose 23:00 and compare it with 07:00. Before following the exercise link, the visitor should see whether any full days have been recorded and see both intervals. Open the example and look for the three clips and 09:01 switch above the navigation. Putting the longer explanation first used to hide the very thing the visitor asked to see.
 
@@ -84,10 +109,12 @@ Each bar occupies one of 24 equal hours. Centre each clock label on the boundary
 
 Inspect the picture behind individual clock numbers. A long tick crossed the edge of 04 in the Czech view even though all solid pairs passed. Shorter ticks leave room for enlarged numbers. The bright morning landscape also reached 4.48 to 1 under part of 08. The compact dial now extends the shaded area beneath the inner edge of the numerals. Check again if the artwork, type, SVG radius or phone crop changes.
 
+The Feeder link adds a sixth destination. On a 480 × 320 screen, the upright clock was 24 pixels taller than the gap between the bars. The wide arrangement now starts at 448 pixels on short screens. A caption link with a negative margin took taps intended for noon, so the link begins below the entire dial. Check both the marker and the background at this size. Also inspect widths of 545 and 559 pixels, where the original portrait and landscape rules left a gap. With the new dial size, check the woodland behind the caption at 568 × 320 and the inside edge of 04 at 844 × 390.
+
 ## Interaction
 
 - Use a 44 by 44 CSS pixel target for each action at the default size, adapting [buttons.md › Best practices](https://github.com/dickwu/apple-design-skill/blob/1a49b2289d23e34be196334786c8d176827586a5/references/hig/buttons.md#best-practices) to the web. Keep an alternative to dragging and a visible focus indication. The clock accepts taps on the rim while the centre permits normal scrolling. The previous and next hour buttons and the keyboard operate the same range.
-- The coordinated change in the sky and woodland is the one expressive movement. It follows the selected hour. With reduced motion it is immediate. Navigation is the only layer that can use backdrop blur. Use solid material with reduced transparency or increased contrast. See [motion.md › Best practices](https://github.com/dickwu/apple-design-skill/blob/1a49b2289d23e34be196334786c8d176827586a5/references/hig/motion.md#best-practices) and [materials.md › Liquid Glass](https://github.com/dickwu/apple-design-skill/blob/1a49b2289d23e34be196334786c8d176827586a5/references/hig/materials.md#liquid-glass).
+- On the clock, the coordinated change in the sky and woodland follows the selected hour. With reduced motion it is immediate. Navigation is the only layer that can use backdrop blur. Use solid material with reduced transparency or increased contrast. See [motion.md › Best practices](https://github.com/dickwu/apple-design-skill/blob/1a49b2289d23e34be196334786c8d176827586a5/references/hig/motion.md#best-practices) and [materials.md › Liquid Glass](https://github.com/dickwu/apple-design-skill/blob/1a49b2289d23e34be196334786c8d176827586a5/references/hig/materials.md#liquid-glass).
 - The two time scales become an hourly chart when a complete day is available. The readout, actual table headings and tied peaks need to be understandable without colour. The visitor can inspect a different hour without changing any record. See [charting-data.md › Designing effective charts](https://github.com/dickwu/apple-design-skill/blob/1a49b2289d23e34be196334786c8d176827586a5/references/hig/charting-data.md#designing-effective-charts).
 - The extra clip at 09:01 is an isolated example. The report always prints the three-clip baseline. Keep raw times and private media in the local tab. The [study guide](STUDY.md) gives the full rules. See the [artwork and type credits](docs/assets/credits.md) for illustration provenance.
 
