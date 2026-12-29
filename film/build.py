@@ -11,6 +11,7 @@ import feeder
 import world
 import grove
 import desk
+import surfaces
 import liveview
 import shots
 from timing import CUTS, FPS, FRAMES
@@ -41,6 +42,7 @@ def build(study,out,portrait,caption_path):
     world.woods()
     grove.detail()
     interior = desk.make()
+    surfaces.detail(interior)
     liveview.detail(interior.phone)
     shots.bake(study,actor,prop,interior,world.studio())
     shots.frame_bird(s,study)
