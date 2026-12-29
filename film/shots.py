@@ -291,9 +291,9 @@ def frame_bird(scene,study):
     cam = scene.camera
     aspect = scene.render.resolution_y / scene.render.resolution_x
     scene.frame_set(ACCENT+1)
-    bounds = [o
-              for o in bpy.data.collections["01 | Cyanistes caeruleus"].objects
-              if o.type in {"MESH","CURVE"}]
+    bird = scene.objects["Flight path"].users_collection[0]
+    bounds = [o for o in bird.all_objects
+              if o.type in {"MESH","CURVE"} and not o.hide_render]
     cuts = CUTS[study]
     exposure = []
     if study == "capture":

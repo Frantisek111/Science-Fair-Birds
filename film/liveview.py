@@ -93,7 +93,7 @@ def _hills(pic, rng):
         pic.oval("glint", .0021, x, y, radius, 1.4*radius)
 
 
-def _moment(pic, number):
+def _moment(pic, number, robin=False):
     # Three tiny static illustrations of the same encounter. No dates, counts
     # or thumbnails of a real person's camera roll are needed for the story.
     x, y = ((.56, .47), (.62, .39), (.49, .405))[number]
@@ -101,6 +101,26 @@ def _moment(pic, number):
     pic.shape("reed", .0024, [(.05, .09), (.95, .09), (.95, .15), (.05, .15)])
     for foot in (-.04, .055):
         pic.shape("black", .0026, [(x+foot, .15), (x+foot+.02, .15), (x+foot+.03, y)])
+    if robin:
+        # A russet face, pale belly and short brown tail stay recognisable
+        # in the tiny gallery tiles. Only the live panel holds the 3D model.
+        head = x + facing*.128
+        top = y + (.048 if number == 2 else .129)
+        pic.shape("umber", .0029, [(x-facing*.12, y-.055), (x-facing*.397, y-.116),
+                                   (x-facing*.391, y-.05), (x, y+.024)])
+        pic.oval("cream", .0031, x, y, .19, .155)
+        pic.oval("umber", .0032, x-facing*.042, y+.056, .161, .122)
+        pic.oval("umber", .0033, head, top, .124, .132)
+        pic.shape("black", .0034, [(head, top+.04), (head+facing*.205, top-.003),
+                                   (head, top-.027)])
+        pic.oval("russet", .0036, head+.041*facing, top-.024, .093, .119)
+        pic.oval("russet", .0037, x+.114*facing, y+.02, .094, .122)
+        wing = y + (.32 if number == 0 else .039)
+        pic.shape("umber", .004, [(x+.05*facing, y+.07), (x-.271*facing, wing),
+                                   (x-.145*facing, y-.045), (x, y-.012)])
+        pic.oval("black", .0043, head+.039*facing, top+.019, .025, .028)
+        pic.oval("white", .0044, head+.047*facing, top+.027, .008, .008)
+        return
     pic.shape("blue", .0029, [(x-facing*.12, y-.04), (x-facing*.43, y-.10),
                               (x-facing*.40, y-.035), (x, y+.038)])
     pic.oval("breast", .0032, x, y, .197, .139)
@@ -145,13 +165,17 @@ def _header(phone, items, colors):
     menu.attach(phone, "Menu and Moments", (1, 1), (0, 0, .169))
 
 
-def detail(phone):
+def detail(phone, robin=False):
     """Call once after desk.make(), before the shot keys or visibility tracks."""
     colors = {k: _pixel(k, v) for k, v in {
         "ridge": "34516a", "pine": "193549", "fir": "102735", "reed": "987048",
         "glint": "eeb96e", "white": "edf8f7", "mint": "47e1d3", "blue": "3375b4",
         "black": "081621", "breast": "f6cf57",
     }.items()}
+    if robin:
+        colors.update(umber=_pixel("umber", "8e7358"),
+                      russet=_pixel("russet", "f47d30"),
+                      cream=_pixel("cream", "ecdcc5"))
     sky = _pixel("Night sky", "101e36", "547e91")
     items = list(phone.children)
     _header(phone, items, colors)
@@ -176,7 +200,7 @@ def detail(phone):
         pic = _Picture(colors)
         _hills(pic, Random(822 + i))
         if not live:
-            _moment(pic, i)
+            _moment(pic, i, robin)
         width, height, depth = panel.dimensions
         pic.attach(panel, "Treeline" if live else "Visit", (width, height),
                    (-width/2, -height/2, depth/2))

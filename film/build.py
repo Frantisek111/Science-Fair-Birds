@@ -14,10 +14,16 @@ import desk
 import surfaces
 import liveview
 import shots
-from timing import ACCENT, CUTS, FPS, FRAMES
+from timing import ACCENT, CUTS, FPS, FRAMES, edit
 
 
-def build(study,out,portrait,caption_path):
+def build(study,out,portrait,caption_path,model_path=None):
+    is_robin = study == "robin"
+    if is_robin and (not model_path or not model_path.is_file()):
+        raise ValueError("The robin study needs the supplied local bird model via --model")
+    if model_path and not is_robin:
+        raise ValueError("Use --study robin to render the supplied model")
+    motion = edit(study)
     out.mkdir(exist_ok=True,parents=True)
     s = bpy.context.scene
     bpy.ops.object.select_all(action="SELECT")
@@ -35,23 +41,27 @@ def build(study,out,portrait,caption_path):
     s.view_settings.view_transform = "AgX"
     s.view_settings.look = "AgX - Medium High Contrast"
     s.render.filepath = "//frames/"+study+"_"
-    actor = bird.make()
-    plumage.detail(actor, close=study == "capture")
-    if study == "capture":
-        import flight_detail
-        flight_detail.detail(actor)
+    if is_robin:
+        import robin
+        actor = robin.make(model_path.resolve())
+    else:
+        actor = bird.make()
+        plumage.detail(actor, close=motion == "capture")
+        if motion == "capture":
+            import flight_detail
+            flight_detail.detail(actor)
     prop = world.feeder()
     feeder.make()
     world.woods()
     grove.detail()
-    interior = desk.make()
+    interior = desk.make("Eurasian robin" if is_robin else "Blue tit")
     surfaces.detail(interior)
-    liveview.detail(interior.phone)
-    shots.bake(study,actor,prop,interior,world.studio())
-    shots.frame_bird(s,study)
+    liveview.detail(interior.phone, robin=is_robin)
+    shots.bake(motion,actor,prop,interior,world.studio())
+    shots.frame_bird(s,motion)
     if caption_path:
         import lyrics
-        lyrics.bake(s,study,caption_path)
+        lyrics.bake(s,motion,caption_path)
     s.frame_set(ACCENT + 1)
     if portrait:
         study += "-portrait"
@@ -69,7 +79,8 @@ if __name__=="__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--study",choices=CUTS,required=True)
     parser.add_argument("--lyrics",type=Path)
+    parser.add_argument("--model",type=Path,help="Local Eurasian robin model for the robin study")
     parser.add_argument("--portrait",action="store_true")
     parser.add_argument("--out",type=Path,required=True)
     args = parser.parse_args(sys.argv[sys.argv.index("--")+1:])
-    build(args.study,args.out.resolve(),args.portrait,args.lyrics)
+    build(args.study,args.out.resolve(),args.portrait,args.lyrics,args.model)

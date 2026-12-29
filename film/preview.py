@@ -10,7 +10,8 @@ def measure_bird(scene):
     graph = bpy.context.evaluated_depsgraph_get()
     unique = {}
     drawn = objects = 0
-    for obj in bpy.data.collections["01 | Cyanistes caeruleus"].objects:
+    flock = scene.objects["Flight path"].users_collection[0]
+    for obj in flock.all_objects:
         if obj.type not in {"MESH", "CURVE"} or obj.hide_render:
             continue
         evaluated = obj.evaluated_get(graph)
@@ -58,6 +59,24 @@ def check_capture(scene):
           "shoulder travel in radians", round(max(lifts)-min(lifts), 4))
 
 
+def check_robin(scene):
+    """The supplied mesh must survive both the flight and the live-view cut."""
+    collection = scene.objects["Flight path"].users_collection[0]
+    source = [o for o in collection.all_objects if o.type == "MESH" and o.get("Imported robin")]
+    assert source, "The local model is missing from this camera"
+    for offset in (56, 66, 84, 111, 112, 139):
+        scene.frame_set(offset+1)
+        assert any(not item.hide_render and item.matrix_world.to_scale().length > .001
+                   for item in source), f"Missing robin at offset {offset}"
+    scene.frame_set(222)
+    page = scene.objects["Field notes"]
+    labels = {item.data.body: item for item in page.children if item.type=="FONT"}
+    assert "Blue tit" not in labels
+    tag = labels["Eurasian robin"]
+    assert .1 < tag.dimensions.x and tag.location.x+tag.dimensions.x < .25
+    print("Robin meshes and journal verified", len(source), "species width", tag.dimensions.x)
+
+
 def preview():
     parser = argparse.ArgumentParser()
     parser.add_argument("--frames",nargs="+",type=int,required=True)
@@ -69,7 +88,7 @@ def preview():
     s = bpy.context.scene
     assert (s.frame_start,s.frame_end,s.render.fps)==(1,240,30)
     sys.path.insert(0,str(Path(__file__).resolve().parent))
-    from timing import ACCENT, CUTS, landing, markers
+    from timing import ACCENT, CUTS, edit, landing, markers
     study = project.stem.removesuffix("-portrait")
     contact = landing(study)
     assert sorted(m.frame-1 for m in s.timeline_markers)==markers(study)
@@ -78,9 +97,11 @@ def preview():
     if args.measure_bird:
         s.frame_set(ACCENT+1)
         measure_bird(s)
-    if study=="capture":
+    if edit(study)=="capture":
         check_capture(s)
-    if study in ("matchcut","capture"):
+    if study=="robin":
+        check_robin(s)
+    if edit(study) in ("matchcut","capture"):
         from bpy_extras.object_utils import world_to_camera_view
         eye = min((o for o in s.objects if o.name.partition(".")[0]=="Blink"),
                   key=lambda o:o.location.y)
