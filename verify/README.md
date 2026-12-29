@@ -35,3 +35,13 @@ For a fault rehearsal use the corresponding array from [control-defects.json](co
 The system check dispatches a cancelable `beforeunload` event to check when the site requests a warning. A browser decides whether to display one. In a separate temporary Chrome context, deny downloads, enter a short invented log, request a save, then cancel a reload. Check that the input survives. After **Clear private data** and confirmation, an ordinary reload should proceed without a warning. Never use a real feeder log for this rehearsal.
 
 The same check corrects a calculated two-visit log by adding 09:01, then closes the editor with Escape. The old tables, dial average and classroom results must disappear. Both report downloads stay disabled. When you reopen the form, the correction is still there and the coverage box is unchecked. Confirm coverage and calculate again. The corrected report and both exports should contain one visit.
+
+## Checking the public file before sharing it
+
+Run `node verify/exhibit.mjs` after editing [observations.js](../docs/observations.js). A field the page never displays can still give away a date in the public source. The checker reads the assignment as data without running the script. Keep the optional header on its own line. Use JSON values with double-quoted strings. Field names may also be bare, as in the original file. Extra keys, duplicate fields and additional statements fail the check.
+
+A version 1 snapshot with no rows means the study is pending. A verified quiet day has 24 zeros. Each of up to 366 rows has exactly 24 whole numbers from 0 to 30. A missing minute must separate two starts, so at most 30 visits can start in one hour. The examples include a quiet day and an hour at that limit.
+
+Each photo needs a local JPG, JPEG, PNG or WebP path under `assets/` and English and Czech descriptions. A film needs a local MP4 or WebM and separate English and Czech WebVTT paths. Use simple filenames without dates. The check samples bad dates, counts and paths. Before sharing, inspect each image and video for people, overlays and location clues. Remove embedded metadata, read every filename, description and caption for private details, and check both languages against the actual media. A path alone cannot show that a file exists, that the captions match, or that you have permission to publish it.
+
+Use `100x verify run exhibit` for this row. In a disposable checkout, `100x verify mutate exhibit --edits verify/exhibit-defects.json --jobs 1 --min 100` tries the [six changes](exhibit-defects.json) separately. These examples target the initial empty exhibit. Update their search strings when the reviewed public data changes.

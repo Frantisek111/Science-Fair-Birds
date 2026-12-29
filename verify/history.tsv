@@ -146,3 +146,6 @@ ts	id	event	commit	hash	note	result
 2026-12-29T15:34:38Z	ui-invariant	sync	ec0c026	d8b2ea60485b2a74	Reviewed d6139e2 and 8aba8ee. Closing the editor restores Data and the draft notice, then scrolling tracks the visible chapter.	holds
 2026-12-29T15:34:39Z	ui-liveness	sync	ec0c026	d8b2ea60485b2a74	Reviewed d6139e2 and 8aba8ee. Closing the editor restores Data and the draft notice, then scrolling tracks the visible chapter.	holds
 2026-12-29T15:34:39Z	ui-system	sync	ec0c026	d8b2ea60485b2a74	Reviewed d6139e2 and 8aba8ee. Closing the editor restores Data and the draft notice, then scrolling tracks the visible chapter.	holds
+2026-12-29T16:03:22Z	exhibit	add	79ba247	073fd5bff06810c4	The public exhibit has only anonymous version 1 rows of 24 hourly counts from 0 to 30 and local media with English and Czech descriptions or caption tracks.	unchecked
+2026-12-29T16:03:22Z	exhibit	run	79ba247	073fd5bff06810c4	exit 0, 0.2 s	holds
+2026-12-29T16:03:36Z	exhibit	mutate	79ba247	073fd5bff06810c4	killed 6, survived 0, invalid 0. 6 planted. Report in verify/mutation/exhibit.txt	killed 6 of 6
