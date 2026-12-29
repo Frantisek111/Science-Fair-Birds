@@ -152,10 +152,14 @@ def stems(music, timeline, scenes, folder, level=1.):
     effects, cues = prepare_effects(scenes)
     effects *= level
     track *= 10**(-2.6/20)
-    # Fade only the outside edges of the contiguous excerpt.
-    for seconds, reverse in ((.22 if first == 0 else .055, False),
-                             (1.84 if end == timeline["frames"] else .14, True)):
-        n = round(seconds*RATE)
+    # MapV2 starts singing almost immediately and reaches the natural tail of
+    # the source. Keep its short edge envelopes clear of both phrases. Retain
+    # the old handles for MapV1 and for isolated excerpts.
+    lead, tail = timeline.get("edge_fade_samples", (round(.22*RATE), round(1.84*RATE)))
+    for n, reverse in ((lead if first == 0 else round(.055*RATE), False),
+                       (tail if end == timeline["frames"] else round(.14*RATE), True)):
+        if type(n) is not int or not 1 <= n < len(track):
+            raise ValueError("Check the edge fades against the selected excerpt")
         envelope = np.sin(np.linspace(0, pi/2, n, dtype=np.float32))**2
         for stem in (effects, track):
             part = stem[::-1] if reverse else stem
