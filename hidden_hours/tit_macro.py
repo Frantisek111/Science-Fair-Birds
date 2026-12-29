@@ -10,9 +10,9 @@ from plumage import _attributes, _fibres, _shell, _smooth
 _RAIL = .115
 _RING = w.angles(24)
 _SKIN, _HORN = "Tit | shield scales", "Tit | claw keratin"
-_CREASE, _PLATE, _PAD, _DARK, _AMBER, _CUFF = (
+_CREASE, _PLATE, _LIP, _PAD, _DARK, _AMBER, _CUFF = (
     Vector(w.rgb(code)) for code in
-    ("394351", "83919a", "947e77", "272934", "856a53", "c6bf99"))
+    ("313945", "899aa8", "b3b8b2", "947e77", "272934", "856a53", "c6bf99"))
 
 
 def _plates(count, strength):
@@ -21,12 +21,16 @@ def _plates(count, strength):
         u = row / (count * 6)
         for a in _RING:
             y, up = cos(a), sin(a)
-            phase = (count*u + .14*y*y + .023*sin(23*u + y)) % 1
-            crown = _smooth(.05, .72, up) * strength(u)
-            plate = crown * _smooth(0, .24, phase) * _smooth(1, .84, phase)
-            lift = .0018 * plate * (.57 + .43*phase)
-            pigment = _CREASE.lerp(_PLATE, .33 + .51*plate + .05*sin(35*u + a))
-            yield u, y, up, lift, pigment.lerp(_PAD, .65*_smooth(-.12, -.92, up))
+            # The low lens sees the lateral faces of the digits. Carry the
+            # hard lip around both sides, tapering to zero before the sole.
+            phase = (count*u + .18*y*y + .044*sin(23*u + y)) % 1
+            crown = _smooth(-.48, .24, up) * strength(u)
+            plate = crown * _smooth(0, .26, phase) * _smooth(1, .79, phase)
+            lip = plate * _smooth(.37, .82, phase)
+            lift = .00165*plate + .0013*lip
+            pigment = _CREASE.lerp(_PLATE, .22 + .59*plate + .06*sin(35*u + a))
+            pigment = pigment.lerp(_LIP, .34*lip)
+            yield u, y, up, lift, pigment.lerp(_PAD, .63*_smooth(-.19, -.90, up))
 
 
 def _tarsus(ankle, side):
@@ -39,9 +43,9 @@ def _tarsus(ankle, side):
         r = .016 + .012*(1-u)**6 + .0055*joint + .026*cuff
         x = .002 - .088*sin(pi*u) + .019*u**4
         # -Y at the start of each ring gives outward normals on the +Z leg.
-        vertices.append((x + front*(r + lift), -.006*side*sin(pi*u) - y*r,
+        vertices.append((x + front*(r + lift), -.006*side*sin(pi*u) - y*(r + .76*lift),
                          .019 + .366*u))
-        flow.extend((u*33, 2.8*y, 2.8*front))
+        flow.extend((u*78, 5*y, 5*front))
         tint.extend((*color.lerp(_CUFF, .86*cuff), 1))
     faces = _shell(len(vertices)//len(_RING), len(_RING))
     shin = w.mesh("Tarsus", vertices, faces, _SKIN, ankle)
@@ -82,15 +86,16 @@ def _point(sign, angle, radius, y, x, z, tilt, height):
 def _toe(sign, arc, length, rise, spread, plates):
     for u, y, up, lift, color in _plates(plates, lambda t: _smooth(.02, .22, t)):
         joint = sin(3*pi*u)**2
-        depth = .010 + .004*(1-u)**2 + .0018*joint
+        sheath = _smooth(.924, 1, u)
+        depth = .010 + .004*(1-u)**2 + .0018*joint - .001*sheath
         height = up*(depth + lift)
-        lateral = spread*(.16 + .84*u) + sign*y*(depth + .001)
+        lateral = spread*(.16 + .84*u) + sign*y*(depth + .001 + .81*lift)
         # Flexor pads touch at the knuckles, with air under the folds.
         center = _RAIL + depth + .0014*joint
         tilt = atan2(-6*rise*u*(1-u), length)
         closed, opened = _point(sign, arc*u, center, lateral, length*u,
                                 depth + rise*_smooth(0, 1, u), tilt, height)
-        yield closed, opened, (u*16, y*2, up*2), color
+        yield closed, opened, (u*44, y*4.5, up*4.5), color.lerp(_DARK, .27*sheath)
 
 
 def _talon(sign, arc, length, rise, spread):
@@ -120,7 +125,7 @@ def _talon(sign, arc, length, rise, spread):
 
 def feet(root):
     """Three front digits and a hallux per ankle, in film/bird.py order."""
-    _fibres(_SKIN, .47, .0011)
+    _fibres(_SKIN, .47, .00145)
     _fibres(_HORN, .29, .00055)
     skin = w.paint("Tit | plantar cushion", "697077", rough=.52, texture=9)
     bump = next(n for n in skin.node_tree.nodes if n.bl_idname == "ShaderNodeBump")
