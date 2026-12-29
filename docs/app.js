@@ -77,11 +77,12 @@ const chapters = Array.from($('navigation').querySelectorAll('a'), link => ({
   link, section: document.getElementById(link.hash.slice(1))
 }));
 const mast = document.querySelector('.mast');
+const readingLine = () => Math.min(180, window.innerHeight * 0.32);
 let selectedChapter = '';
 let pendingFrame = false;
 function currentChapter() {
   pendingFrame = false;
-  const line = Math.min(180, window.innerHeight * 0.32);
+  const line = readingLine();
   let current = chapters[0];
   for (const chapter of chapters) {
     if (chapter.section.getBoundingClientRect().top <= line) current = chapter;
@@ -454,6 +455,13 @@ function discardReport() {
 }
 $('reset').onclick = $('clear-log').onclick = clearPrivateData;
 $('open-log').onclick = () => $('log').showModal();
+$('log').addEventListener('close', () => {
+  // A centred editor button can leave the log notice under the dock and Clock current.
+  // Put the section back in view once, then let normal scrolling track the reader.
+  if (document.activeElement === $('open-log') && $('activity').getBoundingClientRect().top > readingLine()) {
+    $('activity').scrollIntoView({ block: 'start', behavior: 'instant' });
+  }
+});
 document.querySelectorAll('.dismiss').forEach(button => {
   button.onclick = () => button.closest('dialog').close();
 });
