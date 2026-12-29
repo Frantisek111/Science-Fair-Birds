@@ -11,14 +11,13 @@ import subprocess
 
 import numpy as np
 
-from timing import CUTS, FPS, FRAMES
+from timing import CUTS, FPS, FRAMES, LANDING
 
 
 RATE = 12000
 STEPS = 4  # quarter-frame analysis
 HZ = FPS * STEPS
 HOP = RATE // HZ
-HIT = 112  # Blender frame 113, the shared braking, crossing or catch pose
 
 
 def accents(samples):
@@ -51,7 +50,7 @@ def candidates(samples):
 
     onsets = accents(samples)
     start = np.arange(blocks - length + 1)
-    hit = start + HIT * STEPS
+    hit = start + LANDING * STEPS
     # Give secondary cuts one frame of leeway. Keep the hero hit exact.
     near = np.maximum.reduce([np.roll(onsets, i) for i in range(-STEPS, STEPS + 1)])
     cuts = [offset for edit in CUTS.values() for offset in edit]
@@ -95,7 +94,7 @@ def main():
     except ValueError as exc:
         parser.error(str(exc))
     for n, start in enumerate(starts, 1):
-        print(f"Option {n}   --start {start:.6f}   action at source {start + HIT/FPS:.6f} s")
+        print(f"Option {n}   --start {start:.6f}   landing at source {start + LANDING/FPS:.6f} s")
 
 
 if __name__ == "__main__":
