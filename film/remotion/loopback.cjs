@@ -8,6 +8,14 @@ const project = createRequire(path.resolve('package.json'));
 const cli = createRequire(project.resolve('@remotion/cli'));
 const studio = createRequire(cli.resolve('@remotion/studio-server'));
 
+// Webpack's lazy compiler opens its own ephemeral wildcard listener,
+// independent of Studio's port config. Compile eagerly in this CLI only.
+const {Config} = project('@remotion/cli/config');
+Config.overrideWebpackConfig((config) => ({
+  ...config,
+  experiments: {...config.experiments, lazyCompilation: false},
+}));
+
 // The pinned lockfile can install different copies beneath the CLI and Studio.
 for (const from of [cli, studio]) {
   const {version} = from('@remotion/renderer/package.json');
