@@ -186,6 +186,16 @@ async function shortLandscape() {
     if (subject !== '.visit-log') await page.tap('#visit-forward');
   }
   await recorded(page);
+  await page.tap('#visit-forward');
+  await page.waitForSelector('#guess:focus');
+  await frame(page);
+  await page.keyboard.press('ArrowRight');
+  assert.equal(await page.inputValue('#guess'), '13');
+  for (const selector of ['#guess', '#guess-value', '#earlier', '#later', '#compare', '#meet-tit']) {
+    const area = await rect(page, selector);
+    assert.ok(area.y >= mast.y + mast.height - 1 && area.y + area.height <= dock.y + 1 &&
+      area.x >= 0 && area.x + area.width <= 480, selector + ' fits after Pick an hour without scrolling');
+  }
   await page.context().close();
 }
 
