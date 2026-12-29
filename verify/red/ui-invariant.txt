@@ -1,0 +1,7 @@
+# made by 100x verify mutate
+# command: node verify/controls.mjs invariant
+# defect: docs/presentation.js:60 edit: Let a classroom vote move the journal dial.
+# exit: 1
+# digest: fe8eda5027d98015
+FAIL  ui-invariant. a planted defect made the check fail at docs/presentation.js:60: edit: Let a classroom vote move the journal dial. (exit 1)
+FAIL  invariant. Voting does not move the original dial

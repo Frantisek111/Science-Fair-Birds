@@ -1,0 +1,7 @@
+# made by 100x verify mutate
+# command: node verify/controls.mjs precondition
+# defect: docs/app.js:535 edit: Skip the full-day coverage confirmation.
+# exit: 1
+# digest: 5f53db832b44c227
+FAIL  ui-precondition. a planted defect made the check fail at docs/app.js:535: edit: Skip the full-day coverage confirmation. (exit 1)
+FAIL  precondition. Keep a rejected entry open

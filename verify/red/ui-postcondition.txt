@@ -1,0 +1,7 @@
+# made by 100x verify mutate
+# command: node verify/controls.mjs postcondition
+# defect: docs/presentation.js:73 edit: Score the three clips with the wrong practice input.
+# exit: 1
+# digest: 0faec12c902d4216
+FAIL  ui-postcondition. a planted defect made the check fail at docs/presentation.js:73: edit: Score the three clips with the wrong practice input. (exit 1)
+FAIL  postcondition. Expected values to be strictly equal:

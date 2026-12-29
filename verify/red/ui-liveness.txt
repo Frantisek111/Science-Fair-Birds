@@ -1,0 +1,7 @@
+# made by 100x verify mutate
+# command: node verify/controls.mjs liveness
+# defect: docs/presentation.js:280 edit: Keep the vote tally between rounds.
+# exit: 1
+# digest: da05f7aac7d0a514
+FAIL  ui-liveness. a planted defect made the check fail at docs/presentation.js:280: edit: Keep the vote tally between rounds. (exit 1)
+FAIL  liveness. New round starts empty

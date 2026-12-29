@@ -27,3 +27,17 @@ ts	id	event	commit	hash	note	result
 2026-12-29T13:29:58Z	ui-invariant	add	f250bf3	6314eb4f9595a3c7	Private data needs consent and the vote and example leave the anonymous report and journal hour unchanged.	unchecked
 2026-12-29T13:29:58Z	ui-liveness	add	f250bf3	6314eb4f9595a3c7	After finishing a round the presenter can reopen it, with votes cleared, study retained and consent renewed.	unchecked
 2026-12-29T13:29:58Z	ui-system	add	f250bf3	6314eb4f9595a3c7	From a saved private log, a second tab can correct one minute, recalculate and export without dates, previews or state from the other tab.	unchecked
+2026-12-29T13:31:43Z	ui-state	run	7945283	6314eb4f9595a3c7	exit 0, 2.1 s	holds
+2026-12-29T13:31:45Z	ui-transition	run	7945283	6314eb4f9595a3c7	exit 0, 2.4 s	holds
+2026-12-29T13:31:48Z	ui-precondition	run	7945283	6314eb4f9595a3c7	exit 0, 2.1 s	holds
+2026-12-29T13:31:50Z	ui-postcondition	run	7945283	6314eb4f9595a3c7	exit 0, 2 s	holds
+2026-12-29T13:31:52Z	ui-invariant	run	7945283	6314eb4f9595a3c7	exit 0, 2.8 s	holds
+2026-12-29T13:31:55Z	ui-liveness	run	7945283	6314eb4f9595a3c7	exit 0, 2.2 s	holds
+2026-12-29T13:31:58Z	ui-system	run	7945283	6314eb4f9595a3c7	exit 0, 2.9 s	holds
+2026-12-29T13:32:11Z	ui-state	mutate	7945283	6314eb4f9595a3c7	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/ui-state.txt	killed 1 of 1
+2026-12-29T13:32:16Z	ui-transition	mutate	7945283	6314eb4f9595a3c7	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/ui-transition.txt	killed 1 of 1
+2026-12-29T13:32:20Z	ui-precondition	mutate	7945283	6314eb4f9595a3c7	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/ui-precondition.txt	killed 1 of 1
+2026-12-29T13:32:25Z	ui-postcondition	mutate	7945283	6314eb4f9595a3c7	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/ui-postcondition.txt	killed 1 of 1
+2026-12-29T13:32:32Z	ui-invariant	mutate	7945283	6314eb4f9595a3c7	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/ui-invariant.txt	killed 1 of 1
+2026-12-29T13:32:38Z	ui-liveness	mutate	7945283	6314eb4f9595a3c7	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/ui-liveness.txt	killed 1 of 1
+2026-12-29T13:32:45Z	ui-system	mutate	7945283	6314eb4f9595a3c7	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/ui-system.txt	killed 1 of 1
