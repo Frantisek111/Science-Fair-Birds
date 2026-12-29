@@ -1,0 +1,63 @@
+"""Shot boundaries and easing for the Daybreak Blender studies.
+
+The edit uses zero-based frame offsets. Subtract one from Blender's frame
+number at the boundary, before computing a pose or looking up a shot.
+Curve parameters follow Tejashmakwana/motionmaxxing, revision 8c8ec0f.
+"""
+
+from bisect import bisect_right
+from math import expm1
+
+
+FPS = 30
+FRAMES = 6 * FPS
+CUTS = {
+    "wingbeat": (34, 78, 142),
+    "clockwork": (28, 84, 144),
+    "seedfall": (43, 88, 146),
+}
+
+
+def shot(study, f):
+    """Return the shot number (0–3), local offset and duration in frames."""
+    if not 0 <= f < FRAMES:
+        raise ValueError(f"Frame offset {f} is outside this study")
+    cuts = CUTS[study]
+    index = bisect_right(cuts, f)
+    start = cuts[index - 1] if index else 0
+    end = cuts[index] if index < len(cuts) else FRAMES
+    return index, f - start, end - start
+
+
+def events(study):
+    """Return the actual edit boundaries for MotionMaxxing's look.py."""
+    return [{"type": "cut", "frame": f} for f in CUTS[study]]
+
+
+def ease(name, t):
+    """Map time to travel, clamped outside the motion's active interval."""
+    t = min(1.0, max(0.0, t))
+    if name == "softLand":
+        return expm1(-3.41 * t) / expm1(-3.41)
+    if name == "snapSettle":
+        # Fast pickup with a residual linear drift into the landing.
+        def travel(x):
+            return 0.058 * x - 0.942 * expm1(-x / 0.118)
+
+        return travel(t) / travel(1.0)
+    if name == "accelExit":
+        return t ** 2.6
+    if name == "whip":
+        return 1.0 - (1.0 - t) ** 2.52
+    if name == "softInOut":
+        return t ** 1.42 / (t ** 1.42 + (1.0 - t) ** 1.42)
+    if name == "cruise":
+        return t
+    raise ValueError(f"Unknown motion curve {name!r}")
+
+
+def tween(f, start, end, name="softLand"):
+    """Normalized motion progress with explicit endpoints, safe to scrub."""
+    if end <= start:
+        raise ValueError("A motion must end after it starts")
+    return ease(name, (f - start) / (end - start))
