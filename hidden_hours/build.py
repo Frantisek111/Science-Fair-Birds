@@ -1,0 +1,120 @@
+"""Build a native, editable chapter of The Hidden Hours on Windows."""
+import argparse
+import json
+import os
+from pathlib import Path
+import sys
+
+import bpy
+
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE), str(HERE.parent/"film")]
+import camera
+import edit
+import render
+import world
+
+
+def new_scene(ctx, data):
+    scene = bpy.context.scene
+    bpy.ops.object.select_all(action="SELECT")
+    bpy.ops.object.delete()
+    for collection in tuple(bpy.data.collections):
+        bpy.data.collections.remove(collection)
+    scene.name = f"{ctx.id} | {ctx.label}"
+    scene.frame_start, scene.frame_end = 1, ctx.n
+    scene.frame_set(1)
+    scene["HH timeline"] = json.dumps(data, ensure_ascii=False)
+    scene["HH shot"] = ctx.id
+    scene["HH global first"] = ctx.start
+    scene["HH author"] = edit.AUTHOR
+    scene.unit_settings.system = 'METRIC'
+    scene.unit_settings.scale_length = 1/15
+    scene.view_settings.view_transform = "AgX"
+    scene.view_settings.look = "AgX - Medium High Contrast"
+    scene.view_settings.exposure = 0.
+    scene.view_settings.gamma = 1.
+    render.settings(scene, "master")
+    scene.render.filepath = "//Frames/"+ctx.id+"/"
+    scene.render.use_motion_blur = True
+    for frame, label in sorted(edit.markers(data)):
+        if ctx.start <= frame < ctx.start+ctx.n:
+            scene.timeline_markers.new(label, frame=frame-ctx.start+1)
+    if scene.render.bl_rna.properties["motion_blur_shutter"].is_animatable:
+        for i in range(ctx.n):
+            scene.render.motion_blur_shutter = render.shutter(ctx, i)
+            scene.keyframe_insert(data_path="render.motion_blur_shutter", frame=i+1)
+    else:
+        scene.render.motion_blur_shutter = .2
+    return scene
+
+
+def exterior(scene, ctx):
+    import feeder
+    import flight
+    import winter
+
+    prop = world.feeder()
+    cabinet = feeder.make()
+    winter.make(ctx, cabinet)
+    actor = None
+    if ctx.id in edit.BIRD:
+        import tit
+
+        actor = tit.make()
+    flight.animate(ctx, actor, prop)
+    if actor is not None:
+        scene["HH bird"] = json.dumps(dict(
+            root=actor.root.name,
+            eyes=[o.name for o in actor.eyes],
+            feet=[o.name for o in actor.feet],
+            wrists=[wrist.name for _, wrist, _ in actor.wings],
+        ))
+    scene.frame_set(1)
+    camera.build(ctx, actor, prop)
+
+
+def viewport():
+    for screen in bpy.data.screens:
+        for area in screen.areas:
+            if area.type == "VIEW_3D":
+                view = area.spaces.active
+                view.region_3d.view_perspective = 'CAMERA'
+                view.overlay.show_overlays = False
+                view.shading.color_type = "MATERIAL"
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--map", type=Path, required=True)
+    p.add_argument("--id", choices=edit.BOARD, required=True)
+    p.add_argument("--words", type=Path)
+    p.add_argument("--out", type=Path, required=True)
+    args = p.parse_args(sys.argv[sys.argv.index("--")+1:])
+    dest = args.out.resolve()/(args.id+".blend")
+    if os.name != 'nt' or dest.is_relative_to(HERE.parent) or dest.exists():
+        p.error("Use a new private destination on the Windows PC")
+    if args.words and not args.words.is_file():
+        p.error("Select the approved word intervals or omit --words for a clean test")
+    if args.id not in {"04", "05"}:
+        p.error("The first proof uses 04 and 05")
+    render.optix()
+    data = edit.read(args.map)
+    ctx = edit.scene(data, args.id)
+    scene = new_scene(ctx, data)
+    exterior(scene, ctx)
+    scene["HH private words"] = bool(args.words)
+    if args.words:
+        import spatial
+        spatial.bake(ctx, args.words)
+    scene.frame_set(1)
+    viewport()
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    if 'FINISHED' not in bpy.ops.wm.save_as_mainfile(filepath=str(dest), compress=True):
+        raise RuntimeError("The camera project could not be saved")
+    print("Saved", dest.name, ctx.n, "frames, global start", ctx.start,
+          "objects", len(scene.objects), "vocal pass", bool(args.words), flush=True)
+
+
+if __name__ == "__main__":
+    main()
