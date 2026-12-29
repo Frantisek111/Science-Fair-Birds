@@ -6,6 +6,14 @@ How does a bird landing on a feeder become a mark on a page? Follow one blue tit
 
 Start with **D · Capture**. Watch the flight slow down at the glint in the feeder lens. Compare the same moment in B, where the bird is already on the perch. Each preview runs eight seconds. Play the MP4s on the Windows PC or open [the comparison timeline](remotion/README.md) to scrub all four together.
 
+[![Capture flight sheet, from the empty feeder through the glint and landing to the phone and field notes](review/capture.jpg)](review/capture.jpg)
+
+[![Capture close-up of the blue tit opening its wing above the perch](review/capture-wing.jpg)](review/capture-wing.jpg)
+
+**[Play the earlier blue tit comparison](review/capture.gif)** · Silent Capture study, eight seconds, 384 × 216 at 15 fps. Watch the toes reach for the bamboo as the camera passes the wing. After the eye match, follow the hand as it lets go of the phone.
+
+See the [Capture screening notes](CAPTURE-REVIEW.md) for the full-speed timing checks. On the review PC, [open the local viewer](PRODUCT-LAUNCH.md) to compare the four edits or [play an editable Blender copy](PLAYBACK.md) to hear its mix while scrubbing.
+
 | Study | What to watch | Preview files on the PC |
 | --- | --- | --- |
 | [A · Impact](review/impact.jpg) | The bird brakes, its toes grip the rail and the seeds jump. | `impact.mp4` · `impact-portrait.mp4` |
@@ -15,7 +23,7 @@ Start with **D · Capture**. Watch the flight slow down at the glint in the feed
 
 ![Matchcut, from the bamboo feeder at night to the phone and the checked Blue tit row. The lower strip shows the separate portrait framing.](review/matchcut.jpg)
 
-The shared stills omit the lyrics. Keep all captions, music, preview movies and listening projects on the owner's PC. To request a change, name the edit, screen shape, moment and change. For example, “B in portrait. Keep the eye match and hold the phone still a little longer.”
+The shared stills and silent GIF omit the lyrics. Keep all captions, music, preview movies and listening projects on the owner's PC. To request a change, name the edit, screen shape, moment and change. For example, “B in portrait. Keep the eye match and hold the phone still a little longer.”
 
 ## Find a moment in Blender
 
