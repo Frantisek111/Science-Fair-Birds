@@ -6,9 +6,13 @@
 
 One Eurasian robin (*Erithacus rubecula*) leaves a snowy branch. A claw curls around the bamboo. A finger presses a key. Through one winter day, the film follows a feeder visit from the camera to a row in a spreadsheet and a column in an hourly chart. The bird leaves and the snow keeps falling.
 
-Use the **owner's supplied Eurasian robin** throughout, including the photograph from the feeder, phone notifications and species labels in illustrative rows. Keep its original plumage, rig and movement. The [shot plan](PRODUCTION.md) follows the [selected 110-second edit](TIMING.md). Read the [camera and rig contract](CONTRACT.md) and the [model credit and provenance limits](CREDITS.md) before building.
+## Watch the landing
 
-The [eight-second studies](../film/README.md) and winter [V1](PROOF-REVIEW.md) and [V2](SECOND-LOOK.md) are development history. V1 and V2 measured a great tit. Run the [RobinV1 proof](PROOF.md) for 04–05 with the supplied robin before accepting framing, contact, lettering or render cost.
+In File Explorer open `%USERPROFILE%\Videos\The Hidden Hours\Proof\RobinV2`. Play **Screening → Approach.mp4** or open **Edit → Approach.blend** in Blender 5.1.2. The 287-picture movie runs for 11.96 seconds. Step to frame 215 in the edit to see the near toes touch bamboo. Read the [screening notes](SCREENING.md) and [editing guide](EDITING.md) for the controls.
+
+The [shot plan](PRODUCTION.md) follows the supplied Eurasian robin through twelve chapters. The [first timing pass](TIMING.md) used automatic readings for the landing proof. The owner's 30 timed lines now take precedence for the whole film. The last line begins 116.15 seconds into the recording, beyond the original 110-second cut.
+
+The [eight-second studies](../film/README.md) and winter [V1](PROOF-REVIEW.md) and [V2](SECOND-LOOK.md) are development history. Those two winter studies show a great tit. The new [robin proof](PROOF.md) uses the supplied model, its original plumage and armature, and articulated toes. Read the [production specification](CONTRACT.md) and [model credit and provenance limits](CREDITS.md) before building.
 
 ## Local production folders
 
@@ -18,11 +22,11 @@ Use **Videos → The Hidden Hours** on the owner's Windows PC. Keep the supplied
 |---|---|
 | `Private` | References to the original archive and recording, offline transcription, `MapV1` timings and research input |
 | `Proof` | Versioned landing tests, frame strips and private checks |
-| `Assets` | Local CGI assets and clean 07 feeder image |
-| `Shots` | One native Blender project per shot, including 10a–10f |
-| `Frames` | Resumable per-shot image sequences, separated by version and quality |
-| `Edit` | Blender sequencer project, shot markers and private soundtrack |
-| `Review` | Animatic, image comparisons, readouts and selected stills |
-| `Delivery` | Reviewed master and viewing copy |
+| `Film\<version>\Assets` | Clean 07 feeder image and local assets |
+| `Film\<version>\Shots` | One native Blender project per shot, including 10a–10f |
+| `Film\<version>\Frames` | [Resumable per-shot image sequences](RENDERING.md), separated by quality |
+| `Film\<version>\Edit` | [Blender sequencer project](TIMELINE.md), shot markers and private soundtrack |
+| `Film\<version>\Review` | [Animatic](WATCH.md), image comparisons and readouts |
+| `Film\<version>\Delivery` | [Viewing copy and master](ASSEMBLY.md) after a full render |
 
 Label every illustrative table and chart **Demonstration data**. The animation shows how a visit is recorded. Only verified observations and confirmed day coverage can support a finding. Preserve real species, times and ties, and leave the busiest hour open until those checks are complete.
