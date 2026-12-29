@@ -221,11 +221,11 @@
     const path = 'assets/' + image + '.webp';
     const picture = $('show-picture');
     if (picture.getAttribute('src') !== path) {
-      picture.hidden = $('show-credit').hidden = true;
-      picture.onload = () => { picture.hidden = $('show-credit').hidden = false; };
+      picture.hidden = true;
+      picture.onload = () => { picture.hidden = false; };
       picture.src = path;
     }
-    $('show-credit').textContent = t(en + ' · AI illustration', cs + ' · Ilustrace AI');
+    picture.alt = t(en, cs);
     show.classList.toggle('landscape', landscape);
     show.classList.toggle('with-chart', Boolean(plot));
   }

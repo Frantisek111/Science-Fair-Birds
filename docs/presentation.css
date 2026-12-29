@@ -75,15 +75,6 @@
     linear-gradient(to right, #061916f2, #061916bf 50%, transparent 59%),
     linear-gradient(to bottom, var(--forest), transparent 16%, transparent 73%, var(--forest));
 }
-#show-credit {
-  position: absolute;
-  z-index: 1;
-  inset: auto 0 0;
-  text-align: right;
-  font-size: var(--text-subhead);
-  color: var(--sage);
-  text-shadow: 0 1px 3px var(--forest);
-}
 .landscape #show-art {
   background: radial-gradient(circle at 70% 42%, #fff6cf 0 3.8%, transparent 4%),
     linear-gradient(#c5b4a1, #ffe2a1 49%, var(--forest) 94%);
@@ -317,7 +308,6 @@
   #show-art::after {
     background: linear-gradient(to bottom, var(--forest), transparent 16%, transparent 58%, var(--forest));
   }
-  #show-credit { text-align: left; font-size: var(--text-footnote); max-width: 34rem }
   .with-chart #show-art { position: absolute; height: 100%; max-height: none }
   #presentation.with-chart .show-spread { padding-block: 12px 32px; gap: 20px }
   #presentation .scene-name { font-size: 1.25rem; margin-bottom: 8px }
@@ -405,7 +395,6 @@
   .clip-sequence b { margin-bottom: 4px }
   #answers button { min-height: 44px; font-size: .875rem; padding: 6px 4px }
   #explain-answer { margin-top: 4px; min-height: 3.6em; line-height: 1.2; font-size: .9375rem }
-  #show-credit { font-size: var(--text-footnote); text-wrap: balance }
   #presentation.with-chart .show-spread { gap: 4vw; padding-block: 8px 26px }
   #presentation.with-chart h2 { font-size: clamp(1.75rem, 3.8vw, 2.25rem) }
   #presentation.with-chart .show-lead, .with-chart .show-note, #show-reading { font-size: 1rem; line-height: 1.28 }
@@ -430,21 +419,15 @@
   #show-bars { height: 14svh }
 }
 @media (max-height: 28em) and (min-aspect-ratio: 4/3) {
-  /* The caption stays within the picture even when the explanation scrolls. */
+  /* Keep the picture inside the available space when the explanation scrolls. */
   #presentation:not(.with-chart) #show-art {
     max-height: calc(100dvh - 96px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
-  }
-  #presentation:not(.with-chart) #show-credit {
-    max-width: 42%;
-    left: auto;
-    right: var(--stage-inset);
   }
 }
 @media (prefers-contrast: more), (prefers-reduced-transparency: reduce) {
   #show-art { background: var(--forest) }
   #show-art::after { background: linear-gradient(to right, var(--forest) 50%, transparent 65%) }
   .with-chart #show-picture { display: none }
-  #show-credit { background: var(--forest) }
 }
 @media (forced-colors: active) {
   #show-picture, #show-art::after { display: none }

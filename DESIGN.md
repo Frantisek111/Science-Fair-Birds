@@ -16,10 +16,13 @@ Daybreak    Feeder   Clock …     Present EN CS    Daybreak   Present EN CS
                 Question                                Question
            Camera and two bins                       Bamboo feeder
             Bird on the rail                       Bird on the rail
-Example       Scroll / Next        Back  Next      Example and controls
+              Back   Next          1 ─── 5              Back   Next
+                                                          1 ─── 5
 Phone on left, time moves into the table           Phone gives way to table
                                                   Six section links
 ~~~
+
+Centre the first action under the feeder. Put progress at the right on a wide screen and underneath the controls on a phone. The question “What if a blue tit lands now?” introduces the hypothetical visit. Keep the artwork sources in [the credits](docs/assets/credits.md) and the bird names in the image descriptions.
 
 ### The shot that explains the study
 
@@ -52,8 +55,8 @@ Regular width                                   Compact width
 Daybreak  Six links  Present  EN CS            Daybreak  Present  EN CS
                                                 Question
 Question                Clock and bird          Clock and bird
-Study in one sentence   Woodland and sky        Illustration caption
-Time · Compare          Illustration caption    Time · Compare
+Study in one sentence   Woodland and sky        Bird name and guide link
+Time · Compare          Bird name and guide link  Time · Compare
                                                 Six chapter links
 ```
 
@@ -101,7 +104,7 @@ On the primary buttons #102520 reads at 11.34 on #ffd45e and 12.82 on #ffe492. W
 
 At 320 × 640, the first layout put the comparison action behind the bottom navigation. At 320 × 568, the extra Czech line left even less room. On short phones the full interval and the compact **Compare** button share a row. Its longer accessible name still distinguishes a prediction from actual results. The touch area of the SVG rim extends inward as the available diameter shrinks.
 
-At 844 × 390 the portrait layout left most of the bird below the navigation. The landscape layout reserves space for the heading, navigation and illustration credit before sizing the dial. Each chapter icon sits beside its label to leave more room for the bird. At 568 × 320 check the interval between the arrows as well as the small dial numbers. All six destinations and the two hour buttons keep at least 44 px of height.
+At 844 × 390 the portrait layout left most of the bird below the navigation. The landscape layout reserves space for the heading, navigation and species link before sizing the dial. Each chapter icon sits beside its label to leave more room for the bird. At 568 × 320 check the interval between the arrows as well as the small dial numbers. All six destinations and the two hour buttons keep at least 44 px of height.
 
 On small screens, follow a prediction all the way to the example. Choose 23:00 and compare it with 07:00. Before following the exercise link, the visitor should see whether any full days have been recorded and see both intervals. Open the example and look for the three clips and 09:01 switch above the navigation. Putting the longer explanation first used to hide the very thing the visitor asked to see.
 
@@ -122,7 +125,7 @@ The Feeder link adds a sixth destination. On a 480 × 320 screen, the upright cl
 
 The website serves two situations. A visitor can take their time with the clock, method and tables. A student at the front of a classroom needs one question at a time and control over when to reveal the answer. **Present** opens a full-window browser dialog with four scenes. The cover and report stay in place behind it. The top close button, Escape and the final checkmark end the presentation. If the class has voted, the student can cancel the request to clear the votes. This adapts [modality.md › Best practices](https://github.com/dickwu/apple-design-skill/blob/1a49b2289d23e34be196334786c8d176827586a5/references/hig/modality.md#best-practices).
 
-On a projector, keep the question on the left. The robin, woodpecker and blue tit face the text. On a phone held upright, place the portrait above the question. The artwork carries its own credit. Use the existing locally stored pictures. Each reveal waits for a tap or keypress and remains readable with motion turned off.
+On a projector, keep the question on the left. The robin, woodpecker and blue tit face the text. On a phone held upright, place the portrait above the question. Use the existing locally stored pictures with a translated description for each bird. Each reveal waits for a tap or keypress and remains readable with motion turned off.
 
 The bottom control shows four labelled stops at regular widths. Short screens and compact widths use the same four targets with accessible names and a mark for the current stop. The hour picker pairs a native range with a large interval and two buttons. Each tick samples the existing cover palette. See [page-controls.md › Best practices](https://github.com/dickwu/apple-design-skill/blob/1a49b2289d23e34be196334786c8d176827586a5/references/hig/page-controls.md#best-practices) and [sliders.md › Best practices](https://github.com/dickwu/apple-design-skill/blob/1a49b2289d23e34be196334786c8d176827586a5/references/hig/sliders.md#best-practices).
 

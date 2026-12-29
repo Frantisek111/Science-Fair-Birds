@@ -304,15 +304,16 @@
   padding-block: clamp(12px, 2.4svh, 36px) clamp(18px, 3.9svh, 54px);
   position: relative;
 }
-.visit-credit, .visit-position {
+.visit-position {
   display: flex;
+  justify-self: end;
   align-items: center;
   gap: 9px;
   font: 500 .875rem/1.3 var(--font);
+  font-variant-numeric: tabular-nums;
   color: var(--sage);
 }
-.visit-credit span + span::before { content: "·"; padding-right: 9px }
-.visit-actions { display: flex; align-items: center; gap: 10px }
+.visit-actions { grid-column: 2; display: flex; align-items: center; gap: 10px }
 #visit-back[aria-disabled=true] { visibility: hidden }
 #visit-forward {
   display: inline-flex;
@@ -331,7 +332,6 @@
 #visit-forward:hover { background: var(--gold-light) }
 #visit-forward .icon { stroke-width: 2 }
 .visit-actions::after { content: ""; width: 46px; flex: none }
-.visit-position { justify-self: end; font-variant-numeric: tabular-nums }
 #visit-index { color: var(--white); font-weight: 660 }
 .visit-track {
   width: clamp(50px, 7vw, 110px);
@@ -381,21 +381,16 @@
 }
 @media (max-width: 56em), (max-aspect-ratio: 4/5) {
   .visit-controls { padding-block: 16px 21px }
-  .visit-credit { align-items: start; flex-direction: column; gap: 1px; font-size: .8125rem }
-  .visit-credit span + span::before { content: none }
   .visit-title { font-size: clamp(1.875rem, min(9vw, 7.5svh), 4.5rem) }
   .visit-title + p { font-size: clamp(1rem, 2.1svh, 1.25rem) }
   .visit-copy { padding-top: clamp(10px, 3.6svh, 44px) }
 }
 @media (max-width: 40em) {
-  .visit-controls { width: min(92%, 29rem); gap: 10px 14px; grid-template-columns: 1fr auto }
-  .visit-actions { grid-column: 1 / -1; grid-row: 1; justify-self: center; max-width: 100% }
-  .visit-actions::after { width: 0 }
-  .visit-actions:has([aria-disabled=true]) { gap: 0 }
+  .visit-controls { width: min(92%, 29rem); gap: 10px; grid-template-columns: minmax(0, 1fr) }
+  .visit-actions { grid-column: 1; justify-self: center; max-width: 100% }
+  .visit-actions::after { content: none }
   #visit-back[aria-disabled=true] { display: none }
-  .visit-credit { flex-direction: row; gap: 6px }
-  .visit-credit span + span::before { content: "·"; padding-right: 6px }
-  .visit-position { gap: 6px; font-size: .8125rem }
+  .visit-position { justify-self: center; gap: 6px; font-size: .8125rem }
   .visit-copy { padding-inline: max(12px, 4vw) }
   .visit-feeder { width: min(99cqw, 100cqh) }
   #visit-forward { font-size: .9375rem; gap: 9px; min-height: 46px }
@@ -425,15 +420,13 @@
   .visit-title { font-size: clamp(1.375rem, 3.7vw, 2.5rem) }
   .visit-title + p { font-size: .875rem; margin-top: 8px }
   .visit-controls { width: 100%; padding: 0 .8vw; grid-template-columns: 1fr; align-content: center; justify-items: center }
-  .visit-actions { grid-row: 2; justify-self: center; gap: 5px }
+  .visit-actions { grid-column: 1; justify-self: center; gap: 5px }
   .visit-actions::after { content: none }
   #visit-back[aria-disabled=true] { display: none }
   #visit-forward { font-size: .875rem; padding: 6px 12px; gap: 6px; max-width: 11rem }
   #visit-forward .icon { display: none }
   #visit-back { flex: none; width: 44px; height: 44px }
   .visit-position { justify-self: center }
-  .visit-credit { gap: 0; flex-direction: column; align-items: center; text-align: center }
-  .visit-credit span + span::before { content: none }
 }
 @media (min-width: 28em) and (max-width: 34.999em) and (max-height: 32em) and (orientation: landscape) {
   .visit-window {
@@ -447,11 +440,7 @@
   .visit-actions { flex-direction: column-reverse }
   #visit-forward { font-size: .8125rem; padding-inline: 8px; overflow-wrap: anywhere }
 }
-/* A tap on the noon mark must reach the dial, even at the bottom of its
-   rim. Allow the caption its full touch area below it on compact layouts. */
-@media screen and (min-width: 19.0625em) and (max-width: 56em) {
-  .instrument figcaption { margin-top: 0 }
-}
+/* Leave the species link its full touch area below the noon mark. */
 @media screen and (min-width: 19.0625em) and (max-width: 34em) and (max-height: 39em),
        screen and (min-width: 19.0625em) and (max-width: 21em) and (max-height: 43.75em) {
   .dial { width: calc(100% - 6px); margin-inline: auto }
@@ -494,9 +483,6 @@
   .dek { font-size: .9375rem; margin: 5px 0 0; line-height: 1.24 }
   .instrument { width: 100% }
   #ticks text { font-size: 36px }
-  .instrument figcaption { gap: 4px; font-size: .75rem }
-  .instrument figcaption > span { padding-left: 4px }
-  #meet-tit .icon { display: none }
   .prediction { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px }
   .time-controls { gap: 2px }
   #guess-value { font-size: .9375rem }
@@ -507,8 +493,6 @@
   #hint, #dial-result { grid-column: 1 / -1; font-size: .8125rem; line-height: 1.24 }
 }
 @media (max-width: 19em) {
-  .visit-controls { grid-template-columns: 1fr; justify-items: center }
-  .visit-position { justify-self: center }
   .visit-window { min-height: 37rem }
 }
 @media (prefers-contrast: more) {

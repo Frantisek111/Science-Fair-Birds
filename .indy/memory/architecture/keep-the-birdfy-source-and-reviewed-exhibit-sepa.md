@@ -3,8 +3,8 @@ kind: architecture
 status: active
 paths: [docs, STUDY.md]
 author: Codex Mark
-task: 26
-updated: 2026-12-29T17:22:47.272Z
+task: 30
+updated: 2026-12-29T20:03:50.295Z
 ---
 
 # Keep the Birdfy source and reviewed exhibit separate
@@ -20,3 +20,5 @@ For the compact layout, open Clock at 320 × 568 in both languages and select 23
 The illustrated Feeder (#visit) precedes Clock (#home). Keep the invented 08:59 clip in docs/visit.js isolated. Windows verify/arrival.mjs covers replay, reduced motion, resizing and private data separation. Leave all 64 frames untrimmed. The foot anchor at (45%, 66%) of a 512 square meets the perch at (65.2%, 88.5%) of the full feeder. Five stills replace motion. Record the scroll offset before resizing. The last still and the start of the journal are one screen apart. Keep the header opaque over light content.
 
 Rotate both ways from the direct Clock link and after Pick an hour. At 480 × 320 check that the dial and hour buttons fit between the bars. Tap noon after changing the hour. A caption link overlapping the dial by six pixels used to open the gallery. Measure the actual background behind 04 at 545, 559 and 844 pixels wide and behind the caption at 568. See DESIGN.md.
+
+Keep the hypothetical visit out of the report. Keep artwork sources in docs/assets/credits.md and bird names in the image descriptions. The mobile progress bar sits below the centred controls.
