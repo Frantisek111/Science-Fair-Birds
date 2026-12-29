@@ -54,13 +54,8 @@ $studioProcess = (Get-NetTCPConnection -State Listen -LocalPort $port -LocalAddr
 Get-NetTCPConnection -State Listen -OwningProcess $studioProcess | Select-Object LocalAddress,LocalPort,OwningProcess
 ```
 
-Open the loopback address, select **LaunchVideo** and scrub beyond the first second to see the starter fade in. Stop Studio before switching entries. Keep `src/index.ts` intact.
+Open the loopback address, select **LaunchVideo** and scrub beyond the first second to see the starter fade in. Stop Studio before switching entries. Keep `src/index.ts` and any earlier `src/Daybreak.tsx` intact.
 
-```powershell
-if (-not (Test-Path -LiteralPath src/Daybreak.tsx)) {
-    Copy-Item -LiteralPath (Join-Path $source 'Daybreak.tsx') -Destination src/Daybreak.tsx
-}
-node node_modules/typescript/bin/tsc --noEmit
-```
+Use the [screening instructions](remotion/README.md) to start the separate `src/DaybreakRobin.tsx` entry with just the ten local preview movies. Open **Robin** or **Robin-Phone**. In **Birds-Wide** and **Birds-Phone**, compare the two species at offset 56 when the light catches the lens and at 84 when the bird touches the perch. The earlier **Compare-Wide** and **Compare-Phone** grids show the three faster landings with the Capture glint in the lower right.
 
-Use the [screening instructions](remotion/README.md) to start the Daybreak entry with a folder containing just the eight local preview movies. Open **Compare-Wide** or **Compare-Phone**. At offset 56 compare the first three landings with the Capture glint in the lower right. The Capture bird lands at 84. Check eye position at 95–96 in Matchcut and 111–112 in Capture, then the phone release at 162 and the completed mark at 221. Record notes by cut, orientation and offset. Stop Studio after inspection.
+Check eye position at 95–96 in Matchcut and 111–112 in Capture and Robin, then the phone release at 162 and the completed mark at 221. Record notes by cut, orientation and offset. Stop Studio after inspection.
