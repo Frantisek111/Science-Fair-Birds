@@ -96,9 +96,12 @@ def _entry(cam, ctx, i, stage, trail):
     elif part == 1:
         press = i-ctx.event("key")
         center = stage.enter.matrix_world.translation.copy()
-        p = V((1.28+.91*t, -3.77+.47*t, 2.45-.51*t))
-        aim = V((2.26+.066*t, .46, .32-.042*ease(press, -8, 1)))
-        key(cam, i, p, aim, center, 92+6*t, 14.8, .026-.055*t)
+        # See the approaching index from above the knuckles. The original
+        # low lens lost the entire vocal line behind the hand on its arc.
+        p = V((2.12, -2.90, 4.60))
+        aim = V((2.03, .82, .22))
+        push = ease(press, -28, 0) * (1.-ease(press, 6, 32))
+        key(cam, i, p, aim, center, 60+4*push, 14.8)
     else:
         _display(cam, ctx, i, stage, part, t)
 

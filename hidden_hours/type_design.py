@@ -138,6 +138,15 @@ def box(ctx, i, phrase=None):
             area = (.070, .536 - .114*arrive, .429, .668 - .114*arrive)
         else:
             area = _BOXES[ctx.id]
+    if (ctx.id == "06" and phrase is not None
+            and phrase.first >= ctx.start + ctx.event("bite") + 38
+            and ctx.segment(i)[0] == 1):
+        # A fresh page arrives after the cheek has cleared the left side.
+        # The formerly open right side now contains the product bezel.
+        area = (.080, .740, .380, .920)
+    if ctx.id == "09" and i < ctx.cuts[1]:
+        # Match the wide view to the tighter pass over the Enter key.
+        area = (.080, .820, .420, .940) if i < ctx.cuts[0] else (.090, .820, .450, .940)
     left, bottom, right, top = area
     if (ctx.id == "04" and phrase is not None
             and phrase.first == ctx.start + ctx.n - 8 and phrase.stop > ctx.start + ctx.n):
