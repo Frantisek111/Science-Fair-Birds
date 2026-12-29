@@ -25,16 +25,21 @@ Use the arrows at the bottom, select a scene, or press the left and right arrow 
 
 Open `docs/index.html` in a current desktop browser. Keep the whole `docs` folder together. There is no build, dependency install, account, analytics service or external font request. The page also works at a GitHub Pages project subpath.
 
-- The five section links sit at the top on desktop and at the bottom on phones. **Data** opens the observation area, and **Count** opens the practice exercise.
+- On desktop, use **Observations** and **Try counting** at the top. On a phone, the same links are **Data** and **Count** at the bottom.
 - Choose **EN** or **CS**. Add `?lang=cs` to an HTTP link to open in Czech.
 - Turn the 24-hour dial, tap the hour marks or use the arrow keys to make a prediction. Noon is the starting position. The changing sky is artwork and uses no location, weather or actual sunrise data. Select **Compare predictions** to see how this compares with the student’s guess. Once records exist, the clock shows the mean visits for the selected hour. **Compare with results** highlights that hour in the chart. The dial never changes the counts.
 - Open **Try counting**. The first three practice clips make two visits. Switch on **Include a clip at 09:01** to close the gap and watch the count fall to one. The same calculation runs on a separate practice input that never reaches the study.
-- Select **Observations → Add observations** to enter real records. The project computes visit starts, mean visits per hour, ties, daily counts and a downloadable spreadsheet. Inspect an hour on the chart to see how often it led on individual days.
-- Use **Save private log** to keep your original timestamps on your own device. Reopen this file in a fresh tab when adding another day. Closing or refreshing the page clears local inputs.
+- In **Observations**, select **Add observations** to enter real records. Check that the days are complete and select **Calculate visits**. The report shows the hourly averages, ties and daily counts. Select an hour on the chart to see how often it led on individual days.
 - Choose **Method → Print the study** to expand the method and print the available findings.
 - Select the blue tit’s name under the clock to find it in the [illustrated field guide](https://frantisek111.github.io/Science-Fair-Birds/#gallery). Choose **Highlight marking** to find its eye stripe. Use the arrows to see each of the three birds, or tap the illustration to enlarge it.
 - Below the guide, select **From the feeder → Preview my files** to look at your own photos and clips without sending them anywhere.
 - Before sharing the device, save any private notes and use **Clear private data** to remove the open log, local results and media previews from the tab.
+
+### Continue on another day
+
+1. Select **Add observations → Save private log**. Check that `daybreak-private.txt` downloaded before closing the tab. Refreshing or closing clears local entries.
+2. Open Daybreak in a fresh tab. Choose **Observations** on desktop or **Data** on a phone, then **Add observations → Append TXT or CSV**. Select the saved text file.
+3. Add the next complete day on a new line. Check the times against Birdfy Moments, confirm coverage and choose **Calculate visits**. Save the updated private log again.
 
 The site counts repeat visits. Neither a video count nor an AI species label gives the number of unique birds. The [study guide](STUDY.md) explains full-day coverage, quiet days, duplicate clips, hypotheses and an independent camera check.
 
