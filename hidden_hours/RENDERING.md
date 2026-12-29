@@ -23,6 +23,8 @@ The review is one third of the width and height of delivery. Use the actual voic
 
 Proceed only after reviewing the complete movie and representative high-resolution frames. The review audit verifies that the whole edit was encoded and decoded. It cannot certify the artistic decisions. The following cap is an example. Use the values selected from the actual stills and review timings. The adaptive sampler may finish quiet areas before the cap.
 
+Every master plan and run requires the full animatic audit for this edit map. Before offering a plan or opening Blender, the script checks each selected camera's ID, first global picture, frame count and SHA-256 hashes of its `.blend`, `render.py` and `edit.py` against the reviewed receipts. A mismatch stops the entire selection. Restore the reviewed files or refresh the affected review images, assemble the complete animatic again and review it before proceeding.
+
 ```powershell
 $final = @('--out',"$root\Frames\Final",'--stage','master','--samples','24','--review',"$root\Review\Animatic\audit.json")
 py -3.11 hidden_hours/roll.py @common @final --plan
@@ -32,6 +34,8 @@ if ($LASTEXITCODE) {throw 'Inspect the last camera and its log'}
 ```
 
 Use `--ids 06 07` to process just those chapters. Omit it for all 17. To set a different maximum on a chosen camera add `--quality 05=32 06=32` when those two are in the selection. Resume with the same quality settings. Native pictures are 3840 × 1608 RGB16, with OptiX, AgX, denoising and the shot-specific shutter. See [ASSEMBLY.md](ASSEMBLY.md) for the separate MP4 and ProRes encodes and [TIMELINE.md](TIMELINE.md) for the independent, editable Blender timeline.
+
+**Windows check without rendering.** With a fresh output path, add `--ids 06 07 --quality 07=32 --plan` to the master command. Expect both cameras and the new sample cap for 07. Keep the original audit unchanged. In one private copy, alter only `recipes["07"]["source"]`. In another, increase only `recipes["07"]["first"]` by one. Point `--review` at each copy in turn and repeat with `--plan`. Both should stop before printing a plan and name 07 and the changed field.
 
 ## If a render stops
 
