@@ -109,7 +109,7 @@ def pose(b, f, pos, yaw, flap, fold=0, bank=0, pitch=0, nod=0, turn=0, gape=0, r
 
 def visit(b,prop,f,version,i,t):
     # The rail is the origin. Both ankle controls reach z=0 on the accent.
-    x = -7.3*(1-tween(f,25,56,"whip"))
+    x = -7.3*(1-tween(f,31 if version==0 else 25,56,"whip"))
     z = 2.56*(1-tween(f,24,56,"softInOut"))
     reach = tween(f,41,54,"softInOut")
     fold = tween(f,57,79,"softInOut")
@@ -130,7 +130,7 @@ def visit(b,prop,f,version,i,t):
     if i==0:
         b.root.location.x -= 20
         key(b.root,"location")
-        u = tween(f,0,45)
+        u = tween(f,0,45,"snapSettle" if version==0 else "softLand")
         x0 = (-9.3,-10.1,-8.7)[version]
         position = (x0+1.61*t,(-3.64,-2.61,-4.06)[version]-2.56*t,3.33-.96*t)
         focus = (1.62-.32*t,0,2.87-.32*t)
@@ -141,8 +141,12 @@ def visit(b,prop,f,version,i,t):
     elif i==1:
         u = tween(f,56,89,"softInOut")
         kick = sin(.96*(f-56))*max(0,1-(f-56)/11) if f>=56 else 0
+        if version==0:
+            kick *= 1.48
         center = (x*.75+.12-.48*u,0,1.23+.83*min(1,z)-.46*u+.105*kick)
         width = 6.33+1.55*min(1,z)-1.77*u-.28*shock
+        if version==0:
+            width -= .46*tween(f,49,56,"accelExit")*(1-tween(f,57,68))
         if version==1:
             width -= .37*u
         if version==2:
@@ -153,10 +157,17 @@ def visit(b,prop,f,version,i,t):
 
 def desk_action(b,d,carrier,f,version,i,t):
     # Turn the same keyed bird into a shallow live relief on the handset.
-    down = tween(f,137,183,"softInOut")
-    sway = sin(.085*f)
-    d.phone.location = (29.67-1.42*down+.049*sway,.68-.56*down,3.54-2.53*down)
-    d.phone.rotation_euler = (.205-.17*down,.061*sway,-.068+.21*down+.024*sway)
+    down = tween(f,130,165,"softInOut")
+    release = tween(f,151,162,"softInOut")
+    rest = tween(f,161,171,"softInOut")
+    withdraw = tween(f,162,181,"softInOut")
+    sway = sin(.085*f)*(1-down)
+    # Slide the supporting fingers out while their pads still clear the desk.
+    grip = bpy.data.objects["Phone grip"]
+    grip.location = (-2.11*release-3.1*withdraw,-.41*release-1.42*withdraw,1.03*rest)
+    key(grip,"location")
+    d.phone.location = (29.67-2.52*down+.049*sway,.68-.56*down,3.54-2.40*down-1.03*rest)
+    d.phone.rotation_euler = (.205*(1-down),.061*sway,-.068+.122*down+.024*sway)
     key(d.phone,"location","rotation_euler")
     carrier.location = d.phone.location
     carrier.rotation_euler = d.phone.rotation_euler
@@ -185,15 +196,15 @@ def desk_action(b,d,carrier,f,version,i,t):
     if i==2:
         u = tween(t,0,.235,"whip")
         live = d.phone.matrix_basis @ V((.016,.372+.036*u,.184))
-        center = live.lerp(V((30.02,.46,.71)),down*.87)
+        center = live.lerp(V((29.59,.18,.27)),down)
         center.y += (.77 if scene.render.resolution_y>scene.render.resolution_x else .86)*u*(1-down)
-        view = (2.4,2.09,2.93)[version]+3.81*u+.26*t+3.5*down
+        view = (2.4,2.09,2.93)[version]+3.81*u+.26*t+4.65*down
         look(center+V((.54-.68*t,-2.33,6.81)),center,view,center,
              roll=.038*sway,stop=1.38)
     else:
-        point = d.page.matrix_basis @ V((.025,.917,.24))
+        point = d.page.matrix_basis @ V((.025,1.43,.24))
         center = point.lerp(V((30.59,.48,.42)),.31*lift)
-        width = (5.16,5.51,4.90)[version]-.78*lower+2.55*lift
+        width = (5.72,6.03,6.36)[version]-(.84,.93,1.86)[version]*lower+2.55*lift
         look(center+V((-.35+.76*t,-3.5,8.52)),center,width,point,stop=1.44)
 
 
@@ -235,6 +246,24 @@ def bake(study,b,prop,d,sweep):
             desk_action(b,d,carrier,f,version,i,t)
 
 
+def match_eye(scene,cut):
+    """Match the near eye on both sides of the edit, then release the offset."""
+    cam = scene.camera
+    eye = min((o for o in scene.objects if o.name.partition(".")[0]=="Blink"),
+              key=lambda o:o.location.y)
+    scene.frame_set(cut)
+    p = cam.matrix_world.inverted() @ eye.matrix_world.translation
+    target = p*(cam.data.lens/-p.z)
+    scene.frame_set(cut+1)
+    q = cam.matrix_world.inverted() @ eye.matrix_world.translation
+    delta = q-target*(-q.z/cam.data.lens)
+    delta.z = 0
+    for j in range(10):
+        scene.frame_set(cut+1+j)
+        cam.location += (cam.rotation_quaternion @ delta)*(1-tween(j,0,9,"softInOut"))
+        cam.keyframe_insert(data_path="location",frame=cut+1+j)
+
+
 def frame_bird(scene,study):
     """Protect the entire puppet, including primary tips, in both tracking shots.
 
@@ -251,6 +280,8 @@ def frame_bird(scene,study):
               if o.type in {"MESH","CURVE"}]
     cuts = CUTS[study]
     for start,end in zip(cuts,cuts[1:]):
+        if study=="matchcut" and start==cuts[1]:
+            match_eye(scene,start)
         planned,need = {},{}
         for f in range(start,end):
             scene.frame_set(f+1)

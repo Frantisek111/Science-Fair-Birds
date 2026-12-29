@@ -12,9 +12,13 @@ Each sheet shows six landscape frames in reading order, then four portrait frame
 
 | Study | Landscape offsets | Portrait offsets |
 | --- | --- | --- |
-| Impact | 0, 40, 56, 116, 174, 221 | 0, 56, 115, 221 |
-| Matchcut | 0, 56, 94, 96, 175, 221 | 0, 56, 145, 221 |
-| Ink | 56, 135, 175, 200, 209, 221 | 0, 56, 140, 221 |
+| Impact | 0, 40, 56, 116, 162, 178 | 0, 56, 162, 221 |
+| Matchcut | 0, 56, 95, 96, 178, 221 | 95, 96, 162, 178 |
+| Ink | 135, 162, 178, 200, 209, 221 | 0, 56, 178, 221 |
+
+Impact compresses the approach into 25 frames and kicks back at touchdown. Matchcut aligns the eye across the cut into the phone. Ink pushes closest to the nib and holds for four extra frames before writing.
+
+The left hand starts releasing the case at offset 151. By 162 the fingers have cleared the underside. The case settles flat on the worktop at 171, with a gap to the notebook wire. Scrub **Phone grip** to adjust the release. **Handheld** and **Display tracking** must share the same transform so the live bird stays on the screen.
 
 ## Open and edit
 

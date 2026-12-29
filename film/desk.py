@@ -111,7 +111,7 @@ def make():
     paint("Display","101c29",rough=.8,glow=.31)
     paint("Haze","183f53",glow=.66)
     paint("Spruce","0b202e",glow=.47)
-    box("Worktop",(30,0,-.17),(28,24,.34),"Desk")
+    box("Worktop",(30,0,-.17),(36,44,.34),"Desk")
     page = journal()
     phone = phone_model()
     pen = stylus(page)

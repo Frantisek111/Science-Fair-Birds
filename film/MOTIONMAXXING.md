@@ -34,6 +34,8 @@ For each movie that passes these checks, the helper calls the installed `scripts
 
 ## Judge the pictures
 
+Before encoding, compare the eye on offsets 95 and 96 in Matchcut. Check the recoil at 56–59 in Impact. Across all cuts, watch the left fingertips move free of the case at 162 and the contact shadow settle at 171. At 178 the phone should lie still to the left of the wire. Inspect the blank cell at 200, the bend at 209 and the complete stroke at 221 in Ink. Check the heading and both column labels in both formats.
+
 Read `gates.json` for playback, motion and duration (G0), runs of more than three flat frames (G2), and the ending (G3). Allow at most 60 frames for the last shot and 42 for an unchanged hold. Check the loudness, especially the true peak, and listen for audible edge clicks.
 
 Inspect `sheet.jpg`, the cut strips and real-time playback for readable action (G1) and a single focal subject (G4). Can you follow the same bird from the garden to the phone? Can you read Birdfy and see the nib make contact before the mark appears? Check for clipped words, reflected faces and stray overlays by eye. HTML lint (G5) cannot evaluate Blender output. Record the measured numbers and visual findings in `NOTE.md`. The prototype screening ends with a choice of cut and tuning notes.
