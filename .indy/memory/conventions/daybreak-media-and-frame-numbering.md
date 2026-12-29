@@ -1,12 +1,12 @@
 ---
 kind: convention
 status: active
-paths: [film/timing.py, film/build.py, film/prototype.py, film/playback.py, film/remotion/Daybreak.tsx, film/robin.py]
+paths: [film/timing.py, film/build.py, film/prototype.py, film/playback.py, film/remotion/Daybreak.tsx, film/robin.py, hidden_hours/edit.py, hidden_hours/assemble.py]
 author: Codex Mark
-task: 41
-updated: 2026-12-29T20:27:56.620Z
+task: 54
+updated: 2026-12-29T21:15:16.189Z
 ---
 
 # Daybreak media and frame numbering
 
-Shared film sources and clean original blue tit proofs can be versioned. Keep personal recordings, lyric captions, MP4s, mixes, .blend projects, supplied FBX files, their maps and all robin proofs private on the owner's Windows PC. The stems are impact, matchcut, ink, capture and robin. Separately framed portrait versions add -portrait. A–C use the first private camera folder. D uses the corrected CaptureV3 cameras. Robin uses the supplied model in the separately checked robin cameras. Match each mix by exact stem. Film/timing.py and Remotion count from zero. Add one for Blender. Offset 56 marks contact in A–C and the in-flight lens glint in Capture and Robin. Their feet land at 84. Use timing.landing(study) and timing.markers(study) for contact and Blender navigation. Use timing.edit(study) for the camera edit. Retain the output stem for the selected actor. Use the same music excerpt in comparisons and replace the relative lyric timing when the source start moves.
+Version film sources and clean original CGI proofs only. Keep personal recordings, words, mixes, movies, Blender projects, the supplied robin, its maps and all robin proofs private on the owner’s Windows PC. Daybreak study stems are impact, matchcut, ink, capture and robin. A separately framed portrait adds -portrait. A–C use the first private camera folder. D uses the corrected CaptureV3 cameras. Match each mix by exact stem. Film/timing.py and Remotion count from zero, Blender from one. Offset 56 marks contact in A–C and the in-flight lens glint in Capture and Robin. Their feet land at 84. Use timing.landing(study), timing.markers(study) and timing.edit(study). The Hidden Hours is a separate 24 fps great tit production. Its Blender cameras have one-based local frames, filenames have six-digit zero-based global offsets, and edit.py defines 2,000 sample frames per picture at 48 kHz. Apply the music start exactly once to the whole edit, including word times. Follow the selected edit map for the actual contact. The two productions use different clocks.
