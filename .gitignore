@@ -1,0 +1,27 @@
+# Blender work products, backup files and local caches
+*.blend
+*.blend[0-9]*
+*.blend@
+__pycache__/
+*.py[cod]
+/film/out/
+/film/renders/
+/film/look/
+
+# Keep recordings, private media and soundtracked edits on the owner's PC.
+/film/private/
+*.mp3
+*.wav
+*.m4a
+*.flac
+*.aac
+*.ogg
+*.opus
+*.aif
+*.aiff
+*.wma
+*.mp4
+*.m4v
+*.mov
+*.mkv
+*.webm
