@@ -5,6 +5,7 @@ import bpy
 from mathutils import Matrix, Vector
 import numpy as np
 
+import robin_credit
 import robin_materials
 import world
 from timing import CAPTURE_LANDING, FRAMES, flight_time, tween
@@ -194,13 +195,7 @@ class Robin:
         self.root = world.obj("Flight path")
         self.root["Subject"] = "Eurasian robin"
         self.root["Source"] = "Supplied FBX with original air, landing and idle actions"
-        credit = bpy.data.texts.new("Robin model credit")
-        credit.write("Eurasian Robin (Free download)\n"
-                     "Supplied model. Likely creator: Nestaeric\n"
-                     "https://www.fab.com/listings/41a8352b-d3cf-49bc-9364-8e8862ac1998\n"
-                     "The local archive has no author or licence text. Confirm before publishing.\n"
-                     "Adapted for the Daybreak film with retimed action strips, rail alignment "
-                     "and rebuilt Cycles materials.\n")
+        robin_credit.attach()
         self.align = world.obj("Robin rail alignment", parent=self.root)
         self.align.rotation_euler.z = pi/2
         self.align.scale = (_SCALE,)*3

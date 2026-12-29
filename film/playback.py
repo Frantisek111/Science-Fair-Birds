@@ -73,6 +73,9 @@ def main():
     if (scene.render.resolution_y > scene.render.resolution_x) != source.stem.endswith("-portrait"):
         parser.error("The filename and camera format disagree")
     check_scene(scene, study)
+    if study == "robin":
+        import robin_credit
+        credit_name = robin_credit.attach()
     target.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=target.parent) as work:
         folder = Path(work)
@@ -93,6 +96,10 @@ def main():
             raise RuntimeError("Could not reopen the review copy")
         scene = bpy.context.scene
         check_scene(scene, study)
+        if study == "robin":
+            credit = bpy.data.texts.get(credit_name)
+            if credit is None or credit.as_string().strip() != robin_credit.CREDIT:
+                raise ValueError("The robin attribution did not survive reopening")
         strip, = scene.sequence_editor.strips
         if (strip.type != "SOUND" or not strip.sound.packed_file
                 or strip.sound.packed_file.size != size or strip.mute
