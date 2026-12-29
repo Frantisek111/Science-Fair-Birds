@@ -213,6 +213,7 @@ function setHour(value) {
   guess();
 }
 const ring = $('ring');
+let dialGesture = null;
 function dialFromPointer(event) {
   const box = $('clock').getBoundingClientRect();
   const x = event.clientX - box.left - box.width / 2;
@@ -222,15 +223,25 @@ function dialFromPointer(event) {
   setHour(Math.round(Math.atan2(x, -y) * 12 / Math.PI));
 }
 ring.onpointerdown = event => {
-  if (!event.isPrimary || event.button !== 0) return;
+  if (!event.isPrimary || event.button !== 0 || dialGesture) return;
   // The compatibility mousedown would move focus back off the native range.
   event.preventDefault();
   ring.setPointerCapture(event.pointerId);
+  dialGesture = { id: event.pointerId, initial: Number($('guess').value) };
   $('guess').focus({ preventScroll: true });
   dialFromPointer(event);
 };
 ring.onpointermove = event => {
-  if (ring.hasPointerCapture(event.pointerId)) dialFromPointer(event);
+  if (dialGesture?.id === event.pointerId && ring.hasPointerCapture(event.pointerId)) dialFromPointer(event);
+};
+ring.onpointercancel = event => {
+  // Pinch zoom and other browser gestures can begin on a numbered hour.
+  if (dialGesture?.id !== event.pointerId) return;
+  setHour(dialGesture.initial);
+  dialGesture = null;
+};
+ring.onpointerup = ring.onlostpointercapture = event => {
+  if (dialGesture?.id === event.pointerId) dialGesture = null;
 };
 $('guess').oninput = guess;
 $('guess').onkeydown = event => {
