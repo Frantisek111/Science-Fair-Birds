@@ -73,7 +73,13 @@ foreach ($id in @('04','05')) {
 }
 ```
 
-The offsets above are active under MapV1. Expect 44 pictures carrying type in 04 and 23 in 05. For a different cut, use the local **one-based** `HH_TYPE` first and last numbers to choose a visible frame. Subtract one for `--frames` on both tools. A blocked ray can mean intentional wing overlap or an obstruction. Inspect a still to distinguish those cases. Only clean original CGI without private words leaves the PC.
+The offsets above are active under MapV1. Expect 44 pictures carrying type in 04 and 23 in 05. For a different cut, use the local **one-based** `HH_TYPE` first and last numbers to choose a visible frame. Subtract one for `--frames` on both tools. A blocked ray can mean intentional wing overlap or an obstruction. Inspect a still to distinguish those cases. Keep every robin frame on the owner's PC, including clean images, contact sheets and the phone photograph.
+
+### Compare the branch light
+
+The first robin check showed a readable orange breast and a glint on the eye, with weak separation on the shaded wing, iris and shins. The near side panel filled 19.5% of the last wide picture. For **RobinV2**, compare 04 offsets 0, 17, 24, 43, 70, 123 and 140 against the same pictures from RobinV1. Check the near wing and the edge of the iris, the brightness of snow near the twig, separation of the two braking fans and the cabinet edge. The new bounce light is fixed in the world. Watch for a hot spot as the bird passes it.
+
+Rebuild 04 in a fresh folder and inspect both the lettered and clean files. The light is confined to 03 and 04. The revised camera turn affects only 04. Keep the approved 05 projects from the first check if their source map and settings are unchanged. Copy the projects into the matching new folders only if the destination files are absent and confirm identical hashes. Keep every version separately for comparison.
 
 ### Compare the sky with the rail
 

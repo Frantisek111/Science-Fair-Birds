@@ -84,7 +84,7 @@ def _flight(cam, ctx, i, a, track):
     brake = ease(t, .57, 1)
     # Come around the orange breast as the bird slows. Keep the two fans
     # distinct while limiting how much of the near reservoir crosses the gate.
-    arc = -.114 + .550*u + .094*brake
+    arc = -.114 + .550*u + .038*brake
     radius = 15.9 - .76*u - .85*brake
     p = track[i] + V((radius*sin(arc), -radius*cos(arc),
                       3.27 - 1.79*u + 1.55*brake))
