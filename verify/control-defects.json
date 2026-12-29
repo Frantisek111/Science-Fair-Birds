@@ -101,6 +101,12 @@
       "find": "if (local || entries.value.trim()) {",
       "replace": "if (false) {",
       "why": "Suppress the private log exit warning"
+    },
+    {
+      "file": "docs/app.js",
+      "find": "if (local && report) {",
+      "replace": "if (false) {",
+      "why": "Leave the old totals available after the log changes"
     }
   ]
 }

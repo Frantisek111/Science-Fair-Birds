@@ -192,10 +192,37 @@ const scenarios = {
     await next.waitForFunction(() => document.querySelector('#entries').value.length > 0);
     const reopened = await next.inputValue('#entries');
     assert.equal(reopened, fixture);
-    await next.fill('#entries', reopened.replace('09:02', '09:01 09:02'));
+    await next.check('#complete');
+    await next.click(submit);
+    assert.equal(await next.textContent('#total'), '2');
+
+    // Dismiss a correction before calculating. No surface should offer the old two visits.
+    const corrected = reopened.replace('09:02', '09:01 09:02');
+    await next.click('#open-log');
+    await next.fill('#entries', corrected);
+    await next.keyboard.press('Escape');
+    await next.waitForSelector('#log', { state: 'hidden' });
+    assert.equal(await next.isVisible('#recalculate'), true, 'Identify the changed log');
+    assert.equal(await next.isHidden('#results'), true);
+    assert.equal(await next.isHidden('#dial-result'), true);
+    assert.equal(await next.locator('#hourly tr, #daily tr').count(), 0);
+    assert.equal(await next.isDisabled('#summary'), true);
+    assert.equal(await next.isDisabled('#export'), true);
+    assert.equal(await requestsWarning(next), true);
+    await next.click('#present');
+    await next.click('[aria-controls=evidence-scene]');
+    assert.match(await next.textContent('#evidence-title'), /log has changed/i);
+    assert.equal(await next.isHidden('#reveal-local'), true);
+    assert.equal(await next.isHidden('#show-plot'), true);
+    await next.click('#end-show');
+    await next.waitForFunction(() => document.activeElement.id === 'present');
+    await next.click('#open-log');
+    assert.equal(await next.inputValue('#entries'), corrected);
+    assert.equal(await next.isChecked('#complete'), false);
     await next.check('#complete');
     await next.click(submit);
     assert.equal(await next.textContent('#total'), '1');
+    assert.equal(await next.isHidden('#recalculate'), true);
     const day = Array(24).fill(0);
     day[8] = 1;
     const expected = { version: 1, days: [day, Array(24).fill(0)] };
