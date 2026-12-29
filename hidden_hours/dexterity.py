@@ -354,17 +354,25 @@ class Hand:
             self._measure_pad()
 
     def _measure_pad(self):
-        """Seat the wrist from the lowest vertex of the pressed index pad."""
+        """Track the same subdivided skin vertex through every relative shape."""
+        def surface():
+            bpy.context.view_layer.update()
+            graph = bpy.context.evaluated_depsgraph_get()
+            return self.skin.evaluated_get(graph).data.vertices
+
         press = self.controls["Pressure"]
         press.value = 1.
-        bpy.context.view_layer.update()
-        graph = bpy.context.evaluated_depsgraph_get()
-        vertices = self.skin.evaluated_get(graph).data.vertices
-        pad = min((v for v in vertices if abs(v.co.x) < .20 and v.co.y > -.28),
-                  key=lambda v: v.co.z)
-        self.seat = pad.co.copy()
-        self.tip["Surface vertex"] = pad.index
+        index = min((v for v in surface() if abs(v.co.x) < .20 and v.co.y > -.28),
+                    key=lambda v: v.co.z).index
         press.value = 0.
+        self.neutral = surface()[index].co.copy()
+        self.delta = {}
+        for name, key in self.controls.items():
+            key.value = 1.
+            self.delta[name] = surface()[index].co.copy() - self.neutral
+            key.value = 0.
+        self.seat = self.neutral + self.delta["Pressure"]
+        self.tip["Surface vertex"] = index
 
     def bake_tip(self, scene, count):
         """Read the actual posed pad after all gesture keys have been set."""
