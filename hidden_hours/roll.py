@@ -31,17 +31,30 @@ def _read(path):
     return json.loads(path.read_text(encoding="utf-8-sig"))
 
 
+def _reviewed_cameras(args, clock):
+    """Require a full animatic even for a partial master selection."""
+    if not args.review:
+        raise ValueError("Select the reviewed animatic audit")
+    proof = _read(args.review)
+    if (not isinstance(proof, dict) or proof.get("pictures") != clock["frames"]
+            or proof.get("ids") != list(edit.BOARD) or proof.get("fps") != edit.FPS
+            or proof.get("map_hash") != digest(args.map)
+            or not isinstance(proof.get("recipes"), dict)):
+        raise ValueError("The animatic audit must cover this entire edit")
+    receipts = proof["recipes"]
+    for sid in edit.BOARD:
+        row = receipts.get(sid)
+        if not isinstance(row, dict) or row.get("stage") != "animatic":
+            raise ValueError(f"Missing animatic receipt for camera {sid}")
+    return receipts
+
+
 def _program(args, clock):
     if len(set(args.ids)) != len(args.ids):
         raise ValueError("Choose each camera once")
+    reviewed = None
     if args.stage == "master":
-        if not args.review:
-            raise ValueError("Select the reviewed animatic audit")
-        proof = _read(args.review)
-        if (proof["pictures"] != clock["frames"] or proof["ids"] != list(edit.BOARD)
-                or proof["fps"] != edit.FPS or proof["map_hash"] != digest(args.map)
-                or any(proof["recipes"][sid]["stage"] != "animatic" for sid in edit.BOARD)):
-            raise ValueError("The animatic audit must cover this entire edit")
+        reviewed = _reviewed_cameras(args, clock)
         if args.width and args.width != edit.SIZE[0]:
             raise ValueError("Master cameras use the full scope gate")
     width = args.width or (edit.SIZE[0] if args.stage == "master" else 1280)
@@ -66,6 +79,16 @@ def _program(args, clock):
             path = args.shots/(sid+".blend")
             spec = dict(**profile, shot=sid, first=ctx.start, frames=ctx.n,
                         source=digest(path), samples=samples[sid])
+            if reviewed is not None:
+                # The two passes share the camera, frame range and scripts.
+                # Resolution, bit depth and sample caps belong to each pass.
+                row = reviewed[sid]
+                shared = ("shot", "first", "frames", "source", "recipe", "clock")
+                changed = [key for key in shared
+                           if type(row.get(key)) is not type(spec[key]) or row[key] != spec[key]]
+                if changed:
+                    raise ValueError(f"Camera {sid} differs from the reviewed animatic "
+                                     f"({', '.join(changed)}). Check the selected files and audit.")
             jobs.append((path, spec))
     return jobs
 
