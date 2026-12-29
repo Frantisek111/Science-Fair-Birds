@@ -109,6 +109,8 @@ Each bar occupies one of 24 equal hours. Centre each clock label on the boundary
 
 Inspect the picture behind individual clock numbers. A long tick crossed the edge of 04 in the Czech view even though all solid pairs passed. Shorter ticks leave room for enlarged numbers. The bright morning landscape also reached 4.48 to 1 under part of 08. The compact dial now extends the shaded area beneath the inner edge of the numerals. Check again if the artwork, type, SVG radius or phone crop changes.
 
+The Feeder link adds a sixth destination. On a 480 × 320 screen, the upright clock was 24 pixels taller than the gap between the bars. The wide arrangement now starts at 448 pixels on short screens. A caption link with a negative margin took taps intended for noon, so the link begins below the entire dial. Check both the marker and the background at this size. Also inspect widths of 545 and 559 pixels, where the original portrait and landscape rules left a gap. With the new dial size, check the woodland behind the caption at 568 × 320 and the inside edge of 04 at 844 × 390.
+
 ## Interaction
 
 - Use a 44 by 44 CSS pixel target for each action at the default size, adapting [buttons.md › Best practices](https://github.com/dickwu/apple-design-skill/blob/1a49b2289d23e34be196334786c8d176827586a5/references/hig/buttons.md#best-practices) to the web. Keep an alternative to dragging and a visible focus indication. The clock accepts taps on the rim while the centre permits normal scrolling. The previous and next hour buttons and the keyboard operate the same range.
