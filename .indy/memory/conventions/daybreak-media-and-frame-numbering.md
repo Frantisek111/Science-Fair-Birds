@@ -3,8 +3,8 @@ kind: convention
 status: active
 paths: [film]
 author: Codex Mark
-task: 28
-updated: 2026-12-29T18:18:52.852Z
+task: 30
+updated: 2026-12-29T18:23:00.798Z
 ---
 
 # Daybreak media and frame numbering
