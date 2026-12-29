@@ -132,7 +132,9 @@ def prepare_effects(scenes):
                 motor = rush(rng, .12, 118, 276, .016, .066)
                 motor *= .68+.32*np.cos(np.arange(len(motor))*2*pi*144/RATE)
                 place("Desk vibration", frame, motor, .045, .18, offset)
-            place("Glass tap", start+ctx.event("tap"), knock(rng, 2.95), .025, .09)
+            # The 10b marker only ends the alert animation on the desk.
+            if ctx.id == "08":
+                place("Glass tap", start+ctx.event("tap"), knock(rng, 2.95), .025, .09)
         if "key" in ctx.events:
             key = start+ctx.event("key")
             place("Enter", key, knock(rng, 2.2), .045, .17)
