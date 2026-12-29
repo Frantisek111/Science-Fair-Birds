@@ -172,6 +172,11 @@ def check(path, folders):
     view, master = receipts["viewing"], receipts["master"]
     require(all(view[k] == master[k] for k in ("recipes", "grain", "finish", "mixer", "export")),
             "Check the native picture sources and finishing settings")
+    sample = master["prores_range"]
+    require(sample["picture"] == 0 and sample["samples"] >= 1000
+            and 0 <= sample["studio_mae"] < min(12., .40 * sample["full_mae"]),
+            "Check the decoded studio range measurement in the ProRes audit")
+    clocks["master"]["prores_range"] = sample
     return movies, clocks, [c["frame"] for c in cuts]
 
 

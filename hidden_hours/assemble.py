@@ -124,7 +124,7 @@ def timing_error(mixed, decoded):
     return drifts
 
 
-def audit(movie, mixed, count, spec, first):
+def audit(movie, mixed, count, spec, first, first_png):
     """Decode every output frame. Quantify anomalies for a subsequent visual pass."""
     meta = json.loads(subprocess.check_output([
         "ffprobe", "-v", "error", "-show_streams", "-of", "json", str(movie)
@@ -143,6 +143,7 @@ def audit(movie, mixed, count, spec, first):
     signal = finish.colour(video)
     if (video["width"], video["height"]) != spec[:2] or int(video["nb_frames"]) != count:
         raise ValueError("Check encoded gate and frame count")
+    measured = finish.studio_range(movie, first_png) if master else None
     if (Fraction(video["avg_frame_rate"]) != edit.FPS or audio["channels"] != 2
             or int(audio["sample_rate"]) != edit.RATE
             or abs(float(video["duration"])-count/edit.FPS) > .0001
@@ -163,6 +164,7 @@ def audit(movie, mixed, count, spec, first):
     return dict(pictures=count, start=first, fps=edit.FPS,
                 width=video["width"], height=video["height"], codec=expected,
                 transfer=video.get("color_transfer"), matrix=video.get("color_space"), signal=signal,
+                prores_range=measured,
                 audio_checks=drifts, luma_range=[round(float(v), 2) for v in (min(light), max(light))],
                 near_black=(np.flatnonzero(light < 4)+first).tolist(),
                 indistinguishable=(np.flatnonzero(delta < .005)+first+1).tolist(),
@@ -211,7 +213,7 @@ def main():
         print("Encoding", len(files), "pictures", spec, "samples", sound["sample_count"],
               flush=True)
         encode(files, folder/mix.COMBINED, movie, args.master, cuts, grain)
-        report = audit(movie, mixed, len(files), spec, first)
+        report = audit(movie, mixed, len(files), spec, first, files[0])
         report.update(sound=sound, recipes=receipts, map_hash=digest(args.map),
                       export=digest(HERE/"assemble.py"), mixer=digest(HERE/"mix.py"),
                       finish=digest(HERE/"finish.py"), grain=grain,
