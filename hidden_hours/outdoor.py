@@ -136,9 +136,17 @@ def feed(cam, ctx, i, bird, points):
         # Let the beak come into the seed's plane, then follow it upwards.
         target = _SEED.lerp(bill, lift)
         p = V((1.56-.62*t, -4.18+.36*t, 1.26+.54*lift))
-        aim = target+V((-.17+.074*t, 0., .125+.035*lift))
-        key(cam, i, p, aim, _SEED.lerp(bills[i], lift), 101+5*sin(pi*t),
-            14.5+4.3*ease(d, -17, -2), -.018+.023*t)
+        aim = target+V((-.17+.074*t, 0., .125-.162*lift))
+        # Back out during the lift. The two fragments fall to separate
+        # sides of the tray almost immediately after the beak closes.
+        open_view = ease(d, 10, 36)
+        p = p.lerp(V((.82, -10.56, 2.45)), open_view)
+        center = V((.53, .42*eye.y, .034+.50*max(bill.z, eye.z)))
+        aim = aim.lerp(center, open_view)
+        focus = _SEED.lerp(bills[i], lift).lerp(eyes[i], .56*open_view)
+        focal = (101+5*sin(pi*t))*(1-open_view)+84*open_view
+        key(cam, i, p, aim, focus, focal, 14.5+4.3*ease(d, -17, -2)-5.*open_view,
+            -.018+.023*t)
     else:
         p = V((1.22-2.56*t, -6.25-2.47*t, 2.01+.36*t))
         focus = bills[i].lerp(eyes[i], ease(t, .01, .51))
@@ -168,6 +176,10 @@ def visit(cam, ctx, i, bird, _):
     stage = {"10a": 0, "10c": 1, "10e": 2}[ctx.id]
     u = (stage+ctx.u(i))/3
     look = .58+.25*u
+    if ctx.id == "10e":
+        # The afternoon idle faces forward for the whole clip. Move the
+        # camera beyond the wing to see the eye in the amber side light.
+        look = pi/2+.065+.118*ctx.u(i)
     p, aim = _orbit(V((-.08, 0., .734)), look, 14.37-1.27*u, 3.32-1.53*u,
                     .41-.24*u)
     key(cam, i, p, aim, _eye(bird, p), 73+7*u, 6.8+.65*u, -.012+.024*u)
