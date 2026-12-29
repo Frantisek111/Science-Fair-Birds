@@ -71,14 +71,28 @@ class _Hand:
         self.verts.extend(points)
         return list(range(start, len(self.verts)))
 
-    def _join(self, a, b, skip=(), nail=False):
+    def _join(self, a, b, skip=()):
         for i in range(len(a)):
             if i in skip:
                 continue
             j = (i+1) % len(a)
-            if nail and i in (5, 6):
-                self.nails.append(len(self.faces))
             self.faces.append((a[i], a[j], b[j], b[i]))
+
+    def _nail(self, base, mid, tip):
+        # A continuous loop lets subdivision round the material boundary. Keep
+        # a deeper arc at the cuticle and a slightly squarer trimmed free edge.
+        rim = base[5:8] + [mid[7]] + tip[7:4:-1] + [mid[5]]
+        crown = mid[6]
+        center = self.verts[crown]
+        inset = (.32, .07, .32, .09, .24, .06, .24, .09)
+        edge = self._ring([self.verts[i].lerp(center, t) for i, t in zip(rim, inset)])
+        plate = self._ring([self.verts[i].lerp(center, .38) for i in edge])
+        self._join(rim, edge)
+        start = len(self.faces)
+        self._join(edge, plate)
+        for i in range(0, 8, 2):
+            self.faces.append((plate[i-1], plate[i], plate[i+1], crown))
+        self.nails.extend(range(start, len(self.faces)))
 
     def digit(self, base, joint, hinge, pad, radius, nail):
         """Transport the nail orientation back along the three bones to the web."""
@@ -93,10 +107,10 @@ class _Hand:
             (b.lerp(c, .23), 1.05), (b.lerp(c, .40), 1.12), (c, 1.16),
             (c+axis*radius*.48, 1.01), (c+axis*radius*.84, .63), (c+axis*radius, .20),
         ]
-        tip = None
+        rings = [None] * len(sections)
         for i in reversed(range(len(sections))):
             p, size = sections[i]
-            if tip is not None:
+            if i < len(sections)-1:
                 prev = sections[i-1][0] if i else origin
                 tangent = (sections[i+1][0]-prev).normalized()
                 width = axis.rotation_difference(tangent) @ width
@@ -108,18 +122,18 @@ class _Hand:
                 lip = {7: -.13, 9: .11}.get(i, 0) if j == 6 else 0
                 fold = .09 if i in (3, 6) and j in (1, 2, 3) else 0
                 ring.append(p + radius*(axis*lip - (size-fold)*(width*cos(t) + back*.97*sin(t))))
-            loop = self._ring(ring)
-            if tip is None:
-                self.faces.append(loop)
-            else:
-                self._join(loop, tip, nail=i in (7, 8))
-            tip = loop
+            rings[i] = self._ring(ring)
+        self.faces.append(rings[-1])
+        for i, (near, far) in enumerate(zip(rings, rings[1:])):
+            self._join(near, far, skip=(5, 6) if i in (7, 8) else ())
+        self._nail(*rings[7:10])
 
         # Align the octagons without twisting the skin where the thumb opposes the palm.
         def distance(k):
-            return sum((p-self.verts[base[(j+k) % 8]]).length_squared for j, p in enumerate(ring))
+            return sum((self.verts[v]-self.verts[base[(j+k) % 8]]).length_squared
+                       for j, v in enumerate(rings[0]))
         k = min(range(8), key=distance)
-        self._join(base[k:]+base[:k], loop)
+        self._join(base[k:]+base[:k], rings[0])
 
     def finish(self):
         faces = self.faces if self.side == 1 else [f[::-1] for f in self.faces]
@@ -166,15 +180,15 @@ def right_hand(pen):
     along = V((sin(.61), 0, cos(.61)))
     under = V((cos(.61), 0, -sin(.61)))
 
-    def seat(s, x, y, radius):
+    def seat(s, x, y, radius, pressure=0):
         # Allow a little pad compression to compensate for subdivision rounding.
-        return s*along + (.097+.97*radius)*(x*under + V((0, y, 0)))
+        return s*along + (.097+.97*radius-pressure)*(x*under + V((0, y, 0)))
 
     index, middle, ring, little = hand.fingers
     hand.digit(hand.thumb, (1.43, -.535, 1.265), (.82, -.425, 1.09),
                seat(.96, -.55, -.835, .234), .234, (-.53, -.68, .74))
-    hand.digit(index, (.818, .551, 1.58), (.47, .308, 1.053),
-               seat(.76, -.56, .83, .190), .190, (-.46, .90, .48))
+    hand.digit(index, (.818, .551, 1.58), (.49, .286, 1.042),
+               seat(.76, -.56, .83, .190, pressure=.018), .190, (-.46, .90, .48))
     hand.digit(middle, (1.124, .644, .807), (.88, .342, .601),
                seat(.72, 1, 0, .202), .202, (-.5, .9, .42))
     hand.digit(ring, (1.388, .573, .445), (1.164, .106, .281),
