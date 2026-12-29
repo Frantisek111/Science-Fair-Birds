@@ -9,6 +9,7 @@ import subprocess
 import sys
 
 import edit
+import line_index
 
 
 HERE = Path(__file__).resolve().parent
@@ -72,6 +73,8 @@ def main():
             or movie.is_relative_to(HERE.parent) or not movie.is_file()):
         parser.error("Choose the local MP4 screening folder")
     program, cuts = programme(timeline, audit)
+    sections = line_index.read(args.map, timeline, audit)
+    program["ranges"].extend(line_index.clips(sections, audit["pictures"]))
     entry, media, review = root/"Entry", root/"Player", root/"Look"
     root.mkdir(exist_ok=False, parents=True)
     for directory in (entry, media, review):

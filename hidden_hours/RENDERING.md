@@ -4,7 +4,7 @@ Run one foreground command on the owner's Windows workstation, with the working 
 
 ## Review
 
-Open [CAMERAS.md](CAMERAS.md) for the private folder layout and build procedure. Complete the camera checks first. Set `$root` to the version that has all 17 chosen files in its Shots folder, `$blender` to Blender.exe, `$map` to MapV1's edit.json and `$music` to the original recording. Include the approved FFmpeg and ffprobe directory in the PowerShell process path.
+Open [CAMERAS.md](CAMERAS.md) for the private folder layout and build procedure. Complete the camera checks first. Set `$root` to the version that has all 17 chosen files in its Shots folder, `$blender` to Blender.exe, `$map` to [MapV2](SCORE.md)'s edit.json and `$music` to the original recording. Include the approved FFmpeg and ffprobe directory in the PowerShell process path. The full plan should count 2,880 pictures.
 
 ```powershell
 $common = @('--blender',$blender,'--map',$map,'--shots',"$root\Shots")
