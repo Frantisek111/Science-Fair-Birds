@@ -10,16 +10,18 @@ The [field journal](https://github.com/Frantisek111/Science-Fair-Birds/tree/b53b
 
 | Detail | Screen direction |
 |---|---|
-| The bird | Preserve the blue crown, white cheeks, swept dark eye line, fine bill, olive mantle and lemon breast. Shape overlapping flight feathers around a real wrist. See the [RSPB identification guide](https://www.rspb.org.uk/birds-and-wildlife/blue-tit/). |
-| The feeder | Show the lens, timber lip, grains, roof and supports against a pine hollow in the first frame. Make the landing rail easy to spot before the bird arrives. |
+| The bird | Keep a continuous contour from the blue crown to the tail. Shape the dark stripe around the eye, the white cheeks, fine pointed bill, olive mantle and lemon breast. Fold the overlapping flight feathers around a moving wrist. Follow the [RSPB profile photo](https://www.rspb.org.uk/birds-and-wildlife/blue-tit/). Keep both the wing tips and tail inside the camera through the landing. |
+| The feeder | Use the original [Birdfy Feeder Bamboo](https://www.birdfy.com/products/birdfy-feeder-bamboo). Match the [standard 283 × 280 × 320 mm proportions](https://support.birdfy.com/product/birdfy-feeder-bamboo/specifications/), its flat charcoal lid, vertical bamboo fibres, two transparent bins and the low sensor and lens. A raking light picks out the grains and the round perch. |
 | The observer | Show only hands, sleeves and the objects they touch, from the observer's point of view. Keep faces, portraits and personal details out of the picture, including the phone glass. |
-| Birdfy | Use the same blue tit inside the mobile screen. Use the documented [Birdfy live view](https://www.birdfy.com/blogs/blogs/birdfy-app-guide) as reference. No device ID, time of day, private camera footage or claim of a real sighting. |
-| The table | A ruled field log on warm paper. Show the empty cell before a pen touches down. The completed mark stays visible as the tip lifts. |
-| Light and color | Deep pine #061916 and #112e29, warm ivory #fbfcf8, golden yellow #ffd45e. Carry the same soft morning light across bird, screen edge, cuff and pen. |
+| Birdfy | The moving bird on the mobile is the same rig. Use the [Birdfy app guide](https://www.birdfy.com/blogs/blogs/birdfy-app-guide) for the name, teal Live indicator and Moments row. Adapt the screen to the night palette. Keep device identifiers, timestamps and personal footage out of the picture. The three little Moments are illustrations. |
+| The table | A ruled field log on charcoal paper. Show the empty cell before the nib touches down. The fresh mint mark stays visible as the tip lifts. |
+| Light and color | Night throughout. Separate the bird from a midnight blue forest with a cool feather edge, a small catchlight and warm reflected light from the bamboo. Use pools of amber and blue on dark wood. Keep the screen, notebook and hands in the same low light. Reserve the lightest values for the lyric faces, eye, glass edges and mark. |
 
 ## One action, three edits
 
 Each version runs eight seconds at 30 fps. Offsets run from 0 to 239. Add one for the Blender frame. The leading impact lands at offset **56** in all versions. No introductory title, no narration and no face. Start in motion.
+
+The key frame is the first contact. The toes curl around bamboo while the last flight feathers are still open. Pick out the blue crown, white cheek and the feeder’s glass lens. In the next few frames the breast drops and the grains lift from the tray. The next cut carries the same bird into the phone.
 
 | Shot | A · Impact | B · Matchcut | C · Ink | What changes on screen |
 |---|---|---|---|---|
@@ -38,7 +40,7 @@ Each version runs eight seconds at 30 fps. Offsets run from 0 to 239. Add one fo
 
 Make a separate Blender camera pass for each screen. In 16∶9, let the bird cross the wide frame, then hand the picture from the phone on the left to the log on the right. In 9∶16, leave space above the roof for lyrics and follow a descending diagonal to the page. Widen for the spread wing. Check at 720p that neither a thumb nor a crop masks the Birdfy identification or the mark.
 
-Use the same eight seconds of the owner's “Waterfalls (feat. Sam Harper & Bobby Harvey)” recording for every test. Choose a sung passage whose accent meets the landing. Use only locally transcribed and checked words. Give a short group of words time to read, accelerate the outgoing phrase and let its replacement settle. Stage the letters in Blender behind the principal objects, in front of the distant background. Keep the letter shapes off the app screen and off the field log. Let an edge overlap a few strokes without hiding the meaning of the line.
+Use seconds 4.000 to 12.000 of the owner's “Waterfalls (feat. Sam Harper & Bobby Harvey)” recording for every test. The landing meets the accent at 5.867 seconds in the original track. Use only locally transcribed and checked words. The first phrase arrives with the opening picture, just ahead of the voice. Give a short phrase time to read, accelerate it out and let its replacement settle. Stage the letters in Blender beyond the feeder and in front of the distant trees. In the desk shot the type sits just above the wood. The phone and page cover it naturally. The paper takes over the whole view in the wide pen close-up.
 
 ## Before the screening
 
