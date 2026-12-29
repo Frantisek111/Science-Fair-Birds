@@ -79,6 +79,14 @@ def pose(b, f, pos, yaw, flap, fold=0, bank=0, pitch=0, nod=0, turn=0, gape=0, r
         key(elbow,'location')
         lag = .14*sin(.55*(f-31))*(1-reach)
         wrist.rotation_euler = ((.35*flap+lag)*(1-fold)-.15*fold,0,-.055*fold)
+        # The secondaries sweep rearward as the elbow closes. Leaving them
+        # broadside made two tips reappear through the breast on the perch.
+        for vane,spread in b.secondaries[n]:
+            vane.rotation_euler.z = spread*(1-.44*fold)
+            if vane.name.startswith("Secondary"):
+                vane.scale.y = 1-.36*fold
+                key(vane,"scale")
+            key(vane,"rotation_euler")
         key(elbow,'rotation_euler')
         key(wrist,'rotation_euler')
         for i,o in enumerate(fingers):
@@ -158,7 +166,7 @@ def desk_action(b,d,carrier,f,version,i,t):
     b.root.parent.scale = (.47,.048,.47)
     key(b.root.parent,"location","rotation_euler","scale")
     moving = tween(t,0,.21,"softInOut")
-    pose(b,f,(0,0,0),0,0,1,pitch=.03+.16*sin(f*.157)*moving,
+    pose(b,f,(0,0,0),-.20,0,1,pitch=.03+.16*sin(f*.157)*moving,
          nod=.22+.29*sin(f*.157)*moving,turn=-.29+.25*sway*moving,reach=1)
 
     lower = tween(f,167,201,"softInOut")
@@ -194,6 +202,9 @@ def bake(study,b,prop,d,sweep):
     from timing import FRAMES, CUTS
     camera()
     b.grains = [p.location.copy() for p in prop[1][:12]]
+    b.secondaries = [[(o,o.rotation_euler.z) for o in elbow.children
+                      if o.name.startswith(("Secondary","Axillary"))]
+                     for elbow,_,_ in b.wings]
     for o in bpy.data.collections["07 | Observation desk"].objects:
         for index,state in [(1,True),(CUTS[study][1]+1,False)]:
             o.hide_render = state

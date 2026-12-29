@@ -117,6 +117,16 @@ def _place(scene, face, size, center, study, f, start, stop, portrait):
         tilt = {"impact": 1.5, "matchcut": 0, "ink": -1.9}[study]
         pose = rot @ Euler((0, 0, radians(tilt))).to_quaternion()
         width, height = .72, .177 if portrait else .163
+        if index == 1:
+            # Leave the right-hand hopper and the near edge of the roof clear.
+            x -= .095 if portrait else .123
+            width, height = (.58, .106) if portrait else (.565, .136)
+            if portrait:
+                # The roof crosses the upper third during the approach.
+                y = .335 - .141 * tween(f, 43, 53, "softInOut")
+                y += .036 * tween(f, 56, 83, "softInOut")
+                x -= .101 * (1 - tween(f, 53, 61, "softInOut"))
+                width = .426 + .15 * tween(f, 53, 61, "softInOut")
     else:
         # Cast the optical ray to the desktop. Paper, phone and hands
         # stay in front of the letters through every change of focus.
