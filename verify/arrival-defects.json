@@ -31,8 +31,8 @@
   },
   {
     "file": "docs/visit.js",
-    "find": "log.toggleAttribute('data-counted', p >= .87);",
-    "replace": "if (p >= .87) log.setAttribute('data-counted', '');",
+    "find": "log.toggleAttribute('data-counted', p >= .84);",
+    "replace": "if (p >= .84) log.setAttribute('data-counted', '');",
     "why": "Keep the counted mark after rewinding"
   },
   {
@@ -49,7 +49,7 @@
   },
   {
     "file": "docs/visit.js",
-    "find": "const pinned = -before.top <= previousRange + 1;",
+    "find": "const pinned = prior.offset <= prior.range + 1;",
     "replace": "const pinned = true;",
     "why": "Pull a reader out of the clock after switching motion"
   }

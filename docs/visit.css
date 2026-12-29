@@ -11,8 +11,8 @@
   #navigation .compact { display: block }
 }
 @media (min-width: 19.0625em) and (max-width: 56em), (min-width: 19.0625em) and (max-aspect-ratio: 4/5) {
-  .mast:has(#navigation [href="#visit"][aria-current]) { position: sticky; top: 0 }
-  .mast.scrolled:has(#navigation [href="#visit"][aria-current]) { background-color: var(--forest) }
+  .mast:has(#navigation :is([href="#visit"], [href="#home"])[aria-current]) { position: sticky; top: 0 }
+  .mast.scrolled:has(#navigation :is([href="#visit"], [href="#home"])[aria-current]) { background-color: var(--forest) }
   #navigation {
     width: min(100% - 12px - env(safe-area-inset-left) - env(safe-area-inset-right), 30rem);
     grid-template-columns: repeat(6, minmax(0, 1fr));
@@ -260,6 +260,7 @@
   border-radius: var(--radius-pill);
   background: #161a19;
 }
+.visit-screen > :not(.visit-slot) { opacity: var(--review, 0) }
 .visit-app, .visit-confirm, .visit-start { display: flex; align-items: center; gap: .35em }
 .visit-app { font-weight: 650; color: var(--accent-text) }
 .visit-alert { margin-block: .15em .55em; font-size: 1.4em; line-height: 1.15; letter-spacing: -.04em }
@@ -289,10 +290,10 @@
 .visit-log :is(td, th) { padding: .8em .15em; text-align: center; font-size: inherit; line-height: 1.35 }
 .visit-log thead th { width: 28%; color: var(--label-2); font-weight: 550; font-size: .9em }
 .visit-log th:first-child { width: 44%; text-align: left; padding-left: .65em; font-weight: 550 }
-.visit-log .visit-entry { background: var(--fill-2) }
+.visit-log .visit-entry > * { background: var(--fill-2) }
 .visit-entry td:last-child { color: var(--accent-text); font-weight: 700 }
 .visit-entry .icon { vertical-align: -.2em; margin-right: .25em; stroke-width: 2.5 }
-.visit-log:not([data-counted]) .visit-entry td:last-child { visibility: hidden }
+.visit-log:not([data-counted]) .visit-entry td:last-child span { opacity: 0 }
 
 /* Native controls stay in reach when scrolling is inconvenient or motion is reduced. */
 .visit-controls {
@@ -406,7 +407,7 @@
   .visit-title + p { font-size: .9375rem }
   .visit-title { font-size: clamp(1.8125rem, 8.65vw, 2.375rem) }
 }
-@media (min-width: 35em) and (max-height: 32em) and (orientation: landscape) {
+@media (min-width: 28em) and (max-height: 32em) and (orientation: landscape) {
   .visit-window {
     grid-template-columns: minmax(0, 1fr) 44% minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr);
@@ -433,6 +434,18 @@
   .visit-position { justify-self: center }
   .visit-credit { gap: 0; flex-direction: column; align-items: center; text-align: center }
   .visit-credit span + span::before { content: none }
+}
+@media (min-width: 28em) and (max-width: 34.999em) and (max-height: 32em) and (orientation: landscape) {
+  .visit-window {
+    grid-template-columns: minmax(0, 1fr) max(216px, 47%) minmax(0, 1fr);
+    padding-bottom: calc(var(--dock) - 6px);
+  }
+  .visit-copy { padding-left: 4px }
+  .visit-title { font-size: clamp(1.125rem, 4vw, 1.3125rem) }
+  .visit-title + p { font-size: .8125rem }
+  .visit-controls { row-gap: 6px }
+  .visit-actions { flex-direction: column-reverse }
+  #visit-forward { font-size: .8125rem; padding-inline: 8px; overflow-wrap: anywhere }
 }
 @media (max-width: 19em) {
   .visit-controls { grid-template-columns: 1fr; justify-items: center }

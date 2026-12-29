@@ -63,7 +63,9 @@
       cell = start;
       const mark = check.cloneNode(true);
       mark.setAttribute('aria-hidden', 'true');
-      count.prepend(mark);
+      const tally = document.createElement('span');
+      tally.append(mark, count.textContent);
+      count.replaceChildren(tally);
     } else start.textContent = '–';
   }
 
@@ -135,11 +137,16 @@
       height: rect.height
     };
   }
+  // A browser can re-anchor a hash target before it fires resize. Remember
+  // the offset in the viewport where it was read, never in the new one.
+  function rememberOffset() {
+    if (sizes?.vw === innerWidth && sizes.vh === innerHeight) sizes.offset = scrollY - sizes.origin;
+  }
   function measure() {
     const width = stage.clientWidth;
     const height = stage.clientHeight;
     if (!width || !height) return;
-    const previousRange = sizes?.range;
+    const prior = sizes;
     const before = visit.getBoundingClientRect();
     const origin = before.top + scrollY;
     const gap = Math.min(104, .065 * width);
@@ -148,6 +155,7 @@
     const pair = pw + gap + tw + 48 <= width;
     sizes = {
       width, height, size: feeder.offsetWidth, gap, pair,
+      origin, vw: innerWidth, vh: innerHeight,
       frameWidth: picture.offsetWidth, frameHeight: picture.offsetHeight,
       pw, tw, ph: phone.offsetHeight, th: log.offsetHeight,
       sw: stamp.offsetWidth, sh: stamp.offsetHeight,
@@ -157,21 +165,23 @@
     scrolling = !reduced.matches && scene.clientHeight <= innerHeight + 1 &&
       height >= 175 && width >= 216 && CSS.supports('height', '1svh');
     visit.toggleAttribute('data-scroll', scrolling);
-    sizes.range = visit.offsetHeight - scene.offsetHeight;
+    sizes.full = visit.offsetHeight;
+    sizes.range = sizes.full - scene.offsetHeight;
     if (!scrolling) {
       releaseFlight();
       progress = stops[Math.max(active, 0)];
     }
     if (previous !== scrolling && active >= 0) setStep(active);
-    if (active >= 0 && previousRange !== sizes.range) {
-      // Measure before changing the height. Keep the current shot during
-      // rotation, or keep the clock and the article at their reading position.
-      const pinned = -before.top <= previousRange + 1;
-      if (pinned || previous !== scrolling) {
-        const top = pinned ? origin + progress * sizes.range : origin + visit.offsetHeight - before.bottom;
+    if (active >= 0 && prior && prior.full !== sizes.full) {
+      const pinned = prior.offset <= prior.range + 1;
+      const atClock = Math.abs(prior.offset - prior.full) < 2;
+      if (pinned || atClock || previous !== scrolling) {
+        const below = atClock ? 0 : -before.bottom;
+        const top = origin + (pinned ? progress * sizes.range : sizes.full + below);
         window.scrollTo({ top, behavior: 'instant' });
       }
     }
+    rememberOffset();
     schedule();
   }
 
@@ -197,8 +207,8 @@
     const { width, height, size, pair, gap, frameWidth, frameHeight, pw, ph, tw, th, sw, sh, screen, start, entry } = sizes;
     const appear = ease(p, .325, .437);
     const deliver = ease(p, .495, .65);
-    const arrange = ease(p, .705, .835);
-    const transfer = ease(p, .74, .87);
+    const arrange = ease(p, .69, .79);
+    const transfer = ease(p, .727, .799);
     const cx = width / 2;
     const cy = height / 2;
 
@@ -206,16 +216,19 @@
     const phoneY = (height - ph) / 2 - (pair ? 0 : arrange * height * .1);
     const tableX = (width - tw) / 2 + (pair ? (pw + gap) / 2 + (1 - arrange) * 55 : 0);
     const tableY = (height - th) / 2 + (pair ? 0 : (1 - arrange) * height * .1);
-    const device = pair ? 1 : 1 - ease(p, .72, .79);
-    const confirmation = ease(p, .61, .653);
+    const device = pair ? 1 : 1 - ease(p, .701, .759);
+    // The picture can be paused at any size. Reveal lettering only after it clears.
+    phone.style.setProperty('--review', ease(p, .639, .663));
     painted(phone, ease(p, .493, .59) * device);
     phone.style.transform = shift(phoneX, phoneY);
-    check.style.opacity = confirmation;
-    startSlot.style.opacity = ease(p, .762, .816);
-    painted(log, ease(p, pair ? .726 : .775, .845));
+    check.style.opacity = ease(p, .647, .675);
+    startSlot.style.opacity = ease(p, .739, .768);
+    painted(log, ease(p, .75, .81));
+    // Keep every hour hidden until the travelling time has crossed that column.
+    body.style.opacity = ease(p, .783, .811);
     log.style.transform = shift(tableX, tableY);
-    log.toggleAttribute('data-counted', p >= .87);
-    log.setAttribute('aria-hidden', String(p < .87));
+    log.toggleAttribute('data-counted', p >= .84);
+    log.setAttribute('aria-hidden', String(p < .84));
 
     // Grow the exposure around the actual lens, then fit that exact
     // image to the alert slot. No second photo or independent clock appears.
@@ -250,7 +263,7 @@
       progress = between(-bounds.top, 0, bounds.height - scene.offsetHeight);
     }
     const p = progress;
-    const step = p < .127 ? 0 : p < .345 ? 1 : p < .565 ? 2 : p < .87 ? 3 : 4;
+    const step = p < .127 ? 0 : p < .345 ? 1 : p < .565 ? 2 : p < .84 ? 3 : 4;
     if (step !== active) setStep(step);
     track.style.setProperty('--read', .2 + .8 * between(p, 0, stops.at(-1)));
     const focus = ease(p, .277, .371);
@@ -288,7 +301,10 @@
       if (!scrolling) go(0);
     });
   }
-  window.addEventListener('scroll', () => { if (scrolling) schedule(); }, { passive: true });
+  window.addEventListener('scroll', () => {
+    rememberOffset();
+    if (scrolling) schedule();
+  }, { passive: true });
   window.addEventListener('resize', measure);
   window.addEventListener('pageshow', measure);
   reduced.addEventListener('change', measure);

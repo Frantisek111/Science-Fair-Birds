@@ -12,20 +12,20 @@ const frame = page => page.evaluate(() => new Promise(resolve =>
 const rect = (page, selector) => page.locator(selector).boundingBox();
 const step = (page, n) => page.waitForSelector('#visit[data-step="' + n + '"]');
 
-async function fresh(touch) {
+async function fresh(touch, reduced = touch) {
   const page = await browser.newPage({
-    viewport: touch ? { width: 320, height: 568 } : { width: 1440, height: 900 },
+    viewport: reduced ? { width: 320, height: 568 } : touch ? { width: 390, height: 844 } : { width: 1440, height: 900 },
     isMobile: touch, hasTouch: touch, colorScheme: touch ? 'dark' : 'light',
-    reducedMotion: touch ? 'reduce' : 'no-preference'
+    reducedMotion: reduced ? 'reduce' : 'no-preference'
   });
   page.setDefaultTimeout(5000);
   page.on('pageerror', e => errors.push(e.name));
   page.on('request', request => {
     if (/^https?:/.test(request.url())) errors.push('Unexpected network request');
-    if (touch && /wing-\d\.webp/.test(request.url())) errors.push('Reduced motion loaded an atlas');
+    if (reduced && /wing-\d\.webp/.test(request.url())) errors.push('Reduced motion loaded an atlas');
   });
   await page.context().setOffline(true);
-  await page.goto(source.href + (touch ? '?lang=cs' : ''));
+  await page.goto(source.href + (reduced ? '?lang=cs' : ''));
   await step(page, 1);
   await page.evaluate(() => document.fonts.ready);
   await frame(page);
@@ -68,6 +68,7 @@ async function recorded(page) {
     ['09:00–10:00', '–', '0']
   ], 'The one visit belongs to the hour when the clip started');
   await centred(page, '.visit-stamp', '.visit-entry td:first-of-type', 'Time in table');
+  assert.equal(await page.locator('.visit-entry td:last-child span').evaluate(el => getComputedStyle(el).opacity), '1');
 }
 
 async function keepPhone(page) {
@@ -101,8 +102,11 @@ async function scrollVisit() {
   assert.ok(await page.isVisible('.visit-picture'), 'Captured frame visible');
   const capture = await rect(page, '.visit-picture');
   assert.ok(capture.width > 600 && capture.height > 330, 'Large camera still');
+  await to(page, .57);
+  assert.equal(await page.locator('.visit-alert').evaluate(el => getComputedStyle(el).opacity), '0', 'Keep text clear of the moving picture');
   await to(page, .675);
   await step(page, 4);
+  assert.equal(await page.locator('.visit-alert').evaluate(el => getComputedStyle(el).opacity), '1');
   await centred(page, '.visit-picture', '.visit-slot', 'Same picture on phone');
   await centred(page, '.visit-stamp', '.visit-slot-time', 'Time on phone');
   assert.equal(await page.getAttribute('.visit-log', 'aria-hidden'), 'true');
@@ -116,6 +120,11 @@ async function scrollVisit() {
   await keepPhone(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   await keepPhone(page);
+  await to(page, .8);
+  const marker = await rect(page, '.visit-stamp');
+  const target = await rect(page, '.visit-entry td:first-of-type');
+  assert.ok(marker.x >= target.x && marker.y >= target.y && marker.y + marker.height <= target.y + target.height,
+    'The time clears the wrong hour as the rows appear');
   await to(page, .925);
   await recorded(page);
   assert.equal(await page.textContent('.visit-slot-time'), '08:59', 'Original time stays on the phone');
@@ -140,6 +149,43 @@ async function scrollVisit() {
   await page.click('#navigation a[href="#visit"]');
   await frame(page);
   assert.ok(Math.abs((await rect(page, '#visit')).y) < 2, 'Feeder restarts immediately');
+  await page.context().close();
+}
+
+async function rotateClock() {
+  const page = await fresh(true, false);
+  await to(page, .925);
+  await recorded(page);
+  await page.tap('#visit-forward');
+  await page.waitForSelector('#guess:focus');
+  for (const route of ['Pick an hour', 'Direct link']) {
+    if (route === 'Direct link') await page.goto(source.href + '?lang=en#home');
+    await page.waitForSelector('#navigation a[href="#home"][aria-current]');
+    for (const viewport of [{ width: 844, height: 390 }, { width: 390, height: 844 }]) {
+      await page.setViewportSize(viewport);
+      await frame(page);
+      assert.ok(Math.abs((await rect(page, '#home')).y) < 2, route + ' stays at the clock after rotation');
+      assert.equal(await page.getAttribute('#navigation [aria-current]', 'href'), '#home');
+    }
+  }
+  await page.context().close();
+}
+
+async function shortLandscape() {
+  const page = await fresh(true);
+  await page.setViewportSize({ width: 480, height: 320 });
+  await frame(page);
+  const mast = await rect(page, '.mast');
+  const dock = await rect(page, '#navigation');
+  for (const subject of ['.visit-bamboo', '.visit-bamboo', '.visit-picture', '.visit-phone', '.visit-log']) {
+    for (const node of [subject, '#visit-forward']) {
+      const area = await rect(page, node);
+      assert.ok(area.y >= mast.y + mast.height - 1 && area.y + area.height <= dock.y + 1,
+        node + ' fits between the header and the dock before a tap');
+    }
+    if (subject !== '.visit-log') await page.tap('#visit-forward');
+  }
+  await recorded(page);
   await page.context().close();
 }
 
@@ -201,6 +247,10 @@ try {
   await scrollVisit();
   phase = 'still steps';
   await stillVisit();
+  phase = 'clock rotation';
+  await rotateClock();
+  phase = 'short landscape';
+  await shortLandscape();
   assert.deepEqual(errors, [], 'Browser errors, network access or unwanted motion');
   console.log('pass  arrival. SAMPLED offline flight, still steps, bilingual switch and separate study.');
 } catch (error) {
