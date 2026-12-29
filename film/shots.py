@@ -50,6 +50,9 @@ def look(pos, center, width, focus=None, roll=0, stop=.42):
 
 
 def pose(b, f, pos, yaw, flap, fold=0, bank=0, pitch=0, nod=0, turn=0, gape=0, reach=0):
+    if hasattr(b, "place"):
+        # Native animation already includes head, tail, toes and wing roll.
+        return b.place(frame-1, pos, yaw, bank, key)
     b.root.location = pos
     b.root.rotation_euler.z = yaw
     key(b.root,'location','rotation_euler')
@@ -104,7 +107,7 @@ def pose(b, f, pos, yaw, flap, fold=0, bank=0, pitch=0, nod=0, turn=0, gape=0, r
         foot.location.x = -.35*(1-reach)
         key(foot,'location','rotation_euler')
     head = b.root.matrix_basis @ b.body.matrix_basis @ b.head.matrix_basis
-    return head
+    return head @ V((.22, -.31, .06))
 
 
 def kernels(b, prop, f):
@@ -129,7 +132,7 @@ def visit(b,prop,f,version,i,t):
     brake = tween(f,39,50,"softInOut")
     flap = .82*cos(.55*(f-30))*(1-brake)+brake*(1.02-.21*sin(.44*(f-54)))
     shock = max(0,1-abs(f-59)/4)
-    head = pose(b,f,(x,0,z),0,flap,fold,.18*sin(f*.27)*(1-brake),
+    eye = pose(b,f,(x,0,z),0,flap,fold,.18*sin(f*.27)*(1-brake),
                 -.31*brake+.34*fold+.21*shock,.22*tween(f,71,81),-.29*fold,.005,reach)
     kernels(b, prop, f)
     if i==0:
@@ -157,7 +160,7 @@ def visit(b,prop,f,version,i,t):
         if version==2:
             width -= .25
         look((-1.14+1.21*t+.48*version,-7,(1.60 if version==0 else 2.61)-.88*t),
-             center,width,head @ V((.22,-.31,.06)),roll=.039*kick,stop=.84)
+             center,width,eye,roll=.039*kick,stop=.84)
 
 
 def desk_action(b,d,carrier,f,version,i,t):
@@ -262,16 +265,23 @@ def bake(study,b,prop,d,sweep):
             desk_action(b,d,carrier,f,version,i,t)
 
 
+def eye_position(scene):
+    if scene.objects["Flight path"].get("Subject") == "Eurasian robin":
+        import robin
+        return robin.eye(scene)
+    eye = min((o for o in scene.objects if o.name.partition(".")[0]=="Blink"),
+              key=lambda o:o.location.y)
+    return eye.matrix_world.translation
+
+
 def match_eye(scene,cut):
     """Match the near eye on both sides of the edit, then release the offset."""
     cam = scene.camera
-    eye = min((o for o in scene.objects if o.name.partition(".")[0]=="Blink"),
-              key=lambda o:o.location.y)
     scene.frame_set(cut)
-    p = cam.matrix_world.inverted() @ eye.matrix_world.translation
+    p = cam.matrix_world.inverted() @ eye_position(scene)
     target = p*(cam.data.lens/-p.z)
     scene.frame_set(cut+1)
-    q = cam.matrix_world.inverted() @ eye.matrix_world.translation
+    q = cam.matrix_world.inverted() @ eye_position(scene)
     delta = q-target*(-q.z/cam.data.lens)
     delta.z = 0
     for j in range(10):
@@ -294,6 +304,7 @@ def frame_bird(scene,study):
     bird = scene.objects["Flight path"].users_collection[0]
     bounds = [o for o in bird.all_objects
               if o.type in {"MESH","CURVE"} and not o.hide_render]
+    graph = bpy.context.evaluated_depsgraph_get()
     cuts = CUTS[study]
     exposure = []
     if study == "capture":
@@ -309,6 +320,10 @@ def frame_bird(scene,study):
             projected = 0
             subjects = bounds + exposure if exposure and abs(f-ACCENT) <= 4 else bounds
             for o in subjects:
+                if o.get("Imported robin"):
+                    import robin
+                    projected = max(projected, robin.projected_extent(o, inverse, aspect, graph))
+                    continue
                 local = inverse @ o.matrix_world
                 for point in o.bound_box:
                     p = V(point)

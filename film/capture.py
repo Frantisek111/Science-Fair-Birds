@@ -1,4 +1,4 @@
-"""D · Capture. A blue tit brakes in the air as the feeder catches its image."""
+"""Capture. The bird brakes in the air as the feeder catches its image."""
 from math import cos, exp, pi, sin
 
 from mathutils import Vector as V
@@ -87,9 +87,10 @@ def fly(b, prop, f):
     bank = .17*sin(v*.33)*(1-braking) - .10*braking*(1-reach)
     pitch = -.31*braking + .34*fold + .21*shock
     nod = .22*tween(v, 71, 81)
-    head = pose(b, v, (x, y, z), -.13*(1-reach), flap, fold, bank, pitch, nod,
-                -.14*braking*(1-reach) - .29*fold, .005, reach)
-    _spread(b, v, flap, key)
+    eye = pose(b, v, (x, y, z), -.13*(1-reach), flap, fold, bank, pitch, nod,
+               -.14*braking*(1-reach) - .29*fold, .005, reach)
+    if not hasattr(b, "place"):
+        _spread(b, v, flap, key)
     kernels(b, prop, v)
 
     # The camera keeps moving while the wing slows down. Include the glazed
@@ -110,7 +111,11 @@ def fly(b, prop, f):
         width -= .46*close
     camera = V((x-.74-2.6*lens + 1.18*arc,
                 y-7+.63*close, z+1.95-.64*close-.23*settle))
-    eye = head @ V((.22, -.31, .06))
+    if hasattr(b, "place"):
+        # The supplied rig fans its wings sideways. Arc toward the bill
+        # through the slow beat to reveal the two fans and orange breast.
+        camera.x += 3.2*close
+        camera.z += .32*close
     focus = eye.lerp(V((1.84, 0, .91)), .22*lens)
     look(camera, center, width, focus, roll=.035*lead-.042*close+.046*kick,
          stop=1.05+2.35*lens)
