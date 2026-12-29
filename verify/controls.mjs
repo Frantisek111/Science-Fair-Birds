@@ -74,6 +74,7 @@ const scenarios = {
   async transition() {
     for (const touch of [false, true]) {
       const page = await start(touch);
+      await page.click('#navigation a[href="#home"]');
       const box = await page.locator('#clock').boundingBox();
       const x = box.x + box.width * 0.93;
       const y = box.y + box.height / 2;
