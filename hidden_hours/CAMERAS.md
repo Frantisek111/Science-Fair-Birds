@@ -8,8 +8,8 @@ Set `$blender` to Blender.exe, `$model` to the owner's extracted Eurasian robin 
 
 ```powershell
 $homeFilm = Join-Path $env:USERPROFILE 'Videos\The Hidden Hours'
-$map = Join-Path $homeFilm 'Private\MapV1\edit.json'
-$words = Join-Path $homeFilm 'Private\MapV1\words.json'
+$map = Join-Path $homeFilm 'Private\MapV2\edit.json'
+$words = Join-Path $homeFilm 'Private\MapV2\words.json'
 $shots = Join-Path $root 'Shots'
 $clean = Join-Path $root 'Clean'
 $assets = Join-Path $root 'Assets'
@@ -22,21 +22,21 @@ $sensor = Join-Path $clean '07.blend'
 if ($LASTEXITCODE) {throw 'Check the feeder sightline'}
 & $blender @flags $sensor --python hidden_hours/render.py -- --stage still --out $assets --frames 125
 if ($LASTEXITCODE) {throw 'Inspect the capture'}
-$photo = Join-Path $assets '07\001034.png'
+$photo = Join-Path $assets '07\001068.png'
 ```
 
-Look at the raw still before using it. In MapV1 the marker is global picture 1034, local picture 125, Blender frame 126 in 07. The camera sits just outside the front lens. The last look holds on native source frame 48. There is no physical flash. The UI uses the clean full-size picture from this marked instant. Its recipe, dimensions, PNG structure and clock are checked on import. The actual photo, its hash and the model credit are in each interior project.
+Look at the raw still before using it. In [MapV2](SCORE.md) the marker is global picture 1068, local picture 125, Blender frame 126 in 07. The camera sits just outside the front lens. The last look holds on native source frame 48. There is no physical flash. The UI uses the clean full-size picture from this marked instant. Its recipe, dimensions, PNG structure and clock are checked on import. The actual photo, its hash and the model credit are in each interior project.
 
 The feeder stays fixed. The camera measures the angle from its lens to the highest and lowest vertices of the moving robin and its gripping feet, then bisects those angles. This protects the crown and foot at their different distances from the glass. Check the same silhouette on the unlettered still and on the version with foreground words. Use the same approved capture for every indoor build.
 
 ## Select the shots
 
-Copy the verified private `Proof\RobinWordsV1\Shots\04.blend` and `Proof\RobinV2\Shots\05.blend` to new names `04.blend` and `05.blend` in the empty version's Shots folder. Keep the originals. See [the final feather trial](WING-CHECK.md) for the eight changed positions. Render the entire selected 04 for each new revision. A fresh generic 04 build has the initial typography.
+Rebuild all 17 camera files for the owner’s time-coded lines. The earlier 04 and 05 proofs have a different music offset. The new builder incorporates the placement from [the feather trial](WING-CHECK.md) on the final eight wide pictures. Check the actual wing crossing in the new camera after saving.
 
-To make the other camera files, select only IDs still needed in the new version. The first pass can omit the interiors until their display and gesture sources are present.
+Select the IDs still needed in a new version. When the clock changes, start again with the clean 07 exposure.
 
 ```powershell
-$ids = @('01','02','03','06','07','08','09','10a','10b','10c','10d','10e','10f','11','12')
+$ids = @('01','02','03','04','05','06','07','08','09','10a','10b','10c','10d','10e','10f','11','12')
 foreach ($id in $ids) {
     & $blender @flags --python hidden_hours/build.py -- @common --id $id --photo $photo --words $words --out $shots
     if ($LASTEXITCODE) {throw "Build $id"}
@@ -50,17 +50,17 @@ Numbers passed to the renderer are local offsets. Blender timeline markers are o
 
 | Scene | Check offsets | Look for |
 |---|---|---|
-| 01 | 0, 31, 57, 110, 173 | First frost, twig crossing, focus transfer and a clear destination |
-| 02 | 0, 45, 76, 77, 139 | Roof and base, grain, seed level, lens reflection |
+| 01 | 0, 31, 57, 110, 202 | First frost, twig crossing, focus transfer and a clear destination |
+| 02 | 0, 45, 78, 79, 144 | Roof and base, grain, seed level, lens reflection |
 | 03 | 0, 40, 82, 119 | Feet on the twig, visible eye, bill, wing and tail |
 | 04–05 | See [the reviewed proof](SCREENING.md) | Check the selected word placement as well as both foot contacts |
 | 06 | 10, 46, 47, 74, 79, 84, 99, 118, 121, 126, 187 | Sightline, tip contact, lift, split hulls, kernel and swallow |
 | 07 | 0, 55, 56, 88, 125, 150 | Front glass to actual feeder viewpoint, the held photograph |
 | 08 | 0, 11, 33, 56, 90, 120, 139, 161 | No face, thumb position, screen brightness and the same picture |
-| 09 | 0, 24, 42, 84, 86, 126, 174, 175, 266 | Phone continuity, keyboard, key travel and committed record |
+| 09 | 0, 24, 42, 84, 86, 126, 174, 175, 266, 296 | Phone continuity, keyboard, key travel and committed record |
 | 10a–f | Beginning, midpoint, last picture and each cue | Matched rail, changing sunlight, later notification and next record |
-| 11 | 0, 72, 73, 110, 150, 203, 246, 333 | All 20 example visits, 24 labelled hours and a clear demonstration label |
-| 12 | 0, 120, 177, 185, 218, 255, 256, 272, 328, 390, 457 | Departure, wing tips, clean exit, full title, question and author |
+| 11 | 0, 72, 73, 110, 150, 203, 246, 333, 390, 419 | All 20 example visits, 24 labelled hours and a clear demonstration label |
+| 12 | 0, 120, 209, 217, 250, 287, 288, 304, 360, 422, 466, 506 | Departure, wing tips, clean exit, full title, question and author |
 
 ## What stays editable
 

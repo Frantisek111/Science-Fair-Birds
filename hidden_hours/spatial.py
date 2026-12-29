@@ -229,7 +229,7 @@ def _place(scene, face, ctx, i, area, anchor, size, motion):
 def _section(scene, ctx, phrase, first, stop, font):
     strength = _ink_strength(ctx, phrase)
     face, opacity = _lettering(f"Voice {ctx.id} • {first+1:04d}", font, strength)
-    boxes = [design.box(ctx, i) for i in range(first, stop)]
+    boxes = [design.box(ctx, i, phrase) for i in range(first, stop)]
     aspect = scene.render.resolution_x / scene.render.resolution_y
     size, lines = _layout(face, phrase.words, boxes, aspect)
     _key_style(face, opacity, ctx, phrase, first, stop)

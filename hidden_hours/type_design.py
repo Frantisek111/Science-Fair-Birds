@@ -122,7 +122,7 @@ def _glide(t):
     return t * t * (3 - 2*t)
 
 
-def box(ctx, i):
+def box(ctx, i, phrase=None):
     """Optional ctx.type_box(i) gives (left, bottom, right, top) or None."""
     override = getattr(ctx, "type_box", None)
     area = override(i) if override else None
@@ -139,6 +139,12 @@ def box(ctx, i):
         else:
             area = _BOXES[ctx.id]
     left, bottom, right, top = area
+    if (ctx.id == "04" and phrase is not None
+            and phrase.first == ctx.start + ctx.n - 8 and phrase.stop > ctx.start + ctx.n):
+        # Reproduce the measured wing-edge pass on this final page only.
+        # A longer page would jump if shifted partway through its hold.
+        left, right = left + .030, right + .030
+        bottom, top = bottom - .151, top - .151
     if not (0 <= left < right <= 1 and 0 <= bottom < top <= 1):
         raise ValueError(f"Invalid type area in {ctx.id} at {i+1}")
     safe = max(.055, left), max(.055, bottom), min(.945, right), min(.945, top)
