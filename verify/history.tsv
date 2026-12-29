@@ -1,0 +1,8 @@
+ts	id	event	commit	hash	note	result
+2026-12-29T13:15:21Z	state	add	4d1b630	48af82ec8603b18c	Each verified date has 24 integral counts between 0 and 30 and the report counts each distinct clip minute once.	unchecked
+2026-12-29T13:15:21Z	transition	add	4d1b630	48af82ec8603b18c	Adding or removing one clip minute gives exactly the starts whose preceding minute is absent across an hour or midnight.	unchecked
+2026-12-29T13:15:21Z	precondition	add	4d1b630	48af82ec8603b18c	Reject malformed timestamps, impossible dates, incomplete rows, contradictory quiet days and out-of-range snapshots.	unchecked
+2026-12-29T13:15:21Z	postcondition	add	4d1b630	48af82ec8603b18c	Every hour has the right total, mean, active days, daily wins, shared wins and peak membership.	unchecked
+2026-12-29T13:15:22Z	invariant	add	4d1b630	48af82ec8603b18c	Reordering or duplicating minutes preserves the report. A quiet day changes exposure but contributes no lead.	unchecked
+2026-12-29T13:15:22Z	liveness	add	4d1b630	48af82ec8603b18c	Each finite clip pattern in the model reaches a complete report and can be reopened through its anonymous snapshot.	unchecked
+2026-12-29T13:15:22Z	system	add	4d1b630	48af82ec8603b18c	The public snapshot and both CSV exports agree with the minute grid and expose no original log fields.	unchecked
