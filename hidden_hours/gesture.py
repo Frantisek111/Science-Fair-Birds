@@ -180,4 +180,5 @@ def animate(ctx, stage):
             _tap(ctx, i, right, center, turn, glass)
         else:
             _type(ctx, i, right, stage, enter, letter, strokes)
+    right.bake_tip(w.scene, ctx.n)
     w.scene.frame_set(1)
