@@ -184,3 +184,19 @@ ts	id	event	commit	hash	note	result
 2026-12-29T17:33:11Z	ui-invariant	mutate	ac157e4	d28f0deb48687d84	killed 2, survived 0, invalid 0. 2 planted. Report in verify/mutation/ui-invariant.txt	killed 2 of 2
 2026-12-29T17:33:27Z	ui-liveness	mutate	ac157e4	d28f0deb48687d84	killed 2, survived 0, invalid 0. 2 planted. Report in verify/mutation/ui-liveness.txt	killed 2 of 2
 2026-12-29T17:34:02Z	ui-system	mutate	ac157e4	d28f0deb48687d84	killed 4, survived 0, invalid 0. 4 planted. Report in verify/mutation/ui-system.txt	killed 4 of 4
+2026-12-29T20:10:37Z	arrival	run	64dc400	21a8d4a92bcb5989	exit 0, 10.8 s	holds
+2026-12-29T20:10:48Z	arrival	sync	64dc400	21a8d4a92bcb5989	Reviewed the centred Feeder action, progress placement and bilingual labels. The offline journey also checks the new table titles and absence of redundant captions.	holds
+2026-12-29T20:10:49Z	ui-state	run	64dc400	122f129f87483e14	exit 0, 3.8 s	holds
+2026-12-29T20:10:53Z	ui-state	sync	64dc400	122f129f87483e14	Reviewed species labels in docs/app.js and image alt text in docs/presentation.js. Existing classroom, Clock and journal assertions remain intact.	holds
+2026-12-29T20:10:54Z	ui-transition	run	64dc400	122f129f87483e14	exit 0, 7.5 s	holds
+2026-12-29T20:11:02Z	ui-transition	sync	64dc400	122f129f87483e14	Reviewed species labels in docs/app.js and image alt text in docs/presentation.js. Existing classroom, Clock and journal assertions remain intact.	holds
+2026-12-29T20:11:03Z	ui-precondition	run	64dc400	122f129f87483e14	exit 0, 4.9 s	holds
+2026-12-29T20:11:08Z	ui-precondition	sync	64dc400	122f129f87483e14	Reviewed species labels in docs/app.js and image alt text in docs/presentation.js. Existing classroom, Clock and journal assertions remain intact.	holds
+2026-12-29T20:11:09Z	ui-postcondition	run	64dc400	122f129f87483e14	exit 0, 4.3 s	holds
+2026-12-29T20:11:13Z	ui-postcondition	sync	64dc400	122f129f87483e14	Reviewed species labels in docs/app.js and image alt text in docs/presentation.js. Existing classroom, Clock and journal assertions remain intact.	holds
+2026-12-29T20:11:14Z	ui-invariant	run	64dc400	122f129f87483e14	exit 0, 4.8 s	holds
+2026-12-29T20:11:19Z	ui-invariant	sync	64dc400	122f129f87483e14	Reviewed species labels in docs/app.js and image alt text in docs/presentation.js. Existing classroom, Clock and journal assertions remain intact.	holds
+2026-12-29T20:11:20Z	ui-liveness	run	64dc400	122f129f87483e14	exit 0, 4.2 s	holds
+2026-12-29T20:11:24Z	ui-liveness	sync	64dc400	122f129f87483e14	Reviewed species labels in docs/app.js and image alt text in docs/presentation.js. Existing classroom, Clock and journal assertions remain intact.	holds
+2026-12-29T20:11:25Z	ui-system	run	64dc400	122f129f87483e14	exit 0, 7.7 s	holds
+2026-12-29T20:11:33Z	ui-system	sync	64dc400	122f129f87483e14	Reviewed species labels in docs/app.js and image alt text in docs/presentation.js. Existing classroom, Clock and journal assertions remain intact.	holds
