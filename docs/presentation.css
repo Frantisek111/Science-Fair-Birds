@@ -100,7 +100,7 @@
   align-items: center;
 }
 #presentation.with-chart .show-spread { grid-template-columns: minmax(0, .88fr) minmax(0, 1.12fr); gap: 6vw }
-.show-copy section, #show-plot { animation: scene-in 320ms cubic-bezier(.22,.68,.26,1) both }
+.show-copy section, #show-plot { animation: scene-in 280ms cubic-bezier(.22,.68,.26,1) both }
 @keyframes scene-in { from { opacity: 0; transform: translateY(8px) } }
 #presentation .scene-name {
   font: 520 clamp(1.375rem, 1.9vw, 2rem)/1.22 Newsreader, Georgia, serif;
@@ -215,16 +215,31 @@
   border-radius: var(--radius-sm);
   margin-bottom: 6px;
 }
-.clip-sequence .blank::before { background: none; border: 2px dashed var(--sage) }
-.answered .clip-sequence :is(:first-child,:last-child)::after {
+.clip-sequence .blank { display: grid; grid-template-columns: minmax(0, 1fr) }
+.clip-sequence .blank::before { grid-area: 1 / 1; background: none; border: 2px dashed var(--sage) }
+.clip-sequence b {
+  grid-area: 1 / 1;
+  place-self: center;
+  margin-bottom: 6px;
+  font-size: clamp(.8125rem, 1.2vw, 1.125rem);
+  font-weight: 550;
+  color: var(--sage);
+  opacity: 0;
+  transition: opacity var(--transition);
+}
+.answered .clip-sequence b { opacity: 1 }
+.answered .clip-sequence > :is(:first-child,:last-child)::after {
   position: absolute;
   content: "";
   inset: auto 0 0;
-  height: 4px;
-  background: var(--yellow);
+  border-bottom: 4px solid var(--yellow);
   border-radius: 4px;
+  transform-origin: left;
+  animation: trace-visit 210ms cubic-bezier(.22,.68,.26,1) both;
 }
-.answered .clip-sequence :first-child::after { width: calc(200% + 8px) }
+.answered .clip-sequence > :first-child::after { width: calc(200% + 8px) }
+.answered .clip-sequence > :last-child::after { animation-delay: 80ms }
+@keyframes trace-visit { from { transform: scaleX(0) } }
 #answers { grid-template-columns: repeat(3, minmax(0, 1fr)) }
 #answers button {
   min-height: 48px;
@@ -359,6 +374,7 @@
   .vote-stepper { flex-wrap: wrap }
   #vote-time { order: -1; width: 100%; text-align: center }
   .clip-sequence { font-size: .8125rem; gap: 4px }
+  .answered .clip-sequence > :first-child::after { width: calc(200% + 4px) }
   #answers { grid-template-columns: 1fr }
 }
 @media (max-height: 28em) and (orientation: landscape) {
@@ -380,6 +396,7 @@
   .clip-sequence { margin-block: 6px; font-size: .875rem; line-height: 1.2 }
   .clip-sequence span { padding-bottom: 8px }
   .clip-sequence span::before { height: 32px; margin-bottom: 4px }
+  .clip-sequence b { margin-bottom: 4px }
   #answers button { min-height: 44px; font-size: .875rem; padding: 6px 4px }
   #explain-answer { margin-top: 4px; min-height: 3.6em; line-height: 1.2; font-size: .9375rem }
   #show-credit { font-size: var(--text-footnote); text-wrap: balance }
@@ -421,6 +438,7 @@
   #show-bars div.selected { outline: 1px solid Highlight }
   .clip-sequence span::before { content: "●"; background: Canvas; border: 1px solid ButtonText }
   .clip-sequence .blank::before { content: "—" }
+  .answered .clip-sequence .blank::before { content: "" }
 }
 @media print {
   body:has(#presentation[open]) { overflow: visible }

@@ -78,8 +78,8 @@
     $('puzzle-scene').classList.toggle('answered', Boolean(choice));
     const reply = choice && Number(choice.value) === correct ? t('Yes. ', 'Správně. ') : '';
     $('explain-answer').textContent = choice ? reply + t(
-      correct + ' visits. The gap at 09:01 separates them. The same bird could have returned.',
-      correct + ' návštěvy. Dělí je mezera v 09:01. Mohl se vrátit stejný pták.'
+      correct + ' visits. After the 09:01 gap, visit two starts at 09:02. It may be the same bird.',
+      correct + ' návštěvy. Po mezeře v 09:01 začíná druhá v 09:02. Pták se mohl vrátit.'
     ) : '';
   }
   for (const button of answers) button.onclick = () => answerPuzzle(button);
