@@ -107,6 +107,19 @@ def pose(b, f, pos, yaw, flap, fold=0, bank=0, pitch=0, nod=0, turn=0, gape=0, r
     return head
 
 
+def kernels(b, prop, f):
+    """The seed kick follows the physical pose clock, including in Capture."""
+    seed,oats = prop
+    seed.location = (.86,0,.022)
+    seed.rotation_euler.x = pi/2
+    for k,o in enumerate(oats[:12]):
+        u = max(0,min(1,(f-56-.14*k)/(10+k%5)))
+        o.location.x = b.grains[k].x + .083*u
+        o.location.y = b.grains[k].y + (.084 if k%2 else -.084)*u
+        o.location.z = (.023 if o.name.startswith("Husk") else .003)+(.16+.064*(k%4))*4*u*(1-u)
+        key(o,"location")
+
+
 def visit(b,prop,f,version,i,t):
     # The rail is the origin. Both ankle controls reach z=0 on the accent.
     x = -7.3*(1-tween(f,31 if version==0 else 25,56,"whip"))
@@ -118,15 +131,7 @@ def visit(b,prop,f,version,i,t):
     shock = max(0,1-abs(f-59)/4)
     head = pose(b,f,(x,0,z),0,flap,fold,.18*sin(f*.27)*(1-brake),
                 -.31*brake+.34*fold+.21*shock,.22*tween(f,71,81),-.29*fold,.005,reach)
-    seed,oats = prop
-    seed.location = (.86,0,.022)
-    seed.rotation_euler.x = pi/2
-    for k,o in enumerate(oats[:12]):
-        u = max(0,min(1,(f-56-.14*k)/(10+k%5)))
-        o.location.x = b.grains[k].x + .083*u
-        o.location.y = b.grains[k].y + (.084 if k%2 else -.084)*u
-        o.location.z = (.023 if o.name.startswith("Husk") else .003)+(.16+.064*(k%4))*4*u*(1-u)
-        key(o,"location")
+    kernels(b, prop, f)
     if i==0:
         b.root.location.x -= 20
         key(b.root,"location")
@@ -210,8 +215,13 @@ def desk_action(b,d,carrier,f,version,i,t):
 
 def bake(study,b,prop,d,sweep):
     global frame
-    from timing import FRAMES, CUTS
+    from timing import ACCENT, CAPTURE_LANDING, FRAMES, CUTS, ORIGINALS, SLOW_RATE
     camera()
+    if study == "capture":
+        import capture
+        capture.fixture()
+        scene.timeline_markers.new(f"Shutter | {SLOW_RATE:.0%}", frame=ACCENT+1)
+        scene.timeline_markers.new("Perch | first contact", frame=CAPTURE_LANDING+1)
     b.grains = [p.location.copy() for p in prop[1][:12]]
     b.secondaries = [[(o,o.rotation_euler.z) for o in elbow.children
                       if o.name.startswith(("Secondary","Axillary"))]
@@ -222,7 +232,8 @@ def bake(study,b,prop,d,sweep):
             o.keyframe_insert(data_path="hide_render",frame=index)
             o.hide_viewport = state
             o.keyframe_insert(data_path="hide_viewport",frame=index)
-    version = ("impact","matchcut","ink").index(study)
+    # Capture uses the framing of Matchcut for the opening and the desk.
+    version = ORIGINALS.index("matchcut" if study == "capture" else study)
     carrier = obj("Display tracking")
     screen = obj("Live view",parent=carrier)
     b.root.parent = screen
@@ -232,6 +243,8 @@ def bake(study,b,prop,d,sweep):
         t = j/(count-1)
         if j==0:
             label = ("Feeder","Contact","Live","Field notes")[i]
+            if study == "capture" and i == 1:
+                label = "Approach"
             scene.timeline_markers.new(label,frame=frame)
         a = .046*f
         sweep.location = (4*cos(a),-4,4*sin(a))
@@ -241,7 +254,10 @@ def bake(study,b,prop,d,sweep):
             if j==count-1 and i==1:
                 key(carrier,"location","rotation_euler")
                 key(screen,"location","rotation_euler","scale")
-            visit(b,prop,f,version,i,t)
+            if study == "capture" and i == 1:
+                capture.fly(b, prop, f)
+            else:
+                visit(b,prop,f,version,i,t)
         else:
             desk_action(b,d,carrier,f,version,i,t)
 
@@ -270,24 +286,29 @@ def frame_bird(scene,study):
     The maximum required field of view is spread across adjacent frames so that
     one fast wingtip cannot cause a single-frame lens jump. Never cross an edit.
     """
-    from timing import CUTS
+    from timing import ACCENT, CUTS
     from math import exp
     cam = scene.camera
     aspect = scene.render.resolution_y / scene.render.resolution_x
-    scene.frame_set(57)
+    scene.frame_set(ACCENT+1)
     bounds = [o
               for o in bpy.data.collections["01 | Cyanistes caeruleus"].objects
               if o.type in {"MESH","CURVE"}]
     cuts = CUTS[study]
+    exposure = []
+    if study == "capture":
+        exposure = [scene.objects[name] for name in
+                    ("Convex front element", "Smoked sensor window", "Silver bezel")]
     for start,end in zip(cuts,cuts[1:]):
-        if study=="matchcut" and start==cuts[1]:
+        if study in ("matchcut","capture") and start==cuts[1]:
             match_eye(scene,start)
         planned,need = {},{}
         for f in range(start,end):
             scene.frame_set(f+1)
             inverse = cam.matrix_world.inverted()
             projected = 0
-            for o in bounds:
+            subjects = bounds + exposure if exposure and abs(f-ACCENT) <= 4 else bounds
+            for o in subjects:
                 local = inverse @ o.matrix_world
                 for point in o.bound_box:
                     p = V(point)
@@ -302,4 +323,4 @@ def frame_bird(scene,study):
             widen = max(1+(ratio-1)*exp(-((f-j)/8)**2) for j,ratio in need.items())
             cam.data.lens = planned[f]/widen
             cam.data.keyframe_insert(data_path="lens",frame=f+1)
-    scene.frame_set(57)
+    scene.frame_set(ACCENT+1)

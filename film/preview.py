@@ -5,22 +5,82 @@ import sys
 import bpy
 
 
+def measure_bird(scene):
+    """Measure evaluated geometry, including the bevelled feather and toe curves."""
+    graph = bpy.context.evaluated_depsgraph_get()
+    unique = {}
+    drawn = objects = 0
+    for obj in bpy.data.collections["01 | Cyanistes caeruleus"].objects:
+        if obj.type not in {"MESH", "CURVE"} or obj.hide_render:
+            continue
+        evaluated = obj.evaluated_get(graph)
+        mesh = evaluated.to_mesh()
+        if not mesh:
+            continue
+        try:
+            mesh.calc_loop_triangles()
+            triangles = len(mesh.loop_triangles)
+            drawn += triangles
+            unique.setdefault(obj.data.as_pointer(), triangles)
+            objects += 1
+        finally:
+            evaluated.to_mesh_clear()
+    print("Bird at Blender frame", scene.frame_current, "objects", objects,
+          "triangles per unique data block", sum(unique.values()), "instanced total", drawn)
+
+
+def check_capture(scene):
+    from bpy_extras.object_utils import world_to_camera_view
+    from timing import ACCENT, CAPTURE_LANDING, RAMP_FRAMES, SLOW_RATE, flight_time
+
+    root = scene.objects["Flight path"]
+    shoulder = scene.objects["Shoulder"]
+    lens = scene.objects["Convex front element"]
+    positions, lifts = [], []
+    for offset in range(ACCENT, CAPTURE_LANDING-RAMP_FRAMES+1):
+        scene.frame_set(offset+1)
+        assert abs(root["Flight clock"] - flight_time(offset)) < .0001
+        positions.append(root.location.x)
+        lifts.append(shoulder.rotation_euler.x)
+        if offset == ACCENT:
+            p = world_to_camera_view(scene, scene.camera, lens.matrix_world.translation)
+            assert .05 < p.x < .95 and .05 < p.y < .95 and p.z > 0
+            assert scene.objects["Exposure"].data.energy > 40
+            assert scene.objects["Ankle"].matrix_world.translation.z > .4
+    assert all(b > a for a, b in zip(positions, positions[1:]))
+    assert max(lifts)-min(lifts) > .25
+    for f, speed in ((32, 1), (ACCENT, SLOW_RATE), (CAPTURE_LANDING, 1)):
+        scene.frame_set(f+1)
+        start = root["Flight clock"]
+        scene.frame_set(f+2)
+        assert abs(root["Flight clock"] - start - speed) < .0001
+    print("Capture pose checks passed, distinct airborne positions", len(positions),
+          "shoulder travel in radians", round(max(lifts)-min(lifts), 4))
+
+
 def preview():
     parser = argparse.ArgumentParser()
     parser.add_argument("--frames",nargs="+",type=int,required=True)
     parser.add_argument("--width",type=int,default=960)
     parser.add_argument("--samples",type=int,default=5)
+    parser.add_argument("--measure-bird",action="store_true")
     args = parser.parse_args(sys.argv[sys.argv.index("--")+1:])
     project = Path(bpy.data.filepath)
     s = bpy.context.scene
     assert (s.frame_start,s.frame_end,s.render.fps)==(1,240,30)
     sys.path.insert(0,str(Path(__file__).resolve().parent))
-    from timing import CUTS, LANDING
+    from timing import ACCENT, CUTS, landing, markers
     study = project.stem.removesuffix("-portrait")
-    assert sorted(m.frame-1 for m in s.timeline_markers)==[0,*CUTS[study]]
+    contact = landing(study)
+    assert sorted(m.frame-1 for m in s.timeline_markers)==markers(study)
     assert s.camera.animation_data.action and s.camera.data.animation_data.action
     assert not bpy.data.libraries
-    if study=="matchcut":
+    if args.measure_bird:
+        s.frame_set(ACCENT+1)
+        measure_bird(s)
+    if study=="capture":
+        check_capture(s)
+    if study in ("matchcut","capture"):
         from bpy_extras.object_utils import world_to_camera_view
         eye = min((o for o in s.objects if o.name.partition(".")[0]=="Blink"),
                   key=lambda o:o.location.y)
@@ -33,7 +93,7 @@ def preview():
         print("Eye displacement as a fraction of frame",jump)
         assert jump < .025
     # Scrub out of order to catch dependencies on the preceding frame.
-    for offset in (239, LANDING, 0, 200, 210, 221, LANDING+5, 162, 171, 181):
+    for offset in (239, contact, 0, 200, 210, 221, contact+5, 162, 171, 181):
         s.frame_set(offset+1)
         if offset>=162:
             phone = s.objects["Handheld"]
@@ -45,7 +105,7 @@ def preview():
                 assert abs(phone.location.z-.11)<.0001 and phone.location.x < 27.3
                 assert max(abs(a) for a in phone.rotation_euler[:2]) < .0001
                 assert abs(phone.rotation_euler.z-.054)<.0001
-        if offset in (LANDING,LANDING+5):
+        if offset in (contact,contact+5):
             for name in ("Ankle","Ankle.001"):
                 assert abs(s.objects[name].matrix_world.translation.z)<.0001
         if offset>=200:

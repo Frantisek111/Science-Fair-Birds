@@ -114,14 +114,22 @@ def _place(scene, face, size, center, study, f, start, stop, portrait):
     if outside:
         # Clear the rear of the taller bamboo hopper during the approach.
         distance = cam.data.dof.focus_distance + 3.2
-        tilt = {"impact": 1.5, "matchcut": 0, "ink": -1.9}[study]
+        tilt = {"impact": 1.5, "matchcut": 0, "ink": -1.9, "capture": 0}[study]
         pose = rot @ Euler((0, 0, radians(tilt))).to_quaternion()
         width, height = .72, .177 if portrait else .163
         if index == 1:
             # Leave the right-hand hopper and the near edge of the roof clear.
             x -= .095 if portrait else .123
             width, height = (.58, .106) if portrait else (.565, .136)
-            if portrait:
+            if study == "capture":
+                # The raised primary tips cross the centre of the frame.
+                # Keep the words in the open sky above the near wing.
+                entering = tween(f, 33, 48, "softInOut")
+                settled = tween(f, 85, 104, "softInOut")
+                x = .18*x - .14*entering
+                y = (.31 if portrait else .391) - (.067 if portrait else .042)*settled
+                width, height = (.48, .091) if portrait else (.44+.09*settled, .094)
+            elif portrait:
                 # The roof crosses the upper third during the approach.
                 y = .335 - .141 * tween(f, 43, 53, "softInOut")
                 y += .036 * tween(f, 56, 83, "softInOut")
@@ -163,7 +171,8 @@ def bake(scene, study, caption_path):
         return
     phrases = list(_phrases(caption_path))
     portrait = scene.render.resolution_y > scene.render.resolution_x
-    family = {"impact": "ariblk.ttf", "matchcut": "arialbd.ttf", "ink": "georgiaz.ttf"}
+    family = {"impact": "ariblk.ttf", "matchcut": "arialbd.ttf", "ink": "georgiaz.ttf",
+              "capture": "arialbd.ttf"}
     path = Path(environ.get("WINDIR", "C:/Windows")) / "Fonts" / family[study]
     font = bpy.data.fonts.load(str(path), check_existing=True) if path.is_file() else None
     collection = bpy.data.collections.new("09 | Lyrics")

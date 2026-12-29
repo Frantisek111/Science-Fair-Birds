@@ -1,4 +1,4 @@
-"""Screen the six Daybreak prototypes locally on the editor's Windows PC."""
+"""Screen the chosen pairs of Daybreak prototypes locally on Windows."""
 
 import argparse
 from fractions import Fraction
@@ -10,7 +10,7 @@ import sys
 import numpy as np
 
 from cue import RATE
-from timing import CUTS, FPS, FRAMES, events
+from timing import CUTS, FPS, FRAMES, ORIGINALS, events
 
 
 SECONDS = FRAMES / FPS
@@ -91,6 +91,8 @@ def main():
     parser.add_argument("movies", type=Path)
     parser.add_argument("recording", type=Path)
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--study", choices=CUTS, action="append",
+                        help="Check just this pair, repeatable. Default is the original six.")
     parser.add_argument("--start", type=float, default=4.0)
     parser.add_argument("--look", type=Path, default=LOOK)
     args = parser.parse_args()
@@ -105,7 +107,8 @@ def main():
     except (OSError, ValueError, subprocess.CalledProcessError) as exc:
         parser.error(f"Could not read the reference excerpt ({exc})")
     failures = 0
-    for study in CUTS:
+    studies = tuple(dict.fromkeys(args.study or ORIGINALS))
+    for study in studies:
         for portrait in (False, True):
             try:
                 screen(args, study, portrait, reference)
@@ -114,7 +117,7 @@ def main():
                 failures += 1
     if failures:
         raise SystemExit(f"{failures} previews need attention")
-    print("All six movies passed the technical checks. Inspect the sheets and play each cut.")
+    print(f"{2*len(studies)} movies passed technical checks. Inspect the sheets and play each cut.")
 
 
 if __name__ == "__main__":

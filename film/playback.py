@@ -10,19 +10,19 @@ import wave
 import bpy
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from timing import CUTS, FPS, FRAMES, LANDING
+from timing import CUTS, FPS, FRAMES, landing, markers
 
 
 def check_scene(scene, study):
     if (scene.frame_start, scene.frame_end, scene.render.fps, scene.render.fps_base) != (
             1, FRAMES, FPS, 1):
         raise ValueError("Unexpected duration or frame rate")
-    if sorted(m.frame - 1 for m in scene.timeline_markers) != [0, *CUTS[study]]:
+    if sorted(m.frame - 1 for m in scene.timeline_markers) != markers(study):
         raise ValueError("This camera has a different edit")
     if (not scene.camera or not scene.camera.animation_data
             or "09 | Lyrics" not in scene.collection.children):
         raise ValueError("Open a saved camera project with the checked local words")
-    scene.frame_set(LANDING + 1)
+    scene.frame_set(landing(study) + 1)
     if any(abs(scene.objects[n].matrix_world.translation.z) > .0001
            for n in ("Ankle", "Ankle.001")):
         raise ValueError("Check toe contact before preparing the review copy")

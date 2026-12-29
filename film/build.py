@@ -14,7 +14,7 @@ import desk
 import surfaces
 import liveview
 import shots
-from timing import CUTS, FPS, FRAMES
+from timing import ACCENT, CUTS, FPS, FRAMES
 
 
 def build(study,out,portrait,caption_path):
@@ -37,6 +37,9 @@ def build(study,out,portrait,caption_path):
     s.render.filepath = "//frames/"+study+"_"
     actor = bird.make()
     plumage.detail(actor)
+    if study == "capture":
+        import flight_detail
+        flight_detail.detail(actor)
     prop = world.feeder()
     feeder.make()
     world.woods()
@@ -49,7 +52,7 @@ def build(study,out,portrait,caption_path):
     if caption_path:
         import lyrics
         lyrics.bake(s,study,caption_path)
-    s.frame_set(57)
+    s.frame_set(ACCENT + 1)
     if portrait:
         study += "-portrait"
         s.render.filepath = "//frames/"+study+"_"

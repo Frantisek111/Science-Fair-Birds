@@ -1,5 +1,12 @@
 import {AbsoluteFill, Composition, Folder, OffthreadVideo, registerRoot, staticFile} from 'remotion';
 
+const edits = [
+  {id: 'A-Impact', file: 'impact'},
+  {id: 'B-Matchcut', file: 'matchcut'},
+  {id: 'C-Ink', file: 'ink'},
+  {id: 'D-Capture', file: 'capture'},
+];
+
 // Keep full frames and use the exact media primitives in EveryInc's lockfile.
 const Clip: React.FC<{file: string}> = ({file}) => (
   <OffthreadVideo
@@ -13,13 +20,13 @@ const Compare: React.FC<{portrait: boolean}> = ({portrait}) => {
   const suffix = portrait ? '-portrait.mp4' : '.mp4';
   const size = portrait ? {width: 720, height: 1280} : {width: 1280, height: 720};
   return (
-    <AbsoluteFill style={{flexDirection: portrait ? 'row' : 'column'}}>
-      <OffthreadVideo name="A · Impact" src={staticFile('impact' + suffix)}
-        style={{...size, objectFit: 'contain'}} />
-      <OffthreadVideo name="B · Matchcut" src={staticFile('matchcut' + suffix)}
-        style={{...size, objectFit: 'contain'}} muted />
-      <OffthreadVideo name="C · Ink" src={staticFile('ink' + suffix)}
-        style={{...size, objectFit: 'contain'}} muted />
+    <AbsoluteFill style={{display: 'grid', gridTemplateColumns: '1fr 1fr', gridTemplateRows: '1fr 1fr'}}>
+      {edits.map(({id, file}, index) => (
+        <div key={id} style={{...size, position: 'relative'}}>
+          <OffthreadVideo name={id} src={staticFile(file + suffix)}
+            style={{...size, objectFit: 'contain'}} muted={index !== 0} />
+        </div>
+      ))}
     </AbsoluteFill>
   );
 };
@@ -27,24 +34,21 @@ const Compare: React.FC<{portrait: boolean}> = ({portrait}) => {
 const Daybreak = () => (
   <>
     <Composition id="Compare-Phone" component={Compare} defaultProps={{portrait: true}}
-      width={2160} height={1280} fps={30} durationInFrames={240} />
+      width={1440} height={2560} fps={30} durationInFrames={240} />
     <Composition id="Compare-Wide" component={Compare} defaultProps={{portrait: false}}
-      width={1280} height={2160} fps={30} durationInFrames={240} />
+      width={2560} height={1440} fps={30} durationInFrames={240} />
     <Folder name="Widescreen">
-      <Composition id="A-Impact" component={Clip} defaultProps={{file: 'impact.mp4'}}
-        width={1280} height={720} fps={30} durationInFrames={240} />
-      <Composition id="B-Matchcut" component={Clip} defaultProps={{file: 'matchcut.mp4'}}
-        width={1280} height={720} fps={30} durationInFrames={240} />
-      <Composition id="C-Ink" component={Clip} defaultProps={{file: 'ink.mp4'}}
-        width={1280} height={720} fps={30} durationInFrames={240} />
+      {edits.map(({id, file}) => (
+        <Composition key={id} id={id} component={Clip} defaultProps={{file: file + '.mp4'}}
+          width={1280} height={720} fps={30} durationInFrames={240} />
+      ))}
     </Folder>
     <Folder name="Portrait">
-      <Composition id="A-Impact-Phone" component={Clip} defaultProps={{file: 'impact-portrait.mp4'}}
-        width={720} height={1280} fps={30} durationInFrames={240} />
-      <Composition id="B-Matchcut-Phone" component={Clip} defaultProps={{file: 'matchcut-portrait.mp4'}}
-        width={720} height={1280} fps={30} durationInFrames={240} />
-      <Composition id="C-Ink-Phone" component={Clip} defaultProps={{file: 'ink-portrait.mp4'}}
-        width={720} height={1280} fps={30} durationInFrames={240} />
+      {edits.map(({id, file}) => (
+        <Composition key={id} id={id + '-Phone'} component={Clip}
+          defaultProps={{file: file + '-portrait.mp4'}}
+          width={720} height={1280} fps={30} durationInFrames={240} />
+      ))}
     </Folder>
   </>
 );
