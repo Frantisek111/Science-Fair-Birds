@@ -1,10 +1,18 @@
 # Daybreak · From feeder to field log
 
-How does a bird landing on a feeder become a mark on a page? Follow one blue tit from the bamboo perch into Birdfy and onto a student's field log. This is a demonstration of the recording method. The [storyboard](STORYBOARD.md) explains how it connects to the science fair question about the busiest hour at the feeder.
+How does a bird landing on a feeder become a mark on a page? Follow a Eurasian robin from the bamboo perch into Birdfy and onto a student's field log. The film demonstrates the recording method. The [storyboard](STORYBOARD.md) connects it to the science fair question about the busiest hour at the feeder.
 
-## Pick an edit
+## Watch the robin
 
-Start with **D · Capture**. Watch the flight slow down at the glint in the feeder lens. Compare the same moment in B, where the bird is already on the perch. Each preview runs eight seconds. Play the MP4s on the Windows PC or open [the comparison timeline](remotion/README.md) to scrub all four together.
+On the Windows PC, open **Videos → Daybreak → Movies → robin.mp4**. For the vertical camera choose **robin-portrait.mp4**. Both previews run eight seconds. Look for the eye and the flash of orange as the lens catches the bird at **1.87 seconds**. The raised wings slow down while the camera continues around them. The feet reach the rail at **2.80 seconds**.
+
+In [the local viewer](remotion/README.md), choose **Robin** or **Robin-Phone** for a single film. **Birds-Wide** places the robin above the earlier blue tit. **Birds-Phone** places the robin on the left. Both comparisons use the same moment of music. Pause at frame 56 for capture, 66 for the raised wings or 84 for touchdown. Add one to those numbers in Blender.
+
+The [supplied model](ROBIN-ASSET.md) keeps its original animation, textures and feather outlines. Its source credit is provisional. Keep the model, recordings, projects and rendered movies private on the PC. The student can tune the flight, words or edit before the final render.
+
+## Compare the earlier blue tit edits
+
+**D · Capture** uses the same timing as Robin. Compare the same moment in B, where the bird is already on the perch. The following stills and silent animation show the earlier blue tit.
 
 [![Capture flight sheet, from the empty feeder through the glint and landing to the phone and field notes](review/capture.jpg)](review/capture.jpg)
 
@@ -32,11 +40,12 @@ Open the corresponding [listening copy](PROTOTYPES.md#scrub-the-music-in-blender
 | Blender frame | Action |
 | --- | --- |
 | 1 | Empty feeder, first words behind the roof in captioned projects |
-| 57 | The lens catches the bird in D. The toes meet the perch in A, B and C. |
-| 57 → 77 | In D the wing opens at 16% speed while the camera moves around the bird. |
-| 85 | The bird lands in D. |
+| 57 | The lens catches the bird in Robin and D. The toes meet the perch in A, B and C. |
+| 57 → 77 | In Robin and D the wing opens at 16% speed while the camera moves around the bird. |
+| 67 | In the wide Robin shot the feather tips stand clear of the tree trunk. |
+| 85 | The bird lands in Robin and D. |
 | 96 → 97 | Last outdoor frame and first phone frame in Matchcut |
-| 112 → 113 | The same eye transition in Capture |
+| 112 → 113 | The same eye transition in Robin and Capture |
 | 152 → 172 | The hand releases the phone and the case settles beside the notebook |
 | 202 | The nib reaches the paper. Ink holds here through frame 206. |
 | 222 | The checkmark is complete |
@@ -55,7 +64,9 @@ The [Capture guide](CAPTURE.md) gives the best moments for inspecting the flight
 
 The left hand starts releasing the case at offset 151. By 162 the fingers have cleared the underside. The case settles flat on the worktop at 171, with a gap to the notebook wire. Scrub **Phone grip** to adjust the release. **Handheld** and **Display tracking** must share the same transform so the live bird stays on the screen.
 
-The outliner groups the puppet, camera, prop, woods and lights. Select **Flight path** for travel, **Breast** for body tilt or **Neck** for head motion. **Shoulder**, **Wrist**, individual primaries and **Tail pitch** have separate actions. Change a small range with proportional editing in the Graph Editor, or adjust the pose functions in `shots.py` and rebuild into a fresh folder. Rebuilding writes over the named output. Keep hand edits in a separate copy.
+On the robin, select **Flight path** for travel or **Bird** for the original rig. In the NLA Editor, the flight, landing and idle strips share two matching poses. The animated strip time controls the slowdown. **Robin rail alignment** keeps the feet on the round perch. Retiming the strips independently changes the contact point. To change the ramp, update `flight_time` in [timing.py](timing.py) and rebuild to measure the feet again. Check the lens cue and the eye on both sides of the phone cut.
+
+The earlier blue tit uses **Breast** for body tilt and **Neck** for head motion. **Shoulder**, **Wrist**, individual primaries and **Tail pitch** have separate actions. Adjust a short range in the Graph Editor or edit the poses in `shots.py`. Keep hand edits in a separate copy. Rebuilding writes over a named output.
 
 ## Night lighting
 
@@ -63,24 +74,27 @@ The opening uses a warm side light across the bamboo grain and two cool sources 
 
 ## Rebuild on Windows
 
-From the repository root in PowerShell, choose a fresh local output directory. Set `$blender` to the installed executable if needed.
+From the repository root in PowerShell, choose a fresh local output directory. Set `$blender` to the installed executable if needed. Follow the [robin import notes](ROBIN-ASSET.md) to place the supplied FBX beside its seven original PNGs in a private folder. Enter the path to the extracted FBX when prompted.
 
 ```powershell
 $blender = "$env:ProgramFiles/Blender Foundation/Blender 5.1/blender.exe"
 $out = Join-Path ([Environment]::GetFolderPath('MyVideos')) ('Daybreak/Rebuild-' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
 if (Test-Path -LiteralPath $out) { throw 'Choose a new build folder' }
-& $blender --background --factory-startup --python-exit-code 1 --python film/build.py -- --study matchcut --out $out
-& $blender --background --factory-startup --python-exit-code 1 --python film/build.py -- --study matchcut --out $out --portrait
+$model = Read-Host 'Local path to eurasian robin_free.fbx'
+& $blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python film/build.py -- --study robin --model "$model" --out "$out"
+if ($LASTEXITCODE) { throw 'Check the wide project before continuing' }
+& $blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python film/build.py -- --study robin --model "$model" --out "$out" --portrait
+if ($LASTEXITCODE) { throw 'Check the portrait project' }
 ```
 
-Use `capture`, `impact`, `matchcut` or `ink` after `--study`. The first command makes a 1920 × 1080 project. The second makes a separate 1080 × 1920 project with the suffix `-portrait`. The portrait camera changes position, roll, lens and aim during the same action. Both use native geometry and Cycles. The phone display uses the original keyed bird under a second transform at the camera cut. It is an illustrated interpretation. No camera footage, network connection or application login is involved.
+For an earlier blue tit edit, use `capture`, `impact`, `matchcut` or `ink` after `--study` and omit `--model "$model"`. The first command makes a 1920 × 1080 project. The second makes a separate 1080 × 1920 project with the suffix `-portrait`. The portrait camera changes position, roll, lens and aim during the same action. Both use native geometry and Cycles. The illustrated phone display uses the original keyed bird under a second transform at the camera cut. No camera footage, network connection or application login is involved.
 
 To bake editable type, add `--lyrics PATH` to the build command, passing a local JSON array of timed words. Each row has `text`, `startMs` and `endMs` relative to the eight-second clip. Omit the option for review sheets. Keep captions, captioned projects and exports outside the repository. The Windows builds use local system fonts when available.
 
 ## Inspect stills
 
 ```powershell
-& $blender --background --factory-startup --python-exit-code 1 "$out/matchcut.blend" --python film/preview.py -- --frames 0 56 96 138 201 221 --width 960 --samples 6
+& $blender --background --factory-startup --disable-autoexec --python-exit-code 1 "$out/robin.blend" --python film/preview.py -- --frames 0 22 56 66 71 84 111 112 139 171 201 221 --width 960 --samples 6 --measure-bird
 ```
 
 The still renderer uses OptiX when available and falls back to CPU. It writes JPEGs beside the project. The width argument controls the longer edge in either orientation. Frame suffixes count from zero, matching `timing.py`. Add one for Blender. For each cut offset inspect both the preceding frame and the offset itself. The preview script scrubs the reopened timeline out of order and checks markers, toe contact and both ink strokes. Before saving, the camera pass projects each bird part into the frame at every offset in the landing and live shots. It widens the lens gradually within each shot to leave a 5.4% border around the silhouette.
