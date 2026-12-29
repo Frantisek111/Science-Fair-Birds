@@ -18,12 +18,17 @@ import world as w
 _SPREAD = 1.054
 
 
-def _font():
+def _font(ctx):
     # Keep the system font external even in a project with packed media.
     if bpy.data.use_autopack:
         raise ValueError("Disable automatic packing before adding local system type")
     root = Path(environ.get("WINDIR", "C:/Windows")) / "Fonts"
-    for name in ("segoeuisl.ttf", "seguisb.ttf", "segoeui.ttf", "arial.ttf"):
+    # Give the strokes crossing the pale sky more weight. Keep the same
+    # letterforms when the camera cuts from the wing to the near claw.
+    weights = ("segoeuisl.ttf", "seguisb.ttf")
+    if ctx.id in ("04", "05"):
+        weights = ("seguisb.ttf", "segoeuisl.ttf")
+    for name in (*weights, "segoeui.ttf", "arial.ttf"):
         if (root / name).is_file():
             font = bpy.data.fonts.load(str(root / name), check_existing=True)
             if font.packed_file:
@@ -32,7 +37,20 @@ def _font():
     raise FileNotFoundError("No suitable local Windows typeface for the voice")
 
 
-def _lettering(name, font):
+def _ink_strength(ctx, phrase):
+    """Choose one exposure per phrase as the darker trees give way to sky."""
+    if ctx.id == "04":
+        last = min(ctx.n - 1, phrase.stop - ctx.start - 1)
+        sky = ease("softInOut", ctx.u(last))
+    elif ctx.id == "05" and phrase.first < ctx.start:
+        # A phrase straddling this cut already reached the open sky in 04.
+        sky = 1.
+    else:
+        return 1.
+    return 2 ** (.65 * sky)
+
+
+def _lettering(name, font, strength):
     data = bpy.data.curves.new(name, "FONT")
     data.font = font
     data.align_x = data.align_y = "CENTER"
@@ -51,7 +69,9 @@ def _lettering(name, font):
     tree.nodes.clear()
     clear = tree.nodes.new("ShaderNodeBsdfTransparent")
     ink = tree.nodes.new("ShaderNodeEmission")
+    ink.label = "Warm ivory"
     ink.inputs["Color"].default_value = mat.diffuse_color
+    ink.inputs["Strength"].default_value = strength
     mix = tree.nodes.new("ShaderNodeMixShader")
     out = tree.nodes.new("ShaderNodeOutputMaterial")
     clear.location, ink.location, mix.location = (-460, 110), (-460, -80), (-230, 0)
@@ -207,7 +227,8 @@ def _place(scene, face, ctx, i, area, anchor, size, motion):
 
 
 def _section(scene, ctx, phrase, first, stop, font):
-    face, opacity = _lettering(f"Voice {ctx.id} • {first+1:04d}", font)
+    strength = _ink_strength(ctx, phrase)
+    face, opacity = _lettering(f"Voice {ctx.id} • {first+1:04d}", font, strength)
     boxes = [design.box(ctx, i) for i in range(first, stop)]
     aspect = scene.render.resolution_x / scene.render.resolution_y
     size, lines = _layout(face, phrase.words, boxes, aspect)
@@ -240,7 +261,8 @@ def _section(scene, ctx, phrase, first, stop, font):
     if phrase.stop - phrase.first > 3.5 * ctx.fps:
         flags.append("long")
     return {"first": first+1, "last": stop, "lines": lines, "review": flags,
-            "font": Path(font.filepath).name, "margin": face["min_margin"],
+            "font": Path(font.filepath).name, "ink_strength": round(strength, 3),
+            "margin": face["min_margin"],
             "ink_px": face["min_ink_px_per_line"], "blur_px": face["max_defocus_px"],
             "tightest_frame": first+1 + margins.index(min(margins)),
             "softest_frame": first+1 + blur.index(max(blur))}
@@ -267,7 +289,7 @@ def bake(ctx, path):
                     report.append({"first": first+1, "last": stop, "review": ["too_short_skipped"]})
                     continue
                 if font is None:
-                    font = _font()
+                    font = _font(ctx)
                     w.group("Voice • " + ctx.id)
                 report.append(_section(scene, ctx, phrase, first, stop, font))
     finally:
