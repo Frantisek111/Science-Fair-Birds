@@ -1,0 +1,44 @@
+[
+  {
+    "file": "docs/observations.js",
+    "find": "film: null",
+    "replace": "film: { src: \"assets/birds.webm\", en: \"assets/en.vtt\", cs: \"assets/cs.vtt\" }",
+    "why": "Publish a WebM trailer that only the private preview accepts"
+  },
+  {
+    "file": "docs/observations.js",
+    "find": "version: 1",
+    "replace": "version: 1, date: \"2028-04-04\"",
+    "why": "Expose a recording date beside the counts"
+  },
+  {
+    "file": "docs/observations.js",
+    "find": "days: []",
+    "replace": "days: [[0, 1]]",
+    "why": "Shorten a day to two hours"
+  },
+  {
+    "file": "docs/observations.js",
+    "find": "days: []",
+    "replace": "days: [[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 31]]",
+    "why": "Allow 31 visit starts in the last hour"
+  },
+  {
+    "file": "docs/observations.js",
+    "find": "photos: []",
+    "replace": "photos: [{ src: \"https://example.org/bird.jpg\", en: \"Blue tit\", cs: \"Sýkora\" }]",
+    "why": "Load a gallery image from another site"
+  },
+  {
+    "file": "docs/observations.js",
+    "find": "film: null",
+    "replace": "film: { src: \"assets/birds.mp4\", en: \"assets/en.vtt\", cs: \"https://example.org/cs.vtt\" }",
+    "why": "Fetch Czech captions from a remote server"
+  },
+  {
+    "file": "docs/observations.js",
+    "find": "photos: []",
+    "replace": "photos: [{ src: \"assets/bird.jpg\", en: \"Blue tit\", cs: \"\" }]",
+    "why": "Remove the Czech photo description"
+  }
+]
