@@ -29,7 +29,7 @@ The checker opens one local decoder at a time. It keeps a reduced copy of the vi
 
 ## Read the screening notes
 
-The `clocks` section records the encoded range, primaries, transfer and matrix under `signal`. The expected values are `tv`, `bt709`, `iec61966-2-1` and `bt709`. The sRGB transfer matches the AgX images from Blender. Inspect black levels and a bright patch of snow beside the original frame. For sound, account for any skipped encoder samples at the head before counting time. Check the original packet start times independently of waveform alignment.
+The `clocks` section records the encoded range, primaries, transfer and matrix under `signal`. The MP4 values are `tv`, `bt709`, `iec61966-2-1` and `bt709`. The sRGB transfer matches the AgX images from Blender. Only the ProRes HQ master can omit a range declaration. It must also pass the [native studio-range measurement](ASSEMBLY.md#native-finish) in `prores_range`. Inspect black levels and a bright patch of snow beside the original frame. For sound, account for any skipped encoder samples at the head before counting time. Check the original packet start times independently of waveform alignment.
 
 In the report, `preview` and `master` each compare against the native viewing MP4. Positions count from zero across the film. Add one for the [Blender edit](TIMELINE.md). A transition is flagged when the picture is at least as close to the viewing picture across the edit as it is to the corresponding picture. A quiet match cut can legitimately do this.
 

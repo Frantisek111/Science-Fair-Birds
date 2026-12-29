@@ -27,9 +27,47 @@ PLATE = ("scale=in_range=full:out_range=tv:out_color_matrix=bt709:"
 def colour(video):
     values = (video.get("color_range", "unknown"), video.get("color_primaries"),
               video.get("color_transfer"), video.get("color_space"))
-    if values != ("tv", "bt709", TRANSFER, "bt709"):
+    # QuickTime nclc has no range bit. Require pixel evidence separately.
+    implicit = (video.get("codec_name") == "prores" and video.get("pix_fmt") == WORKING
+                and video.get("profile") == "HQ" and values[0] == "unknown")
+    if (values[0] != "tv" and not implicit) or values[1:] != ("bt709", TRANSFER, "bt709"):
         raise ValueError(f"Check range, primaries, transfer and matrix: {values}")
     return values
+
+
+def studio_range(movie, source):
+    """Compare native RGB and decoded ProRes codes without normalizing the Y plane."""
+    def first(path, pixel):
+        raw = subprocess.check_output([
+            "ffmpeg", "-nostdin", "-v", "error", "-xerror", "-protocol_whitelist", "file,pipe",
+            "-i", str(path), "-map", "0:v:0", "-an", "-frames:v", "1",
+            "-pix_fmt", pixel, "-f", "rawvideo", "pipe:1"
+        ])
+        return np.frombuffer(raw, dtype="<u2")
+
+    size = edit.SIZE[0] * edit.SIZE[1]
+    # An odd stride co-prime to the width visits both column phases.
+    rgb = first(source, "rgb48le").reshape(size, 3)[::37].astype(np.float32) / 65535.
+    data = first(movie, WORKING)
+    if data.size != 2 * size:
+        raise ValueError("Check the native ProRes gate")
+    observed = data[:size:37].astype(np.float32)
+    y = .2126 * rgb[:, 0] + .7152 * rgb[:, 1] + .0722 * rgb[:, 2]
+    limited, full = 64. + 876.*y, 1023.*y
+    # The predictions nearly coincide around middle grey. Inspect pixels
+    # where they differ by at least 24 codes, leaving room for HQ and grain.
+    useful = np.abs(limited - full) >= 24
+    count = int(useful.sum())
+    if count < 1000:
+        raise ValueError("Too few light or dark pixels to distinguish the two ranges")
+    studio_error = float(np.mean(np.abs(observed - limited)[useful]))
+    full_error = float(np.mean(np.abs(observed - full)[useful]))
+    report = dict(picture=0, samples=count, studio_mae=round(studio_error, 4),
+                  full_mae=round(full_error, 4))
+    print("ProRes range, 10-bit luma", json.dumps(report), flush=True)
+    if not studio_error < min(12., .40 * full_error):
+        raise ValueError("Check ProRes studio range against the first original RGB image")
+    return report
 
 
 def graph(count, amount, pixel, *, crop=False):
@@ -101,7 +139,7 @@ def _delivery(source, amount):
         for master in (False, True):
             movie = Path(tmp)/("Check.mov" if master else "Check.mp4")
             assemble.encode([source]*n, sound, movie, master, [], amount)
-            info = assemble.audit(movie, signal, n, edit.SIZE, 0)
+            info = assemble.audit(movie, signal, n, edit.SIZE, 0, source)
             print("Decoded delivery probe", info["codec"], info["pictures"],
                   "pictures, sample offsets", [r["delta"] for r in info["audio_checks"]],
                   "range, primaries, transfer, matrix", info["signal"],
