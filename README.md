@@ -2,32 +2,53 @@
 
 **Birds by the hour** is an English and Czech science fair project about the busiest hour at one Birdfy feeder. The study is ready for its first verified observation. The cover and field guide are labelled AI illustrations. Turn the clock to change the light across the whole woodland. The report follows your device’s light or dark appearance.
 
-[Open Daybreak in English](https://frantisek111.github.io/Science-Fair-Birds/) · [Otevřít česky](https://frantisek111.github.io/Science-Fair-Birds/?lang=cs) · [Study and presentation guide](STUDY.md)
+[Open Daybreak in English](https://frantisek111.github.io/Science-Fair-Birds/) · [Otevřít česky](https://frantisek111.github.io/Science-Fair-Birds/?lang=cs) · [Study guide](STUDY.md)
 
 ![Desktop preview of Daybreak with a blue tit inside the 24-hour dial](preview.jpg)
 
-[View the mobile layout](mobile-preview.jpg)
+[View the mobile layout](mobile-preview.jpg) · [See the classroom vote](presentation-preview.jpg)
+
+## Present at the fair
+
+[Start the presentation](https://frantisek111.github.io/Science-Fair-Birds/?present=1) · [Spustit prezentaci](https://frantisek111.github.io/Science-Fair-Birds/?lang=cs&present=1)
+
+Select **Present** next to the language switch or use a link above. The four scenes work on a projector or a phone. Choose an hour on the clock first to start the vote at that hour.
+
+1. **Vote.** Take turns on one device or enter a show of hands. Cast one vote per prediction. **Undo** removes the most recent vote.
+2. **Count.** Ask the room how many visits three practice clips represent. Choose an answer to reveal where the full minute without a clip falls.
+3. **Compare.** Reveal the original 07:00 prediction and the audience vote. Move the slider to read any hour, including tied favourites.
+4. **Evidence.** Discuss what a single unusual day could do to the average. After recording full days, compare the actual hourly means. Select **Show summary** to let people see the results from a private log.
+
+Use the arrows at the bottom, select a scene, or press the left and right arrow keys. When a slider has focus, those keys adjust the hour. **Finish**, the close button and Escape end the presentation. Votes disappear when you close it and never enter the study. Only the device running the presentation collects votes. A second phone opens its own round.
 
 ## Use the exhibit
 
 Open `docs/index.html` in a current desktop browser. Keep the whole `docs` folder together. There is no build, dependency install, account, analytics service or external font request. The page also works at a GitHub Pages project subpath.
 
-- The five section links sit at the top on desktop and at the bottom on phones. **Data** opens the observation area, and **Count** opens the practice exercise.
+- On desktop, use **Observations** and **Try counting** at the top. On a phone, the same links are **Data** and **Count** at the bottom.
 - Choose **EN** or **CS**. Add `?lang=cs` to an HTTP link to open in Czech.
 - Turn the 24-hour dial, tap the hour marks or use the arrow keys to make a prediction. Noon is the starting position. The changing sky is artwork and uses no location, weather or actual sunrise data. Select **Compare predictions** to see how this compares with the student’s guess. Once records exist, the clock shows the mean visits for the selected hour. **Compare with results** highlights that hour in the chart. The dial never changes the counts.
 - Open **Try counting**. The first three practice clips make two visits. Switch on **Include a clip at 09:01** to close the gap and watch the count fall to one. The same calculation runs on a separate practice input that never reaches the study.
-- Select **Observations → Add observations** to enter real records. The project computes visit starts, mean visits per hour, ties, daily counts and a downloadable spreadsheet.
-- Use **Save private log** to keep your original timestamps on your own device. Reopen this file in a fresh tab when adding another day. Closing or refreshing the page clears local inputs.
+- In **Observations**, select **Add observations** to enter real records. Check that the days are complete and select **Calculate visits**. The report shows the hourly averages, ties and daily counts. Select an hour on the chart to see how often it led on individual days.
+- If you change a time, Daybreak keeps your edits and removes the old results from the journal, downloads and presentation. Reopen **Add observations**, confirm full days and choose **Calculate visits** again.
 - Choose **Method → Print the study** to expand the method and print the available findings.
 - Select the blue tit’s name under the clock to find it in the [illustrated field guide](https://frantisek111.github.io/Science-Fair-Birds/#gallery). Choose **Highlight marking** to find its eye stripe. Use the arrows to see each of the three birds, or tap the illustration to enlarge it.
 - Below the guide, select **From the feeder → Preview my files** to look at your own photos and clips without sending them anywhere.
 - Before sharing the device, save any private notes and use **Clear private data** to remove the open log, local results and media previews from the tab.
 
+### Continue on another day
+
+1. Select **Add observations → Save private log**. Open the downloaded `daybreak-private.txt` and check the last entry. If the file is missing, keep the tab open and copy your entries to a private text file. The browser may warn you about leaving even after a download. Refreshing or closing clears local entries.
+2. Open Daybreak in a fresh tab. Choose **Observations** on desktop or **Data** on a phone, then **Add observations → Append TXT or CSV**. Select the saved text file.
+3. Add the next complete day on a new line. Check the times against Birdfy Moments, confirm coverage and choose **Calculate visits**. Save the updated private log again.
+
 The site counts repeat visits. Neither a video count nor an AI species label gives the number of unique birds. The [study guide](STUDY.md) explains full-day coverage, quiet days, duplicate clips, hypotheses and an independent camera check.
 
 ## Official Birdfy sources
 
-The [Birdfy app guide](https://support.birdfy.com/birdfy-app/introduction-birdfyapp/) documents Moments, AI labels, a collection and summary statistics. The [FAQ](https://support.birdfy.com/faq-troubleshooting/) describes downloading videos. I could not verify a documented public API, event webhook or automatic photo feed. This independent project uses records you choose from the official app. It has no Birdfy account connection. Filenames are optional suggestions that must be checked against the app. No password, access code or device share link belongs in this project.
+The [Birdfy app guide](https://support.birdfy.com/birdfy-app/introduction-birdfyapp/) documents Moments, AI labels, a collection and summary statistics. The [FAQ](https://support.birdfy.com/faq-troubleshooting/) explains how to download videos. I could not verify a documented public API, event webhook or automatic photo feed.
+
+Daybreak reads the records you choose from the official app. It does not sign in to Birdfy. If you use filenames to suggest times, check each one against Moments. Keep passwords, access codes and device sharing links private.
 
 ## Publishing on GitHub Pages
 
@@ -48,6 +69,9 @@ The film and music are reserved for a later brief. When the original film, music
 
 ## Implementation and verification
 
-- [analysis.js](docs/analysis.js) groups bird-positive minutes and validates daily summaries. [app.js](docs/app.js) renders the bilingual exhibit and manages temporary local previews and file downloads. [styles.css](docs/styles.css) includes print and reduced-motion layouts.
-- On the approved Windows checkout run `node --test tests/analysis.test.js`. The tests use artificial inputs separate from the exhibit. Verify keyboard interaction, both languages, narrow screens, offline use, print expansion, image previews, CSV and day summaries in a browser.
+- [analysis.js](docs/analysis.js) groups minutes with bird clips and validates daily summaries.
+- [app.js](docs/app.js) displays the bilingual journal and manages local previews and downloads.
+- [presentation.js](docs/presentation.js) keeps classroom votes separate from the study.
+- [styles.css](docs/styles.css) and [presentation.css](docs/presentation.css) handle the layouts, printing and reduced motion.
+- On the approved Windows checkout run `node --test tests/analysis.test.js`. The tests use artificial inputs separate from the exhibit. The [minute grid](verify/README.md) checks all 256 combinations of eight clip minutes and compares both exports. Verify keyboard interaction, both languages, narrow screens, offline use, print expansion, image previews, CSV and day summaries in a browser.
 - [Design direction](DESIGN.md), [design tools](DESIGN-TOOLS.md) and [artwork and font credits](docs/assets/credits.md) document the visual decisions and asset sources. Typography is local Newsreader and DM Sans under their included SIL Open Font Licenses. This is a student project independent of Birdfy.

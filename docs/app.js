@@ -1,7 +1,7 @@
 'use strict';
 
 const $ = id => document.getElementById(id);
-const { analyse, summarise, csv, snapshot, interval, filenameRecord, hour } = window.Daybreak;
+const { analyse, summarise, peakHours, csv, snapshot, interval, filenameRecord, hour } = window.Daybreak;
 const exhibit = window.exhibit;
 let language = new URLSearchParams(location.search).get('lang') === 'cs' ? 'cs' : 'en';
 const t = (en, cs) => language === 'cs' ? cs : en;
@@ -10,6 +10,8 @@ const format = (n, digits = 0) => new Intl.NumberFormat(language, {
   maximumFractionDigits: digits, minimumFractionDigits: digits
 }).format(n);
 const meanLabel = n => format(n, n > 0 && n < 0.01 ? 3 : 2);
+// Use the displayed average for agreement, including numbers rounded to 1.
+const englishMeanVisits = label => Number(label) === 1 ? '1 visit' : label + ' visits';
 function node(tag, value) {
   const item = document.createElement(tag);
   if (value !== undefined) item.textContent = value;
@@ -75,11 +77,12 @@ const chapters = Array.from($('navigation').querySelectorAll('a'), link => ({
   link, section: document.getElementById(link.hash.slice(1))
 }));
 const mast = document.querySelector('.mast');
+const readingLine = () => Math.min(180, window.innerHeight * 0.32);
 let selectedChapter = '';
 let pendingFrame = false;
 function currentChapter() {
   pendingFrame = false;
-  const line = Math.min(180, window.innerHeight * 0.32);
+  const line = readingLine();
   let current = chapters[0];
   for (const chapter of chapters) {
     if (chapter.section.getBoundingClientRect().top <= line) current = chapter;
@@ -202,7 +205,7 @@ function guess() {
       t(' That hour shared the lead.', ' Tato hodina patřila k nejrušnějším.');
   }
   $('comparison').textContent = t(
-    'The hour on the dial (' + time + ') averaged ' + mean + ' visits per day.',
+    'The hour on the dial (' + time + ') averaged ' + englishMeanVisits(mean) + ' per day.',
     'V hodině na ciferníku (' + time + ') byl průměrný počet návštěv za den ' + mean + '.'
   ) + finding;
 }
@@ -213,6 +216,7 @@ function setHour(value) {
   guess();
 }
 const ring = $('ring');
+let dialGesture = null;
 function dialFromPointer(event) {
   const box = $('clock').getBoundingClientRect();
   const x = event.clientX - box.left - box.width / 2;
@@ -222,13 +226,25 @@ function dialFromPointer(event) {
   setHour(Math.round(Math.atan2(x, -y) * 12 / Math.PI));
 }
 ring.onpointerdown = event => {
-  if (!event.isPrimary || event.button !== 0) return;
+  if (!event.isPrimary || event.button !== 0 || dialGesture) return;
+  // The compatibility mousedown would move focus back off the native range.
+  event.preventDefault();
   ring.setPointerCapture(event.pointerId);
+  dialGesture = { id: event.pointerId, initial: Number($('guess').value) };
   $('guess').focus({ preventScroll: true });
   dialFromPointer(event);
 };
 ring.onpointermove = event => {
-  if (ring.hasPointerCapture(event.pointerId)) dialFromPointer(event);
+  if (dialGesture?.id === event.pointerId && ring.hasPointerCapture(event.pointerId)) dialFromPointer(event);
+};
+ring.onpointercancel = event => {
+  // Pinch zoom and other browser gestures can begin on a numbered hour.
+  if (dialGesture?.id !== event.pointerId) return;
+  setHour(dialGesture.initial);
+  dialGesture = null;
+};
+ring.onpointerup = ring.onlostpointercapture = event => {
+  if (dialGesture?.id === event.pointerId) dialGesture = null;
 };
 $('guess').oninput = guess;
 $('guess').onkeydown = event => {
@@ -248,6 +264,28 @@ $('compare').onclick = () => {
 
 let report;
 let local = false;
+function dayPattern(data, h) {
+  const days = data.rows.length;
+  const leads = data.dailyLeads[h];
+  const ties = data.sharedLeads[h];
+  if (days === 1) return t(
+    'One full day so far. I need more days to see if the pattern repeats.',
+    'Zatím mám jeden celý den. K ověření, zda se průběh opakuje, potřebuji víc dnů.'
+  );
+  if (!leads) return t(
+    'This hour didn’t lead on any of the ' + days + ' days.',
+    'Ani jednou za ' + days + (days < 5 ? ' dny' : ' dnů') + ' nebyla tato hodina nejrušnější.'
+  );
+  const summary = t(
+    'This hour led on ' + leads + ' of ' + days + ' days.',
+    'Tato hodina byla na prvním místě ' + leads + '× za ' + days + (days < 5 ? ' dny.' : ' dnů.')
+  );
+  return summary + (ties ? t(
+    ' That includes ' + ties + (ties === 1 ? ' tie.' : ' ties.'),
+    ' Z toho se o první místo dělila ' + ties + '×.'
+  ) : '');
+}
+
 function inspect() {
   if (!report?.rows.length) return;
   const h = Number($('inspect').value);
@@ -257,6 +295,7 @@ function inspect() {
   $('inspect').setAttribute('aria-valuetext', interval(h));
   $('hour-readout').value = interval(h) + '  ·  ' +
     t('Mean ' + mean + '  ·  Total visits ' + count, 'Průměr ' + mean + '  ·  Návštěvy celkem ' + count) + peak;
+  $('daily-pattern').textContent = dayPattern(report, h);
   Array.from($('bars').children).forEach((el, i) => el.classList.toggle('selected', h === i));
 }
 $('inspect').oninput = inspect;
@@ -291,21 +330,30 @@ function renderTables() {
     $('hourly').append(row);
   });
   report.rows.forEach((values, i) => {
-    const high = Math.max(...values);
-    const hours = values.flatMap((v, h) => v === high ? [hour(h)] : []);
-    const busiest = high ? (hours.length === 24 ? t('All hours', 'Všechny hodiny') : hours.join(', ')) : '—';
+    const hours = peakHours(values).map(hour);
+    const busiest = hours.length === 24 ? t('All hours', 'Všechny hodiny') : hours.join(', ') || '—';
     $('daily').append(rowOf([i + 1, format(values.reduce((a, b) => a + b, 0)), busiest]));
   });
   inspect();
 }
 function renderResults() {
   guess();
+  const days = report?.rows.length || 0;
+  $('study-coverage').textContent = days ? t(
+    'I have records for ' + days + (days === 1 ? ' full day.' : ' full days.'),
+    'Mám záznamy za ' + days + (days === 1 ? ' celý den.' : days < 5 ? ' celé dny.' : ' celých dnů.')
+  ) : t('I’ll count visits for 14 days.', 'Návštěvy budu počítat 14 dní.');
   const hasData = Boolean(report?.rows.length);
+  const pending = local && !report;
+  $('recalculate').hidden = !pending;
+  $('empty').hidden = pending;
+  $('export').disabled = !hasData;
+  $('summary').disabled = !hasData || !local;
   $('results').hidden = !hasData;
   $('planning').hidden = hasData;
   $('activity').setAttribute('aria-labelledby', hasData ? 'peak' : 'activity-title');
   if (!hasData) {
-    if (!report) $('empty').textContent = t('The published counts could not be read. You can still add a local log.', 'Zveřejněná data nelze přečíst. Můžeš vložit místní záznamy.');
+    if (!report && !local) $('empty').textContent = t('The published counts could not be read. You can still add a local log.', 'Zveřejněná data nelze přečíst. Můžeš vložit místní záznamy.');
     return;
   }
   const { visits, peaks, means, rows } = report;
@@ -324,7 +372,7 @@ function renderResults() {
     const tied = peaks.length > 1;
     const label = peaks.length === 24 ? t('All hours', 'Všechny hodiny') : peaks.map(interval).join(', ');
     $('peak').textContent = tied ? t('A tie for first', 'Shoda na prvním místě') : label;
-    const result = t('The highest average was ' + mean + ' visits in an hour.', 'Nejvyšší průměrný počet návštěv za hodinu byl ' + mean + '.');
+    const result = t('The highest average was ' + englishMeanVisits(mean) + ' in an hour.', 'Nejvyšší průměrný počet návštěv za hodinu byl ' + mean + '.');
     $('finding').textContent = (tied ? label + '. ' : '') + result + ' ' + (peak === 7 && !tied ?
       t('That matches my 07:00 prediction.', 'To odpovídá mému tipu na 07:00.') :
       peaks.includes(7) ? t('My 07:00 prediction shared the lead.', 'Můj tip na 07:00 je mezi nejrušnějšími hodinami.') :
@@ -343,10 +391,13 @@ function loadPublished() {
   renderResults();
 }
 
-// The example uses the real counting rule, isolated from the visitor's report.
-function countExample(include) {
+// Both practice views use the real rule, isolated from the visitor's report.
+function practiceCount(include) {
   const times = include ? '08:59 09:00 09:01 09:02' : '08:59 09:00 09:02';
-  const { visits, minutes } = analyse('2000-01-01 ' + times);
+  return analyse('2000-01-01 ' + times);
+}
+function countExample(include) {
+  const { visits, minutes } = practiceCount(include);
   $('fill-gap').setAttribute('aria-checked', String(include));
   $('example-strip').classList.toggle('joined', include);
   $('clip-total').textContent = t(
@@ -382,21 +433,35 @@ function clearPrivateData() {
   ))) return;
   logRevision++;
   $('records').reset();
-  changed();
+  clearErrors();
+  $('feedback').textContent = '';
   $('log').close();
   releasePreviews();
   gallery();
+  discardReport();
+  loadPublished();
+  $('open-log').focus();
+}
+function discardReport() {
+  report = null;
+  $('inspect').value = 7;
   for (const id of ['dial-result', 'peak', 'finding', 'scope', 'total', 'days', 'provisional', 'scale', 'bars', 'hourly', 'daily']) {
     $(id).replaceChildren();
   }
   $('hour-readout').value = '';
+  $('daily-pattern').textContent = '';
   $('inspect').removeAttribute('aria-valuetext');
   $('table-panel').open = $('days-panel').open = false;
-  loadPublished();
-  $('open-log').focus();
 }
 $('reset').onclick = $('clear-log').onclick = clearPrivateData;
 $('open-log').onclick = () => $('log').showModal();
+$('log').addEventListener('close', () => {
+  // A centred editor button can leave the log notice under the dock and Clock current.
+  // Put the section back in view once, then let normal scrolling track the reader.
+  if (document.activeElement === $('open-log') && $('activity').getBoundingClientRect().top > readingLine()) {
+    $('activity').scrollIntoView({ block: 'start', behavior: 'instant' });
+  }
+});
 document.querySelectorAll('.dismiss').forEach(button => {
   button.onclick = () => button.closest('dialog').close();
 });
@@ -412,22 +477,26 @@ const messages = {
   file: ['Choose a readable TXT or CSV file.', 'Vyber čitelný soubor TXT nebo CSV.'],
   check: ['Confirm that all days were complete.', 'Potvrď, že všechny dny byly úplné.']
 };
-let dirty = false;
 function clearErrors() {
   $('problem').textContent = $('coverage-problem').textContent = '';
   entries.removeAttribute('aria-invalid');
   $('complete').removeAttribute('aria-invalid');
 }
-$('complete').onchange = clearErrors;
+$('complete').onchange = () => $('complete').checked ? clearErrors() : changed();
 function changed() {
   clearErrors();
   $('feedback').textContent = '';
   $('complete').checked = false;
-  dirty = Boolean(entries.value.trim());
+  // Keep the draft and its exit warning. No previous calculation describes this edit.
+  if (local && report) {
+    discardReport();
+    renderResults();
+  }
 }
 entries.oninput = changed;
 window.addEventListener('beforeunload', event => {
-  if (dirty) {
+  // Requesting a download gives no confirmation that the browser saved a file.
+  if (local || entries.value.trim()) {
     event.preventDefault();
     event.returnValue = true;
   }
@@ -502,8 +571,11 @@ $('records').onsubmit = event => {
 $('save-log').onclick = () => {
   if (!entries.value.trim()) return fail(Error('empty'));
   download('daybreak-private.txt', entries.value, 'text/plain;charset=utf-8');
-  dirty = false;
-  $('feedback').textContent = t('Keep this private log off the public site.', 'Tento soukromý deník nepatří na veřejný web.');
+  $('feedback').textContent = t(
+    'Check your downloads for daybreak-private.txt. Until you clear this log, your browser may warn you before you leave.',
+    'Ve stažených souborech najdi daybreak-private.txt. Dokud deník nesmažeš, může tě prohlížeč při odchodu upozornit.'
+  );
+  $('feedback').scrollIntoView({ block: 'nearest', behavior: 'instant' });
 };
 
 // Media stays separate from counts, even when a file contains a readable timestamp.
@@ -542,7 +614,7 @@ function gallery() {
   } else if (publicPhotos.length) {
     status.textContent = t('Selected observations from my Birdfy feeder.', 'Vybraná pozorování z mého krmítka Birdfy.');
   } else {
-    status.textContent = t('No feeder photos have been added yet.', 'Zatím tu nejsou snímky z krmítka.');
+    status.textContent = t('I haven’t added a feeder photo yet.', 'Zatím tu nejsou snímky z krmítka.');
   }
   if (skippedMedia) status.textContent += t(
     ' Skipped ' + skippedMedia + '. Choose up to 12 JPG, PNG, WebP, MP4 or WebM files.',

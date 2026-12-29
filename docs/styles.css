@@ -206,11 +206,21 @@ nav a[aria-current]::after {
   border-radius: 2px;
   background: var(--yellow);
 }
-.language { border-radius: var(--radius-pill); padding: 3px; background: var(--pine); box-shadow: inset 0 0 0 1px var(--line-light) }
+.language { position: relative; isolation: isolate; padding-inline: 3px; border-radius: var(--radius-pill) }
+.language::before, .language button::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 3px 0;
+  border-radius: inherit;
+  background: var(--pine);
+  box-shadow: inset 0 0 0 1px var(--line-light);
+}
 .language button {
   position: relative;
+  isolation: isolate;
   min-width: 44px;
-  min-height: 32px;
+  min-height: 44px;
   padding: 4px 10px;
   border-radius: inherit;
   color: var(--sage);
@@ -218,9 +228,16 @@ nav a[aria-current]::after {
   line-height: 1.1;
   font-weight: 600;
 }
-.language button::after { content: ""; position: absolute; inset: -6px 0 }
-.language button:hover { color: var(--white); background: var(--soft) }
-.language button[aria-pressed=true] { color: var(--gold-ink); background: var(--white) }
+.language button::before { inset-block: 6px; background: transparent; box-shadow: none; transition: background-color var(--transition) }
+.language button:hover { color: var(--white) }
+.language button:hover::before { background: var(--soft) }
+.language button[aria-pressed=true] { color: var(--gold-ink) }
+.language button[aria-pressed=true]::before { background: var(--white) }
+.journal-tools, #present { display: flex; align-items: center }
+.journal-tools { gap: clamp(12px, 1.65vw, 28px) }
+#present { gap: 7px; min-height: 44px; font-size: var(--text-subhead); font-weight: 550 }
+#present .icon { width: 21px; height: 21px }
+#present:hover { color: var(--yellow) }
 
 /* A single woodland panorama sits behind both the question and the clock. */
 .hero {
@@ -383,11 +400,12 @@ h1 span { display: block }
   letter-spacing: -.04em;
   white-space: nowrap;
 }
-#guess { position: absolute; top: 50%; left: 50%; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); scroll-margin-top: 42svh }
+/* The native keyboard and screen-reader control occupies the dial. Pointer drags use the circular rim. */
+#guess { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; pointer-events: none }
 #guess:focus-visible + #clock { outline: 3px solid var(--yellow); outline-offset: 3px; border-radius: 50% }
 .prediction .actions { margin: 0 }
 #compare-short { display: none }
-#hint { color: var(--sage); font-weight: 400 }
+#hint { color: var(--sage); font-weight: 400; text-wrap: balance }
 #dial-result { color: var(--white) }
 #play { color: var(--white) }
 html:not(.js) .intro { grid-row: 1 / 3; align-self: center }
@@ -418,6 +436,15 @@ html:not(.js) .intro { grid-row: 1 / 3; align-self: center }
 }
 .pair { display: grid; grid-template-columns: minmax(0, .93fr) minmax(0, 1.07fr); gap: clamp(32px, 7vw, 124px) }
 #planning, .counting, .gallery-copy { align-items: center }
+/* The clock comparison and the exercise share a heading, an illustration and explanatory text. */
+@media screen {
+  #planning { grid-template-areas: "title figure" "copy figure" "link figure"; row-gap: 0 }
+  .counting { grid-template-areas: "title figure" "copy figure"; row-gap: 0 }
+  .prediction-heading, .counting h3 { grid-area: title; align-self: end }
+  .predictions, .example-strip { grid-area: figure }
+  .explanation { grid-area: copy; align-self: start }
+  #planning .text-link { grid-area: link; place-self: start }
+}
 .lead { font-size: clamp(1.1875rem, 1.6vw, 1.5rem); line-height: 1.45; margin-top: 20px; letter-spacing: -.025em }
 .notice, .notes p:not(.lead), dd { color: var(--label-2); font-size: var(--text-body); line-height: 1.55; margin-top: 16px }
 .text-link { margin-top: 20px; gap: 10px }
@@ -433,12 +460,29 @@ html:not(.js) .intro { grid-row: 1 / 3; align-self: center }
 .guesses a { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent-text); gap: 8px }
 .guesses a:hover { text-decoration: underline; text-underline-offset: 4px }
 .guesses dd { margin: 0; color: var(--label); font-size: clamp(1.25rem, 2.05vw, 2rem); font-weight: 600; line-height: 1.2; letter-spacing: -.035em }
-.hour-track { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); gap: 4px; align-items: end; height: 36px }
-.hour-track span { background: var(--fill-2); height: 18px; border-radius: 4px }
-.hour-track span:nth-child(6n+1) { height: 22px }
+.hour-track { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); align-items: end; height: 36px }
+.hour-track span { margin-inline: 2px; background: var(--fill-2); height: 18px; border-radius: 4px }
 .hour-track span.picked { height: 100%; background: var(--accent-text) }
 #visitor-track .picked { background: var(--yellow); box-shadow: inset 0 0 0 2px var(--gold-ink) }
-.day-axis, .axis { display: flex; justify-content: space-between; font-size: .875rem; margin-top: 10px; color: var(--label-2) }
+/* Midnight at the far end is a boundary, so it takes up no interval. */
+.day-axis, .axis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) 0;
+  font-size: .875rem;
+  margin-top: 10px;
+  color: var(--label-2);
+}
+.axis { grid-template-columns: repeat(6, minmax(0, 1fr)) 0 }
+.day-axis span, .axis span { position: relative; justify-self: start; width: max-content; transform: translateX(-50%) }
+.day-axis span::before, .axis span::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: -.3em;
+  width: 1px;
+  height: .3em;
+  background: currentColor;
+}
 #difference { margin-top: 28px; font-size: var(--text-body); font-weight: 550 }
 #comparison { margin-top: 24px; font-weight: 600 }
 .scope { margin-bottom: 20px; color: var(--label-2); font-size: var(--text-subhead); font-weight: 600 }
@@ -457,8 +501,19 @@ html:not(.js) .intro { grid-row: 1 / 3; align-self: center }
 #bars div.selected { background: var(--fill-2); box-shadow: 0 3px var(--label) }
 #bars i { width: 70%; background: var(--accent-text); border-radius: 5px 5px 0 0 }
 #bars .high i { background: var(--yellow); box-shadow: inset 0 0 0 2px var(--gold-ink) }
-#inspect { width: 100%; height: 44px; cursor: pointer; accent-color: var(--accent-text) }
+/* Keep the focus outline inside the row and clear of the thumb at either end. */
+#inspect, #show-hour {
+  width: calc(100% + 16px);
+  margin-inline: -8px;
+  padding-inline: 8px;
+  height: 44px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  accent-color: var(--accent-text);
+}
+#inspect:focus-visible, #show-hour:focus-visible { outline-offset: -4px }
 .plot output { display: block; font-size: var(--text-body); font-weight: 550; margin-top: 8px }
+#daily-pattern { margin-top: 4px; color: var(--label-2); font-size: var(--text-callout) }
 #results .actions { margin-bottom: 28px }
 #reset, #clear-log { color: var(--error) }
 details { border-bottom: 1px solid var(--separator) }
@@ -531,13 +586,30 @@ tr.high { background: var(--fill-2); color: var(--accent-text); font-weight: 650
 .minutes span:nth-child(-n+4) { position: relative; padding-top: 24px; font-size: clamp(.9375rem, 1.45vw, 1.25rem) }
 .minutes span:nth-child(-n+4)::before { content: ""; height: 1px; background: var(--line-light); position: absolute; top: 6px; inset-inline: -3px }
 .minutes span:nth-child(-n+4)::after { content: ""; width: 10px; height: 10px; background: var(--yellow); border: 1px solid var(--yellow); border-radius: 50%; position: absolute; top: 0; left: calc(50% - 6px) }
-.minutes span.gap::after { background: var(--pine); border-color: var(--sage) }
+.minutes span.gap::after {
+  background: var(--pine);
+  border-color: var(--sage);
+  transition: background-color var(--transition), border-color var(--transition);
+}
 .minutes .first-run, .minutes .second-run { border-top: 2px solid var(--yellow); padding-top: 8px }
 .minutes .first-run { grid-column: span 2 }
 .minutes .no-clip { padding-top: 10px; color: var(--sage) }
 .joined .minutes .first-run { grid-column: 1 / -1 }
 .joined .no-clip, .joined .second-run { display: none }
 .joined .minutes .gap::after { background: var(--yellow); border-color: var(--yellow) }
+/* The first run now continues through the filled minute. Only the line moves. */
+@media screen and (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .joined .minutes .first-run { position: relative; border-color: transparent }
+  .joined .minutes .first-run::before {
+    content: "";
+    position: absolute;
+    inset: -2px 0 auto;
+    border-top: 2px solid var(--yellow);
+    transform-origin: left;
+    animation: join-visits 250ms cubic-bezier(.22,.68,.26,1) both;
+  }
+  @keyframes join-visits { from { transform: scaleX(.5) } }
+}
 #fill-gap { display: flex; width: 100%; justify-content: space-between; align-items: center; gap: 12px; min-height: 48px; text-align: left; font-size: var(--text-callout); font-weight: 500 }
 .lever { order: 1; display: inline-flex; flex: none; align-items: center; height: 31px; width: 51px; padding: 2px; background: var(--soft); border-radius: 16px; box-shadow: inset 0 0 0 1px var(--sage) }
 .lever::before { content: ""; height: 27px; width: 27px; background: var(--white); border-radius: 50%; transition: transform var(--transition) }
@@ -558,8 +630,13 @@ tr.high { background: var(--fill-2); color: var(--accent-text); font-weight: 650
 [data-bird="2"] .guide { --mark-x: 72%; --mark-y: 65%; --mark-size: 12% }
 .art, .guide figcaption { grid-area: 1 / 1 }
 .art { position: relative; width: min(100%, 1880px); justify-self: center; overflow: hidden }
-.plate { position: relative; aspect-ratio: 1672 / 941; overflow: hidden }
-.plate img { width: 100%; height: 100%; display: block }
+.plate {
+  --crop: 1;
+  position: relative;
+  aspect-ratio: 1672 / calc(941 * var(--crop));
+  overflow: hidden;
+}
+.plate img { width: 100%; height: 100%; display: block; object-fit: cover; object-position: right center }
 .plate::after {
   content: "";
   position: absolute;
@@ -569,11 +646,12 @@ tr.high { background: var(--fill-2); color: var(--accent-text); font-weight: 650
 .mark {
   pointer-events: none;
   position: absolute;
-  width: var(--mark-size);
+  width: calc(var(--mark-size) * var(--crop));
   aspect-ratio: 1;
   top: var(--mark-y);
-  left: var(--mark-x);
-  translate: -50% -50%;
+  /* The image stays anchored to the right as a narrow screen crops the left. */
+  right: calc((100% - var(--mark-x)) * var(--crop));
+  translate: 50% -50%;
   border-radius: 50%;
   border: 2px solid var(--yellow);
   box-shadow: 0 0 0 1px var(--forest), 0 0 0 1900px #02110d77;
@@ -705,6 +783,8 @@ form .actions { margin: 20px 0 12px }
   .minutes { font-size: .9375rem }
 }
 @media (max-width: 68em) {
+  .toolbar { gap: 12px }
+  nav { gap: 1.5vw }
   .results-head { flex-direction: column; gap: 24px }
   .prediction .actions, .time-controls { width: min(100%, 288px) }
   #compare { width: 100% }
@@ -748,7 +828,7 @@ form .actions { margin: 20px 0 12px }
     gap: 3px;
     border-radius: 21px;
     min-height: 52px;
-    font-size: .71875rem;
+    font-size: .75rem;
     line-height: 1.2;
     overflow-wrap: anywhere;
     text-align: center;
@@ -792,15 +872,19 @@ form .actions { margin: 20px 0 12px }
   .chapter { margin-bottom: 28px; gap: 8px; font-size: var(--text-body) }
   .chapter .text-button { padding-inline: 14px; font-size: .875rem; gap: 5px }
   .stats dd { font-size: 2.25rem }
-  .counting { gap: 24px }
+  #planning { grid-template-areas: "title" "figure" "link" "copy"; gap: 16px }
+  #empty, #recalculate { margin-top: 6px; font-size: .9375rem; line-height: 1.35 }
+  #empty span + span { display: none }
+  .counting { grid-template-areas: "title" "figure" "copy"; gap: 20px; padding-top: 28px }
+  #planning .text-link, .explanation > :first-child { margin-top: 0 }
   .minutes { margin-block: 24px 16px }
-  .hour-track { gap: 2px }
+  .hour-track span { margin-inline: 1px }
   .guesses div + div { margin-top: 12px }
   .button { min-height: 48px; font-size: 1rem; padding: 12px 20px }
   .actions { gap: 8px 16px }
   th, td { padding-inline: 4px; font-size: .8125rem }
   .guide { display: block; background: var(--forest) }
-  .plate { width: 134%; margin-left: -34% }
+  .plate { --crop: 1.34 }
   .plate::after { background: linear-gradient(180deg, transparent 74%, var(--forest)) }
   #enlarge { left: 0; width: 100% }
   #enlarge .icon { top: 16px; right: var(--inset); bottom: auto }
@@ -816,6 +900,9 @@ form .actions { margin: 20px 0 12px }
   footer a:nth-last-child(2) { grid-row: 2; margin-left: 0 }
 }
 @media screen and (max-width: 34em) {
+  #activity .spread { padding-top: 24px }
+  #activity .chapter { margin-bottom: 16px }
+  #planning h2, .counting h3 { font-size: clamp(1.75rem, 8vw, 2.25rem) }
   dialog, #viewer {
     width: 100%;
     margin: auto auto 0;
@@ -827,6 +914,7 @@ form .actions { margin: 20px 0 12px }
   .file-actions { flex-direction: column }
   .file-actions button, [type=submit] { width: 100% }
   .predictions, .plot, .example-strip, .notebook { margin-inline: -4px; padding: 20px }
+  .predictions { padding: 12px 16px 16px }
   .notebook { padding-block: 0 }
   .example-strip figcaption { font-size: .875rem }
   .example-strip strong { font-size: 1.125rem }
@@ -843,19 +931,28 @@ form .actions { margin: 20px 0 12px }
   #bars i { border-radius: 3px 3px 0 0 }
   .plot output { font-size: .9375rem }
 }
+@media screen and (max-width: 24.5em) {
+  .toolbar, .journal-tools { gap: 8px }
+  #present .icon { display: none }
+}
 @media screen and (max-width: 23.125em) {
   .mast .brand { font-size: 1.125rem; gap: 6px }
+  #present { font-size: .875rem }
   .instrument { width: min(100%, max(252px, 38svh)) }
   #ticks text { font-size: 27px }
   .cover { padding-block: 12px; gap: 10px }
   .prediction { gap: 8px }
-  .guesses div { grid-template-columns: auto; gap: 4px }
+  .guesses div { gap: 4px }
   .guesses dt { min-height: 24px }
   .example-strip { padding-inline: 14px }
   .example-strip figcaption { display: grid }
   .minutes { gap: 12px 2px }
   #table-panel:lang(cs) thead th:nth-child(3) { width: 22% }
   #table-panel:lang(cs) thead th:last-child { width: 28% }
+}
+@media screen and (max-width: 21em) {
+  .mast .brand { font-size: 1rem; gap: 4px }
+  .mast .brand img { width: 24px; height: 24px }
 }
 @media screen and (max-width: 34em) and (max-height: 43.75em) {
   :root { --mast: calc(52px + env(safe-area-inset-top)) }
@@ -876,7 +973,9 @@ form .actions { margin: 20px 0 12px }
   #ticks line[opacity="0.7"] { stroke-dasharray: 7 8 }
   #hand path + path { stroke-dasharray: 18 10 }
 }
-@media screen and (min-width: 19.0625em) and (max-width: 34em) and (max-height: 39em) {
+@media screen and (min-width: 19.0625em) and (max-width: 34em) and (max-height: 39em),
+       screen and (min-width: 19.0625em) and (max-width: 21em) and (max-height: 43.75em),
+       screen and (min-width: 35em) and (max-width: 56em) and (max-height: 32em) and (orientation: landscape) {
   .cover { gap: 4px; padding-top: 4px }
   h1 { font-size: 2rem }
   :lang(cs) h1 { font-size: clamp(1.5625rem, 8vw, 2rem) }
@@ -891,13 +990,82 @@ form .actions { margin: 20px 0 12px }
   #compare-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
   #hint, #dial-result { grid-column: 1 / -1 }
 }
+/* Keep the whole clock and its controls above the dock on a sideways phone. */
+@media screen and (min-width: 35em) and (max-width: 56em) and (max-height: 32em) and (orientation: landscape) {
+  :root {
+    --gutter: 3.8vw;
+    --mast: calc(48px + env(safe-area-inset-top));
+    --dock: calc(60px + env(safe-area-inset-bottom));
+  }
+  nav { width: min(94%, 32rem); bottom: calc(4px + env(safe-area-inset-bottom)); padding: 3px }
+  nav a { min-height: 44px; flex-direction: row; gap: 5px; padding: 2px 4px }
+  nav .icon { width: 18px; height: 18px }
+  .panorama { background: radial-gradient(ellipse 66% 78% at 75% 50%, var(--horizon), var(--zenith) 48%, var(--forest) 96%) }
+  .panorama img { bottom: -16%; width: 100%; mask-image: none }
+  .panorama::after {
+    background: linear-gradient(to bottom, var(--forest), transparent 30% 65%, var(--forest)),
+      linear-gradient(to right, #061916f2, #061916d9 35%, transparent 78%);
+  }
+  .cover {
+    grid-template-columns: minmax(0, 1.08fr) minmax(0, .92fr);
+    grid-template-areas: "intro instrument" "prediction instrument";
+    gap: clamp(8px, 3svh, 18px) 3vw;
+    justify-items: start;
+    text-align: left;
+    padding-block: 4px;
+  }
+  .intro { align-self: end }
+  h1 { font-size: clamp(1.875rem, 5.85vw, 3.25rem) }
+  :lang(cs) h1 { font-size: clamp(1.625rem, 4.65vw, 2.625rem) }
+  .dek { font-size: 1rem; line-height: 1.3; margin: 8px 0 0; max-width: 35ch }
+  .instrument { width: 100% }
+  .dial { width: min(100%, max(170px, 100svh - var(--mast) - var(--dock) - 46px)); margin-inline: auto }
+  #ticks text { font-size: 32px }
+  #ticks line { stroke-dasharray: 11 10 }
+  #ticks line[opacity="0.7"] { stroke-dasharray: 7 8 }
+  #hand path + path { stroke-dasharray: 18 10 }
+  .instrument figcaption { margin-top: -6px }
+  .prediction { width: min(100%, 22rem) }
+  #hint { line-height: 1.25 }
+  #activity .spread, .counting { padding-top: 12px }
+  #activity .chapter { margin-bottom: 8px }
+  #planning, .counting {
+    grid-template-columns: minmax(0, .94fr) minmax(0, 1.06fr);
+    gap: 12px 3vw;
+    align-items: start;
+  }
+  #planning { grid-template-areas: "title figure" "link figure" "copy figure" }
+  .counting { grid-template-areas: "title figure" "copy figure" }
+  .prediction-heading, .counting h3 { align-self: start }
+  #planning h2, .counting h3 { font-size: clamp(1.625rem, 4vw, 2rem) }
+  .predictions, .example-strip { padding: 12px 14px }
+  .guesses div { gap: 2px 6px }
+  .guesses div + div, #difference { margin-top: 8px }
+  .guesses dt { min-height: 24px; font-size: .9375rem }
+  .guesses dd, .example-strip strong { font-size: 1.125rem }
+  .hour-track { height: 26px }
+  #difference, .example-strip figcaption { font-size: .9375rem }
+  .minutes { gap: 10px 2px; margin-block: 14px 8px; font-size: .8125rem }
+}
+@media screen and (min-width: 35em) and (max-width: 56em) and (max-height: 21.5em) {
+  /* Leave the interval difference above the dock, including at 568 × 320. */
+  #activity .spread { padding-top: 8px }
+  #activity .chapter { min-height: 44px; margin-bottom: 6px }
+  .predictions { padding-block: 8px }
+  .guesses div + div, .day-axis, #difference { margin-top: 4px }
+  .hour-track { height: 22px }
+  .hour-track span:not(.picked) { height: 12px }
+}
 @media screen and (max-width: 19em) {
   :root { --dock: 0px; --mast: 0px }
+  /* The wrapped header sits above the woodland at this width. */
+  .mast, .mast.scrolled { background: var(--forest) }
   .toolbar { flex-wrap: wrap; padding-block: 12px }
   nav { position: static; order: 2; translate: none; width: 100%; display: flex; flex-wrap: wrap; padding: 8px; gap: 8px; justify-content: center }
   nav a { min-width: 48px; padding-inline: 8px }
   .time-controls { grid-template-columns: auto auto; justify-content: space-evenly }
   #guess-value { grid-row: 1; grid-column: 1 / -1; white-space: normal }
+  .guesses div { grid-template-columns: auto }
   .minutes { grid-template-columns: 1fr 1fr; gap: 12px }
   .minutes span:nth-child(n+5) { display: none }
   .chapter, footer .wrap { display: flex; flex-direction: column; align-items: flex-start }
@@ -965,7 +1133,8 @@ form .actions { margin: 20px 0 12px }
   .minutes { margin: 12px 0 0; gap: 4px }
   .minutes span.gap::after { background: white }
   .stats dd { font-size: 22pt }
-  .chart { margin-top: 20px }
+  /* The 24 label extends half its width past the right edge of the bars. */
+  .chart { margin-top: 20px; padding-inline-end: 1em }
   .plot { padding: 8px 0; print-color-adjust: exact }
   #bars { border-color: var(--label); height: 120px }
   #bars::after { border-color: var(--separator) }

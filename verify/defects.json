@@ -1,0 +1,58 @@
+{
+  "state": [
+    {
+      "file": "docs/analysis.js",
+      "find": "minutes += day.times.size;",
+      "replace": "minutes += 1;",
+      "why": "Count a quiet day as a recorded minute."
+    }
+  ],
+  "transition": [
+    {
+      "file": "docs/analysis.js",
+      "find": "absolute - last >= 2",
+      "replace": "absolute - last > 2",
+      "why": "Require two missing minutes instead of one."
+    }
+  ],
+  "precondition": [
+    {
+      "file": "docs/analysis.js",
+      "find": "n > 30",
+      "replace": "n > 31",
+      "why": "Allow a physically impossible count in one hour."
+    }
+  ],
+  "postcondition": [
+    {
+      "file": "docs/analysis.js",
+      "find": "if (top.length > 1)",
+      "replace": "if (top.length > 2)",
+      "why": "Fail to count two-way ties as shared leads."
+    }
+  ],
+  "invariant": [
+    {
+      "file": "docs/analysis.js",
+      "find": "[...day.times].sort((a, b) => a - b)",
+      "replace": "[...day.times]",
+      "why": "Take minutes in input order so the same clips can change the total."
+    }
+  ],
+  "liveness": [
+    {
+      "file": "docs/analysis.js",
+      "find": "days: report.rows",
+      "replace": "days: report.rows.slice(1)",
+      "why": "Drop the first day on snapshot export."
+    }
+  ],
+  "system": [
+    {
+      "file": "docs/analysis.js",
+      "find": "report.means[i]?.toFixed(3)",
+      "replace": "report.totals[i]?.toFixed(3)",
+      "why": "Export the total in the mean column."
+    }
+  ]
+}

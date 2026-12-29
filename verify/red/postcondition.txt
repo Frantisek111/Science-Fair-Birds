@@ -1,0 +1,29 @@
+# made by 100x verify mutate
+# command: node verify/visits.mjs postcondition
+# defect: docs/analysis.js:99 edit: Fail to count two-way ties as shared leads.
+# exit: 1
+# digest: 8fcdcf487088eb3d
+FAIL  postcondition. a planted defect made the check fail at docs/analysis.js:99: edit: Fail to count two-way ties as shared leads. (exit 1)
+FAIL  postcondition mask 5. Expected values to be strictly deep-equal:
++ actual - expected
+... Skipped lines
+
+  [
+    0,
+    0,
+    0,
+    0,
+...
+    0,
+-   1,
+-   1,
+    0,
+    0,
+    0,
+    0,
+    0,
+...
+    0,
++   0,
++   0
+  ]

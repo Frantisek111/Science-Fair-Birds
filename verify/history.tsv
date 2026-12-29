@@ -1,0 +1,148 @@
+ts	id	event	commit	hash	note	result
+2026-12-29T13:15:21Z	state	add	4d1b630	48af82ec8603b18c	Each verified date has 24 integral counts between 0 and 30 and the report counts each distinct clip minute once.	unchecked
+2026-12-29T13:15:21Z	transition	add	4d1b630	48af82ec8603b18c	Adding or removing one clip minute gives exactly the starts whose preceding minute is absent across an hour or midnight.	unchecked
+2026-12-29T13:15:21Z	precondition	add	4d1b630	48af82ec8603b18c	Reject malformed timestamps, impossible dates, incomplete rows, contradictory quiet days and out-of-range snapshots.	unchecked
+2026-12-29T13:15:21Z	postcondition	add	4d1b630	48af82ec8603b18c	Every hour has the right total, mean, active days, daily wins, shared wins and peak membership.	unchecked
+2026-12-29T13:15:22Z	invariant	add	4d1b630	48af82ec8603b18c	Reordering or duplicating minutes preserves the report. A quiet day changes exposure but contributes no lead.	unchecked
+2026-12-29T13:15:22Z	liveness	add	4d1b630	48af82ec8603b18c	Each finite clip pattern in the model reaches a complete report and can be reopened through its anonymous snapshot.	unchecked
+2026-12-29T13:15:22Z	system	add	4d1b630	48af82ec8603b18c	The public snapshot and both CSV exports agree with the minute grid and expose no original log fields.	unchecked
+2026-12-29T13:18:59Z	state	run	2f9f184	48af82ec8603b18c	exit 0, 0.2 s	holds
+2026-12-29T13:18:59Z	transition	run	2f9f184	48af82ec8603b18c	exit 0, 0.2 s	holds
+2026-12-29T13:19:00Z	precondition	run	2f9f184	48af82ec8603b18c	exit 0, 0.2 s	holds
+2026-12-29T13:19:00Z	postcondition	run	2f9f184	48af82ec8603b18c	exit 0, 0.2 s	holds
+2026-12-29T13:19:00Z	invariant	run	2f9f184	48af82ec8603b18c	exit 0, 0.2 s	holds
+2026-12-29T13:19:00Z	liveness	run	2f9f184	48af82ec8603b18c	exit 0, 0.2 s	holds
+2026-12-29T13:19:00Z	system	run	2f9f184	48af82ec8603b18c	exit 0, 0.2 s	holds
+2026-12-29T13:19:01Z	state	mutate	2f9f184	48af82ec8603b18c	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/state.txt	killed 1 of 1
+2026-12-29T13:19:02Z	transition	mutate	2f9f184	48af82ec8603b18c	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/transition.txt	killed 1 of 1
+2026-12-29T13:19:03Z	precondition	mutate	2f9f184	48af82ec8603b18c	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/precondition.txt	killed 1 of 1
+2026-12-29T13:19:04Z	postcondition	mutate	2f9f184	48af82ec8603b18c	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/postcondition.txt	killed 1 of 1
+2026-12-29T13:19:04Z	invariant	mutate	2f9f184	48af82ec8603b18c	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/invariant.txt	killed 1 of 1
+2026-12-29T13:19:05Z	liveness	mutate	2f9f184	48af82ec8603b18c	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/liveness.txt	killed 1 of 1
+2026-12-29T13:19:06Z	system	mutate	2f9f184	48af82ec8603b18c	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/system.txt	killed 1 of 1
+2026-12-29T13:29:57Z	ui-state	add	f250bf3	6314eb4f9595a3c7	Each presentation opens at the chosen hour with a 24-hour scale, no votes, no undo and the first scene selected.	unchecked
+2026-12-29T13:29:57Z	ui-transition	add	f250bf3	6314eb4f9595a3c7	A tap or click selects six, arrows adjust and wrap, and a cancelled touch restores the preceding hour.	unchecked
+2026-12-29T13:29:57Z	ui-precondition	add	f250bf3	6314eb4f9595a3c7	Reject a malformed time, a conflicting quiet day or missing coverage in place while preserving the original text.	unchecked
+2026-12-29T13:29:58Z	ui-postcondition	add	f250bf3	6314eb4f9595a3c7	Undo restores the last selected time, the practice exercise highlights two starts and tied votes highlight both hours.	unchecked
+2026-12-29T13:29:58Z	ui-invariant	add	f250bf3	6314eb4f9595a3c7	Private data needs consent and the vote and example leave the anonymous report and journal hour unchanged.	unchecked
+2026-12-29T13:29:58Z	ui-liveness	add	f250bf3	6314eb4f9595a3c7	After finishing a round the presenter can reopen it, with votes cleared, study retained and consent renewed.	unchecked
+2026-12-29T13:29:58Z	ui-system	add	f250bf3	6314eb4f9595a3c7	From a saved private log, a second tab can correct one minute, recalculate and export without dates, previews or state from the other tab.	unchecked
+2026-12-29T13:31:43Z	ui-state	run	7945283	6314eb4f9595a3c7	exit 0, 2.1 s	holds
+2026-12-29T13:31:45Z	ui-transition	run	7945283	6314eb4f9595a3c7	exit 0, 2.4 s	holds
+2026-12-29T13:31:48Z	ui-precondition	run	7945283	6314eb4f9595a3c7	exit 0, 2.1 s	holds
+2026-12-29T13:31:50Z	ui-postcondition	run	7945283	6314eb4f9595a3c7	exit 0, 2 s	holds
+2026-12-29T13:31:52Z	ui-invariant	run	7945283	6314eb4f9595a3c7	exit 0, 2.8 s	holds
+2026-12-29T13:31:55Z	ui-liveness	run	7945283	6314eb4f9595a3c7	exit 0, 2.2 s	holds
+2026-12-29T13:31:58Z	ui-system	run	7945283	6314eb4f9595a3c7	exit 0, 2.9 s	holds
+2026-12-29T13:32:11Z	ui-state	mutate	7945283	6314eb4f9595a3c7	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/ui-state.txt	killed 1 of 1
+2026-12-29T13:32:16Z	ui-transition	mutate	7945283	6314eb4f9595a3c7	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/ui-transition.txt	killed 1 of 1
+2026-12-29T13:32:20Z	ui-precondition	mutate	7945283	6314eb4f9595a3c7	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/ui-precondition.txt	killed 1 of 1
+2026-12-29T13:32:25Z	ui-postcondition	mutate	7945283	6314eb4f9595a3c7	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/ui-postcondition.txt	killed 1 of 1
+2026-12-29T13:32:32Z	ui-invariant	mutate	7945283	6314eb4f9595a3c7	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/ui-invariant.txt	killed 1 of 1
+2026-12-29T13:32:38Z	ui-liveness	mutate	7945283	6314eb4f9595a3c7	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/ui-liveness.txt	killed 1 of 1
+2026-12-29T13:32:45Z	ui-system	mutate	7945283	6314eb4f9595a3c7	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/ui-system.txt	killed 1 of 1
+2026-12-29T13:55:54Z	ui-state	run	e32e874	6021d305d1a32781	exit 0, 1.8 s	holds
+2026-12-29T13:55:56Z	ui-transition	run	e32e874	6021d305d1a32781	exit 0, 1.9 s	holds
+2026-12-29T13:55:58Z	ui-precondition	run	e32e874	6021d305d1a32781	exit 0, 1.7 s	holds
+2026-12-29T13:56:00Z	ui-postcondition	run	e32e874	6021d305d1a32781	exit 0, 1.7 s	holds
+2026-12-29T13:56:02Z	ui-invariant	run	e32e874	6021d305d1a32781	exit 0, 2 s	holds
+2026-12-29T13:56:04Z	ui-liveness	run	e32e874	6021d305d1a32781	exit 0, 1.7 s	holds
+2026-12-29T13:56:06Z	ui-system	run	e32e874	6021d305d1a32781	exit 0, 2.6 s	holds
+2026-12-29T13:56:18Z	ui-state	mutate	e32e874	6021d305d1a32781	killed 2, survived 0, invalid 0. 2 planted. Report in verify/mutation/ui-state.txt	killed 2 of 2
+2026-12-29T13:56:23Z	ui-transition	mutate	e32e874	6021d305d1a32781	killed 2, survived 0, invalid 0. 2 planted. Report in verify/mutation/ui-transition.txt	killed 2 of 2
+2026-12-29T13:56:29Z	ui-precondition	mutate	e32e874	6021d305d1a32781	killed 2, survived 0, invalid 0. 2 planted. Report in verify/mutation/ui-precondition.txt	killed 2 of 2
+2026-12-29T13:56:35Z	ui-postcondition	mutate	e32e874	6021d305d1a32781	killed 2, survived 0, invalid 0. 2 planted. Report in verify/mutation/ui-postcondition.txt	killed 2 of 2
+2026-12-29T13:56:42Z	ui-invariant	mutate	e32e874	6021d305d1a32781	killed 2, survived 0, invalid 0. 2 planted. Report in verify/mutation/ui-invariant.txt	killed 2 of 2
+2026-12-29T13:56:48Z	ui-liveness	mutate	e32e874	6021d305d1a32781	killed 2, survived 0, invalid 0. 2 planted. Report in verify/mutation/ui-liveness.txt	killed 2 of 2
+2026-12-29T13:56:55Z	ui-system	mutate	e32e874	6021d305d1a32781	killed 2, survived 0, invalid 0. 2 planted. Report in verify/mutation/ui-system.txt	killed 2 of 2
+2026-12-29T13:56:55Z	ui-state	sync	e32e874	6021d305d1a32781	Reviewed ab28358, wording changed only. Same inputs, consent, actions and exports.	holds
+2026-12-29T13:56:56Z	ui-transition	sync	e32e874	6021d305d1a32781	Reviewed ab28358, wording changed only. Same inputs, consent, actions and exports.	holds
+2026-12-29T13:56:56Z	ui-precondition	sync	e32e874	6021d305d1a32781	Reviewed ab28358, wording changed only. Same inputs, consent, actions and exports.	holds
+2026-12-29T13:56:56Z	ui-postcondition	sync	e32e874	6021d305d1a32781	Reviewed ab28358, wording changed only. Same inputs, consent, actions and exports.	holds
+2026-12-29T13:56:56Z	ui-invariant	sync	e32e874	6021d305d1a32781	Reviewed ab28358, wording changed only. Same inputs, consent, actions and exports.	holds
+2026-12-29T13:56:57Z	ui-liveness	sync	e32e874	6021d305d1a32781	Reviewed ab28358, wording changed only. Same inputs, consent, actions and exports.	holds
+2026-12-29T13:56:57Z	ui-system	sync	e32e874	6021d305d1a32781	Reviewed ab28358, wording changed only. Same inputs, consent, actions and exports.	holds
+2026-12-29T14:09:03Z	ui-liveness	run	c553dbd	330c4dedaeb303b5	exit 0, 2 s	holds
+2026-12-29T14:09:06Z	ui-state	run	c553dbd	330c4dedaeb303b5	exit 0, 1.7 s	holds
+2026-12-29T14:09:08Z	ui-transition	run	c553dbd	330c4dedaeb303b5	exit 0, 1.8 s	holds
+2026-12-29T14:09:10Z	ui-precondition	run	c553dbd	330c4dedaeb303b5	exit 0, 1.8 s	holds
+2026-12-29T14:09:11Z	ui-postcondition	run	c553dbd	330c4dedaeb303b5	exit 0, 1.8 s	holds
+2026-12-29T14:09:13Z	ui-invariant	run	c553dbd	330c4dedaeb303b5	exit 0, 2.1 s	holds
+2026-12-29T14:09:16Z	ui-system	run	c553dbd	330c4dedaeb303b5	exit 0, 2.3 s	holds
+2026-12-29T14:09:27Z	ui-state	mutate	c553dbd	330c4dedaeb303b5	killed 2, survived 0, invalid 0. 2 planted. Report in verify/mutation/ui-state.txt	killed 2 of 2
+2026-12-29T14:09:32Z	ui-transition	mutate	c553dbd	330c4dedaeb303b5	killed 2, survived 0, invalid 0. 2 planted. Report in verify/mutation/ui-transition.txt	killed 2 of 2
+2026-12-29T14:09:38Z	ui-precondition	mutate	c553dbd	330c4dedaeb303b5	killed 2, survived 0, invalid 0. 2 planted. Report in verify/mutation/ui-precondition.txt	killed 2 of 2
+2026-12-29T14:09:44Z	ui-postcondition	mutate	c553dbd	330c4dedaeb303b5	killed 2, survived 0, invalid 0. 2 planted. Report in verify/mutation/ui-postcondition.txt	killed 2 of 2
+2026-12-29T14:09:50Z	ui-invariant	mutate	c553dbd	330c4dedaeb303b5	killed 2, survived 0, invalid 0. 2 planted. Report in verify/mutation/ui-invariant.txt	killed 2 of 2
+2026-12-29T14:09:57Z	ui-liveness	mutate	c553dbd	330c4dedaeb303b5	killed 2, survived 0, invalid 0. 2 planted. Report in verify/mutation/ui-liveness.txt	killed 2 of 2
+2026-12-29T14:10:04Z	ui-system	mutate	c553dbd	330c4dedaeb303b5	killed 2, survived 0, invalid 0. 2 planted. Report in verify/mutation/ui-system.txt	killed 2 of 2
+2026-12-29T14:10:05Z	ui-state	sync	c553dbd	330c4dedaeb303b5	Checked 99a597f to e4bff96 for lesson labels and singular display, same votes, exports and consent.	holds
+2026-12-29T14:10:05Z	ui-transition	sync	c553dbd	330c4dedaeb303b5	Checked 99a597f to e4bff96 for lesson labels and singular display, same votes, exports and consent.	holds
+2026-12-29T14:10:05Z	ui-precondition	sync	c553dbd	330c4dedaeb303b5	Checked 99a597f to e4bff96 for lesson labels and singular display, same votes, exports and consent.	holds
+2026-12-29T14:10:05Z	ui-postcondition	sync	c553dbd	330c4dedaeb303b5	Checked 99a597f to e4bff96 for lesson labels and singular display, same votes, exports and consent.	holds
+2026-12-29T14:10:06Z	ui-invariant	sync	c553dbd	330c4dedaeb303b5	Checked 99a597f to e4bff96 for lesson labels and singular display, same votes, exports and consent.	holds
+2026-12-29T14:10:06Z	ui-liveness	sync	c553dbd	330c4dedaeb303b5	Checked 99a597f to e4bff96 for lesson labels and singular display, same votes, exports and consent.	holds
+2026-12-29T14:10:06Z	ui-system	sync	c553dbd	330c4dedaeb303b5	Checked 99a597f to e4bff96 for lesson labels and singular display, same votes, exports and consent.	holds
+2026-12-29T14:24:19Z	ui-system	run	75c74ec	33bbd0f7f401b3b8	exit 0, 2.5 s	holds
+2026-12-29T14:24:21Z	ui-state	run	75c74ec	33bbd0f7f401b3b8	exit 0, 1.4 s	holds
+2026-12-29T14:24:23Z	ui-transition	run	75c74ec	33bbd0f7f401b3b8	exit 0, 2 s	holds
+2026-12-29T14:24:25Z	ui-precondition	run	75c74ec	33bbd0f7f401b3b8	exit 0, 2 s	holds
+2026-12-29T14:24:27Z	ui-postcondition	run	75c74ec	33bbd0f7f401b3b8	exit 0, 1.7 s	holds
+2026-12-29T14:24:29Z	ui-invariant	run	75c74ec	33bbd0f7f401b3b8	exit 0, 2.1 s	holds
+2026-12-29T14:24:31Z	ui-liveness	run	75c74ec	33bbd0f7f401b3b8	exit 0, 1.9 s	holds
+2026-12-29T14:24:44Z	ui-state	mutate	75c74ec	33bbd0f7f401b3b8	killed 2, survived 0, invalid 0. 2 planted. Report in verify/mutation/ui-state.txt	killed 2 of 2
+2026-12-29T14:24:49Z	ui-transition	mutate	75c74ec	33bbd0f7f401b3b8	killed 2, survived 0, invalid 0. 2 planted. Report in verify/mutation/ui-transition.txt	killed 2 of 2
+2026-12-29T14:24:55Z	ui-precondition	mutate	75c74ec	33bbd0f7f401b3b8	killed 2, survived 0, invalid 0. 2 planted. Report in verify/mutation/ui-precondition.txt	killed 2 of 2
+2026-12-29T14:25:01Z	ui-postcondition	mutate	75c74ec	33bbd0f7f401b3b8	killed 2, survived 0, invalid 0. 2 planted. Report in verify/mutation/ui-postcondition.txt	killed 2 of 2
+2026-12-29T14:25:07Z	ui-invariant	mutate	75c74ec	33bbd0f7f401b3b8	killed 2, survived 0, invalid 0. 2 planted. Report in verify/mutation/ui-invariant.txt	killed 2 of 2
+2026-12-29T14:25:13Z	ui-liveness	mutate	75c74ec	33bbd0f7f401b3b8	killed 2, survived 0, invalid 0. 2 planted. Report in verify/mutation/ui-liveness.txt	killed 2 of 2
+2026-12-29T14:25:22Z	ui-system	mutate	75c74ec	33bbd0f7f401b3b8	killed 3, survived 0, invalid 0. 3 planted. Report in verify/mutation/ui-system.txt	killed 3 of 3
+2026-12-29T14:25:23Z	ui-state	sync	75c74ec	33bbd0f7f401b3b8	Reviewed 0dddadc and 9cc67e1, private log retains exit warning after download requests. Seven UI journeys rechecked.	holds
+2026-12-29T14:25:23Z	ui-transition	sync	75c74ec	33bbd0f7f401b3b8	Reviewed 0dddadc and 9cc67e1, private log retains exit warning after download requests. Seven UI journeys rechecked.	holds
+2026-12-29T14:25:23Z	ui-precondition	sync	75c74ec	33bbd0f7f401b3b8	Reviewed 0dddadc and 9cc67e1, private log retains exit warning after download requests. Seven UI journeys rechecked.	holds
+2026-12-29T14:25:23Z	ui-postcondition	sync	75c74ec	33bbd0f7f401b3b8	Reviewed 0dddadc and 9cc67e1, private log retains exit warning after download requests. Seven UI journeys rechecked.	holds
+2026-12-29T14:25:23Z	ui-invariant	sync	75c74ec	33bbd0f7f401b3b8	Reviewed 0dddadc and 9cc67e1, private log retains exit warning after download requests. Seven UI journeys rechecked.	holds
+2026-12-29T14:25:24Z	ui-liveness	sync	75c74ec	33bbd0f7f401b3b8	Reviewed 0dddadc and 9cc67e1, private log retains exit warning after download requests. Seven UI journeys rechecked.	holds
+2026-12-29T14:25:24Z	ui-system	sync	75c74ec	33bbd0f7f401b3b8	Reviewed 0dddadc and 9cc67e1, private log retains exit warning after download requests. Seven UI journeys rechecked.	holds
+2026-12-29T14:43:05Z	ui-system	run	702fe70	d0aa279a36646b4c	exit 0, 2.7 s	holds
+2026-12-29T14:43:08Z	ui-state	run	702fe70	d0aa279a36646b4c	exit 0, 1.7 s	holds
+2026-12-29T14:43:10Z	ui-transition	run	702fe70	d0aa279a36646b4c	exit 0, 1.8 s	holds
+2026-12-29T14:43:12Z	ui-precondition	run	702fe70	d0aa279a36646b4c	exit 0, 1.7 s	holds
+2026-12-29T14:43:13Z	ui-postcondition	run	702fe70	d0aa279a36646b4c	exit 0, 1.9 s	holds
+2026-12-29T14:43:15Z	ui-invariant	run	702fe70	d0aa279a36646b4c	exit 0, 2 s	holds
+2026-12-29T14:43:18Z	ui-liveness	run	702fe70	d0aa279a36646b4c	exit 0, 2 s	holds
+2026-12-29T14:43:29Z	ui-state	mutate	702fe70	d0aa279a36646b4c	killed 2, survived 0, invalid 0. 2 planted. Report in verify/mutation/ui-state.txt	killed 2 of 2
+2026-12-29T14:43:34Z	ui-transition	mutate	702fe70	d0aa279a36646b4c	killed 2, survived 0, invalid 0. 2 planted. Report in verify/mutation/ui-transition.txt	killed 2 of 2
+2026-12-29T14:43:40Z	ui-precondition	mutate	702fe70	d0aa279a36646b4c	killed 2, survived 0, invalid 0. 2 planted. Report in verify/mutation/ui-precondition.txt	killed 2 of 2
+2026-12-29T14:43:46Z	ui-postcondition	mutate	702fe70	d0aa279a36646b4c	killed 2, survived 0, invalid 0. 2 planted. Report in verify/mutation/ui-postcondition.txt	killed 2 of 2
+2026-12-29T14:43:52Z	ui-invariant	mutate	702fe70	d0aa279a36646b4c	killed 2, survived 0, invalid 0. 2 planted. Report in verify/mutation/ui-invariant.txt	killed 2 of 2
+2026-12-29T14:43:59Z	ui-liveness	mutate	702fe70	d0aa279a36646b4c	killed 2, survived 0, invalid 0. 2 planted. Report in verify/mutation/ui-liveness.txt	killed 2 of 2
+2026-12-29T14:44:10Z	ui-system	mutate	702fe70	d0aa279a36646b4c	killed 4, survived 0, invalid 0. 4 planted. Report in verify/mutation/ui-system.txt	killed 4 of 4
+2026-12-29T14:44:11Z	ui-state	sync	702fe70	d0aa279a36646b4c	Reviewed 5bec5fb and b903134. A changed log withdraws the old calculation until coverage and totals are renewed.	holds
+2026-12-29T14:44:11Z	ui-transition	sync	702fe70	d0aa279a36646b4c	Reviewed 5bec5fb and b903134. A changed log withdraws the old calculation until coverage and totals are renewed.	holds
+2026-12-29T14:44:11Z	ui-precondition	sync	702fe70	d0aa279a36646b4c	Reviewed 5bec5fb and b903134. A changed log withdraws the old calculation until coverage and totals are renewed.	holds
+2026-12-29T14:44:11Z	ui-postcondition	sync	702fe70	d0aa279a36646b4c	Reviewed 5bec5fb and b903134. A changed log withdraws the old calculation until coverage and totals are renewed.	holds
+2026-12-29T14:44:11Z	ui-invariant	sync	702fe70	d0aa279a36646b4c	Reviewed 5bec5fb and b903134. A changed log withdraws the old calculation until coverage and totals are renewed.	holds
+2026-12-29T14:44:12Z	ui-liveness	sync	702fe70	d0aa279a36646b4c	Reviewed 5bec5fb and b903134. A changed log withdraws the old calculation until coverage and totals are renewed.	holds
+2026-12-29T14:44:12Z	ui-system	sync	702fe70	d0aa279a36646b4c	Reviewed 5bec5fb and b903134. A changed log withdraws the old calculation until coverage and totals are renewed.	holds
+2026-12-29T15:31:52Z	ui-transition	run	ec0c026	d8b2ea60485b2a74	exit 0, 5.5 s	holds
+2026-12-29T15:32:54Z	ui-state	run	ec0c026	d8b2ea60485b2a74	exit 0, 3.1 s	holds
+2026-12-29T15:32:57Z	ui-precondition	run	ec0c026	d8b2ea60485b2a74	exit 0, 2.7 s	holds
+2026-12-29T15:33:00Z	ui-postcondition	run	ec0c026	d8b2ea60485b2a74	exit 0, 2.9 s	holds
+2026-12-29T15:33:03Z	ui-invariant	run	ec0c026	d8b2ea60485b2a74	exit 0, 2.6 s	holds
+2026-12-29T15:33:06Z	ui-liveness	run	ec0c026	d8b2ea60485b2a74	exit 0, 2.5 s	holds
+2026-12-29T15:33:09Z	ui-system	run	ec0c026	d8b2ea60485b2a74	exit 0, 3.8 s	holds
+2026-12-29T15:33:32Z	ui-state	mutate	ec0c026	d8b2ea60485b2a74	killed 2, survived 0, invalid 0. 2 planted. Report in verify/mutation/ui-state.txt	killed 2 of 2
+2026-12-29T15:33:47Z	ui-transition	mutate	ec0c026	d8b2ea60485b2a74	killed 4, survived 0, invalid 0. 4 planted. Report in verify/mutation/ui-transition.txt	killed 4 of 4
+2026-12-29T15:33:54Z	ui-precondition	mutate	ec0c026	d8b2ea60485b2a74	killed 2, survived 0, invalid 0. 2 planted. Report in verify/mutation/ui-precondition.txt	killed 2 of 2
+2026-12-29T15:34:03Z	ui-postcondition	mutate	ec0c026	d8b2ea60485b2a74	killed 2, survived 0, invalid 0. 2 planted. Report in verify/mutation/ui-postcondition.txt	killed 2 of 2
+2026-12-29T15:34:12Z	ui-invariant	mutate	ec0c026	d8b2ea60485b2a74	killed 2, survived 0, invalid 0. 2 planted. Report in verify/mutation/ui-invariant.txt	killed 2 of 2
+2026-12-29T15:34:20Z	ui-liveness	mutate	ec0c026	d8b2ea60485b2a74	killed 2, survived 0, invalid 0. 2 planted. Report in verify/mutation/ui-liveness.txt	killed 2 of 2
+2026-12-29T15:34:37Z	ui-system	mutate	ec0c026	d8b2ea60485b2a74	killed 4, survived 0, invalid 0. 4 planted. Report in verify/mutation/ui-system.txt	killed 4 of 4
+2026-12-29T15:34:37Z	ui-state	sync	ec0c026	d8b2ea60485b2a74	Reviewed d6139e2 and 8aba8ee. Closing the editor restores Data and the draft notice, then scrolling tracks the visible chapter.	holds
+2026-12-29T15:34:37Z	ui-transition	sync	ec0c026	d8b2ea60485b2a74	Reviewed d6139e2 and 8aba8ee. Closing the editor restores Data and the draft notice, then scrolling tracks the visible chapter.	holds
+2026-12-29T15:34:38Z	ui-precondition	sync	ec0c026	d8b2ea60485b2a74	Reviewed d6139e2 and 8aba8ee. Closing the editor restores Data and the draft notice, then scrolling tracks the visible chapter.	holds
+2026-12-29T15:34:38Z	ui-postcondition	sync	ec0c026	d8b2ea60485b2a74	Reviewed d6139e2 and 8aba8ee. Closing the editor restores Data and the draft notice, then scrolling tracks the visible chapter.	holds
+2026-12-29T15:34:38Z	ui-invariant	sync	ec0c026	d8b2ea60485b2a74	Reviewed d6139e2 and 8aba8ee. Closing the editor restores Data and the draft notice, then scrolling tracks the visible chapter.	holds
+2026-12-29T15:34:39Z	ui-liveness	sync	ec0c026	d8b2ea60485b2a74	Reviewed d6139e2 and 8aba8ee. Closing the editor restores Data and the draft notice, then scrolling tracks the visible chapter.	holds
+2026-12-29T15:34:39Z	ui-system	sync	ec0c026	d8b2ea60485b2a74	Reviewed d6139e2 and 8aba8ee. Closing the editor restores Data and the draft notice, then scrolling tracks the visible chapter.	holds

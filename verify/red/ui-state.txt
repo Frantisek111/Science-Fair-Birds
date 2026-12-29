@@ -1,0 +1,7 @@
+# made by 100x verify mutate
+# command: node verify/controls.mjs state
+# defect: docs/presentation.js:41 edit: Shift the selected hour by one.
+# exit: 1
+# digest: 853b63630472c929
+FAIL  ui-state. a planted defect made the check fail at docs/presentation.js:41: edit: Shift the selected hour by one. (exit 1)
+FAIL  state. Expected values to be strictly equal:

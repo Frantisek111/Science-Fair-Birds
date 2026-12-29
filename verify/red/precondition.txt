@@ -1,0 +1,7 @@
+# made by 100x verify mutate
+# command: node verify/visits.mjs precondition
+# defect: docs/analysis.js:88 edit: Allow a physically impossible count in one hour.
+# exit: 1
+# digest: c2902c5c96e9bb6d
+FAIL  precondition. a planted defect made the check fail at docs/analysis.js:88: edit: Allow a physically impossible count in one hour. (exit 1)
+FAIL  precondition. Missing expected exception.

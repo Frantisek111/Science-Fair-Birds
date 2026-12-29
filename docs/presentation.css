@@ -1,0 +1,462 @@
+/* One full-window presentation. The scene can scroll independently of its controls. */
+#presentation {
+  --focus: var(--yellow);
+  --label-2: var(--sage);
+  --stage-inset: max(var(--inset), env(safe-area-inset-left), env(safe-area-inset-right));
+  color-scheme: dark;
+  color: var(--white);
+  background: var(--forest);
+  width: 100%;
+  height: 100%;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  border-radius: 0;
+  overflow: hidden;
+  padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+}
+#presentation[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
+}
+#presentation::backdrop { background: var(--forest) }
+#presentation .wrap { width: min(100% - var(--stage-inset) * 2, 1580px) }
+.show-top, .show-bottom {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  min-height: clamp(68px, 9svh, 100px);
+}
+.show-top .brand { font-size: clamp(1.125rem, 1.6vw, 1.75rem); letter-spacing: -.035em }
+.show-top .brand img { flex: none }
+.show-bottom { min-height: clamp(80px, 11svh, 120px); display: grid; grid-template-columns: 1fr auto 1fr }
+#show-back:disabled { visibility: hidden }
+#show-next { justify-self: end; background: var(--white); color: var(--gold-ink); min-height: 46px }
+#show-next:hover { background: var(--gold-light) }
+#show-position { display: flex; gap: 4px }
+#show-position button {
+  position: relative;
+  color: var(--sage);
+  font-weight: 550;
+  padding: 4px 16px 10px;
+  min-width: 44px;
+  min-height: 44px;
+}
+#show-position button::after {
+  content: "";
+  position: absolute;
+  inset: auto 2px 3px;
+  height: 3px;
+  background: var(--line-light);
+  border-radius: 3px;
+  transition: background-color var(--transition);
+}
+#show-position button:hover::after { background: var(--white) }
+#show-position button[aria-current] { color: var(--yellow) }
+#show-position button[aria-current]::after { background: currentColor }
+#show-scroll { overflow: auto; overscroll-behavior: contain }
+.show-scene {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  position: relative;
+  isolation: isolate;
+  min-height: 100%;
+}
+#show-art { position: absolute; inset: 0; z-index: -1 }
+#show-picture { position: absolute; width: 100%; height: 100%; object-fit: cover; object-position: 45% 21% }
+#show-art::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(to right, #061916f2, #061916bf 50%, transparent 59%),
+    linear-gradient(to bottom, var(--forest), transparent 16%, transparent 73%, var(--forest));
+}
+#show-credit {
+  position: absolute;
+  z-index: 1;
+  inset: auto 0 0;
+  text-align: right;
+  font-size: var(--text-subhead);
+  color: var(--sage);
+  text-shadow: 0 1px 3px var(--forest);
+}
+.landscape #show-art {
+  background: radial-gradient(circle at 70% 42%, #fff6cf 0 3.8%, transparent 4%),
+    linear-gradient(#c5b4a1, #ffe2a1 49%, var(--forest) 94%);
+  overflow: clip;
+}
+.landscape #show-picture { object-position: center 62% }
+.with-chart #show-art::after {
+  background: linear-gradient(to bottom, var(--forest), #061916cd 25% 80%, var(--forest));
+}
+#presentation .show-spread {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  padding-block: clamp(32px, 5svh, 72px);
+  align-items: center;
+}
+#presentation.with-chart .show-spread { grid-template-columns: minmax(0, .88fr) minmax(0, 1.12fr); gap: 6vw }
+.show-copy section, #show-plot { animation: scene-in 280ms cubic-bezier(.22,.68,.26,1) both }
+@keyframes scene-in { from { opacity: 0; transform: translateY(8px) } }
+#presentation .scene-name {
+  font: 520 clamp(1.375rem, 1.9vw, 2rem)/1.22 Newsreader, Georgia, serif;
+  color: var(--yellow);
+  letter-spacing: -.015em;
+  margin-bottom: clamp(12px, 2.4svh, 28px);
+}
+#presentation h2 {
+  font-size: clamp(3rem, min(6.45vw, 10.1svh), 7.5rem);
+  line-height: 1;
+  margin: 0 0 0 -.046em;
+  letter-spacing: -.055em;
+}
+#presentation h2:focus { outline: none }
+#presentation.with-chart h2 { font-size: clamp(2.875rem, min(5.85vw, 9.6svh), 6.25rem) }
+#presentation .show-lead {
+  font-size: clamp(1.25rem, min(2.04vw, 3.35svh), 2.125rem);
+  line-height: 1.36;
+  letter-spacing: -.025em;
+  color: var(--white);
+  margin-top: clamp(20px, 3.6svh, 36px);
+  max-width: 35ch;
+}
+.show-note {
+  margin-top: clamp(16px, 3svh, 32px);
+  font-size: clamp(1.0625rem, 1.48vw, 1.5rem);
+  letter-spacing: -.01em;
+}
+#presentation .text-button { color: var(--white) }
+#return-to-vote, #reveal-local { margin-top: 20px }
+.spoken {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+/* Twenty-four light samples, with one accessible range and two step buttons. */
+.vote-picker { max-width: 27rem; margin-block: clamp(28px, 5svh, 60px) 24px }
+.vote-stepper {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+#vote-time {
+  font-size: clamp(1.75rem, 3.4vw, 3rem);
+  letter-spacing: -.045em;
+  line-height: 1;
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+}
+.daylight { position: relative; margin-top: 12px }
+#daylight-ticks {
+  display: grid;
+  grid-template-columns: repeat(24, minmax(0, 1fr));
+  color: var(--sage);
+  font-size: var(--text-subhead);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  padding-block: 4px;
+}
+#daylight-ticks span { display: flex; flex-direction: column; align-items: center; gap: 6px; justify-content: start }
+#daylight-ticks span::before {
+  content: "";
+  background: var(--hour-colour);
+  width: 4px;
+  height: 30px;
+  border-radius: 4px;
+  transform: scaleY(.5);
+  transition: transform var(--transition);
+}
+#daylight-ticks span:not(:empty)::before { transform: scaleY(.75) }
+#daylight-ticks span.chosen::before {
+  width: 8px;
+  background: var(--yellow);
+  box-shadow: 0 0 0 2px var(--forest), 0 0 0 3px var(--yellow);
+  transform: none;
+}
+#vote-hour {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  height: 100%;
+  width: 100%;
+  cursor: pointer;
+}
+.daylight:has(:focus-visible) { outline: 3px solid var(--focus); outline-offset: 3px; border-radius: var(--radius-sm) }
+.ballot { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 20px }
+#cast-vote { padding-inline: 26px; font-size: 1.125rem }
+#vote-count { font-weight: 550; font-size: 1.125rem; font-variant-numeric: tabular-nums }
+#vote-count span { display: inline-block; animation: scene-in 160ms ease-out }
+#vote-scene small { margin-top: 18px; max-width: 45ch; font-size: var(--text-callout); text-wrap: balance }
+
+/* Keep the gap visible even before the viewer chooses an answer. */
+.clip-sequence, #answers { display: grid; gap: 8px; max-width: 33rem; text-align: center }
+.clip-sequence {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-block: clamp(20px, 3.5svh, 40px) 24px;
+  font-variant-numeric: tabular-nums;
+  font-size: clamp(1rem, 1.5vw, 1.375rem);
+}
+.clip-sequence span { position: relative; padding-bottom: 12px }
+.clip-sequence span::before {
+  content: "";
+  display: block;
+  background: var(--pine) url(assets/icon.svg) center / auto 58% no-repeat;
+  height: clamp(48px, 7.4svh, 84px);
+  border: 1px solid var(--line-light);
+  border-radius: var(--radius-sm);
+  margin-bottom: 6px;
+}
+.clip-sequence .blank { display: grid; grid-template-columns: minmax(0, 1fr) }
+.clip-sequence .blank::before { grid-area: 1 / 1; background: none; border: 2px dashed var(--sage) }
+.clip-sequence b {
+  grid-area: 1 / 1;
+  place-self: center;
+  margin-bottom: 6px;
+  font-size: clamp(.8125rem, 1.2vw, 1.125rem);
+  font-weight: 550;
+  color: var(--sage);
+  opacity: 0;
+  transition: opacity var(--transition);
+}
+.answered .clip-sequence b { opacity: 1 }
+.answered .clip-sequence > :is(:first-child,:last-child)::after {
+  position: absolute;
+  content: "";
+  inset: auto 0 0;
+  border-bottom: 4px solid var(--yellow);
+  border-radius: 4px;
+  transform-origin: left;
+  animation: trace-visit 210ms cubic-bezier(.22,.68,.26,1) both;
+}
+.answered .clip-sequence > :first-child::after { width: calc(200% + 8px) }
+.answered .clip-sequence > :last-child::after { animation-delay: 80ms }
+@keyframes trace-visit { from { transform: scaleX(0) } }
+#answers { grid-template-columns: repeat(3, minmax(0, 1fr)) }
+#answers button {
+  min-height: 48px;
+  padding: 8px 6px;
+  background: var(--pine);
+  font-weight: 550;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--line-light);
+}
+#answers button:hover, #answers [aria-pressed=true] { border-color: var(--white) }
+#answers small { display: none; font-size: var(--text-footnote); font-weight: 400; line-height: 1.1 }
+#answers [aria-pressed=true]:not(.solution) {
+  box-shadow: inset 0 0 0 1px var(--white);
+  padding-block: 3px;
+  line-height: 1.2;
+}
+#answers [aria-pressed=true]:not(.solution) small { display: block }
+#answers button.solution { color: var(--gold-ink); background: var(--yellow); border-color: var(--yellow) }
+#explain-answer { margin-top: 16px; max-width: 46ch; min-height: 4.5em; font-size: clamp(1rem, 1.3vw, 1.375rem) }
+
+/* Each view uses the same 24-hour scale. Values are labelled in votes or mean visits. */
+#show-plot { min-width: 0; font-variant-numeric: tabular-nums }
+#show-metric { font-size: clamp(1.25rem, 1.8vw, 2rem); font-weight: 600; letter-spacing: -.025em }
+.show-chart { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; margin-block: 36px 8px }
+#show-scale { display: flex; flex-direction: column; justify-content: space-between; line-height: 1; text-align: right; margin-block: -.5em }
+#show-bars { display: flex; height: clamp(160px, 30svh, 380px); border-block: 1px solid var(--line-light) }
+#show-bars div { flex: 1; display: flex; align-items: flex-end; justify-content: center; cursor: pointer }
+#show-bars div:hover { background: var(--pine) }
+#show-bars div.selected { background: var(--soft); box-shadow: 0 3px var(--white) }
+#show-bars i { width: 70%; background: var(--sage); border-radius: 4px 4px 0 0 }
+#show-bars .high i { background: var(--yellow) }
+#show-plot .day-axis, #show-hour { grid-column: 2 }
+#show-hour { accent-color: var(--yellow) }
+#show-reading { display: block; min-height: 4.5em; max-width: 54ch; font-size: clamp(1.0625rem, 1.4vw, 1.5rem) }
+
+@media (min-width: 64em) and (max-height: 49em) {
+  #presentation .show-spread { padding-block: 14px 28px }
+  #presentation .show-lead { margin-top: 18px }
+  .vote-picker { margin-block: 24px 12px }
+  #vote-scene small { margin-top: 12px }
+  .clip-sequence { margin-block: 16px 12px }
+  #explain-answer { margin-top: 12px }
+}
+@media (max-width: 62em) {
+  #show-position button { padding-inline: 10px }
+  #show-position { gap: 0 }
+  #presentation h2 { font-size: clamp(2.375rem, 5.9vw, 4rem) }
+  #presentation.with-chart h2 { font-size: clamp(2.25rem, 5vw, 3.25rem) }
+  #presentation .show-lead { font-size: 1.1875rem }
+  .ballot { gap: 8px 14px }
+}
+@media (max-width: 46em) and (max-aspect-ratio: 4/3), (max-aspect-ratio: 1/1) {
+  #presentation { --stage-inset: max(20px, 6vw, env(safe-area-inset-left), env(safe-area-inset-right)) }
+  .show-top { min-height: 60px }
+  .show-bottom { min-height: 72px; gap: 6px }
+  #show-position button { padding: 0 }
+  #show-position span { position: absolute; clip-path: inset(50%); height: 1px; width: 1px; overflow: hidden }
+  #show-position button::after { bottom: 20px; inset-inline: 4px; height: 4px }
+  .show-scene { display: flex; flex-direction: column; justify-content: center }
+  #presentation .show-spread, #presentation.with-chart .show-spread {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 28px;
+    max-width: 34rem;
+    padding-block: clamp(12px, 2.4svh, 28px);
+  }
+  #presentation .show-spread { margin-block: auto }
+  #show-art {
+    position: relative;
+    flex: 1 0 auto;
+    width: 100%;
+    height: min(58vw, 29svh);
+    max-height: min(76vw, 43svh);
+  }
+  #show-picture { object-position: 89% 19% }
+  #show-art::after {
+    background: linear-gradient(to bottom, var(--forest), transparent 16%, transparent 58%, var(--forest));
+  }
+  #show-credit { text-align: left; font-size: var(--text-footnote); max-width: 34rem }
+  .with-chart #show-art { position: absolute; height: 100%; max-height: none }
+  #presentation.with-chart .show-spread { padding-block: 12px 32px; gap: 20px }
+  #presentation .scene-name { font-size: 1.25rem; margin-bottom: 8px }
+  #presentation h2, #presentation.with-chart h2 { font-size: clamp(2.25rem, 10.55vw, 3.75rem); line-height: 1.04 }
+  #presentation .show-lead { margin-top: 16px; font-size: clamp(1.125rem, 3.6vw, 1.375rem); max-width: none }
+  .show-note { margin-top: 16px; font-size: var(--text-body) }
+  .vote-picker { margin-block: 20px 12px; max-width: none }
+  #vote-time { font-size: clamp(1.625rem, 7.6vw, 2.5rem) }
+  .daylight { margin-top: 8px }
+  #daylight-ticks { font-size: var(--text-footnote) }
+  #vote-scene small { margin-top: 8px; font-size: var(--text-subhead) }
+  #cast-vote { padding-inline: 20px; font-size: 1rem }
+  #vote-count { font-size: var(--text-callout) }
+  .clip-sequence { margin-block: 16px 12px }
+  .clip-sequence span::before { height: 48px }
+  #answers { font-size: var(--text-subhead) }
+  #explain-answer { margin-top: 10px; min-height: 4.5em; font-size: var(--text-callout) }
+  #show-bars { height: clamp(108px, 16svh, 240px) }
+  .show-chart { margin-block: 20px 0 }
+  #show-reading { font-size: var(--text-callout); min-height: 3em }
+}
+@media (max-width: 28em) {
+  .show-bottom { grid-template-columns: 1fr auto 1fr }
+  #show-next { width: 46px; height: 46px; min-height: 46px; padding: 0 }
+  #next-label { position: absolute; clip-path: inset(50%); height: 1px; width: 1px; overflow: hidden }
+}
+@media (max-width: 23em), (max-width: 46em) and (max-height: 44em) {
+  #presentation { --stage-inset: max(14px, env(safe-area-inset-left), env(safe-area-inset-right)) }
+  .show-top, .show-bottom { min-height: 56px }
+  .show-top .brand { font-size: 1rem }
+  #presentation h2, #presentation.with-chart h2 { font-size: clamp(1.875rem, 9.5vw, 2.375rem) }
+  #presentation .show-lead { font-size: var(--text-body); margin-top: 10px }
+  .show-note { margin-top: 12px; font-size: 1rem }
+  .vote-picker { margin-block: 14px 6px }
+  #vote-scene small { font-size: .875rem }
+  .ballot { gap: 6px 12px }
+  #cast-vote { padding-inline: 16px }
+  #answers button { padding-inline: 3px; font-size: .875rem }
+}
+/* On a short phone, keep the answer and chart reading near their controls.
+   The centre pane can still scroll for a long tie, larger fonts or browser zoom. */
+@media (max-width: 46em) and (max-height: 44em) and (orientation: portrait) {
+  #presentation .show-spread { padding-block: 8px }
+  #presentation:not(.with-chart) #show-art { height: min(50vw, 15svh) }
+  #presentation:has(#puzzle-scene:not([hidden])) #show-art { height: 9svh }
+  .clip-sequence { margin-block: 10px }
+  .clip-sequence span::before { height: 38px }
+  #explain-answer { margin-top: 8px; line-height: 1.32 }
+  #presentation.with-chart .show-spread { gap: 12px; padding-block: 6px 26px }
+  #presentation.with-chart .show-lead, .with-chart .show-note { font-size: 1rem; line-height: 1.3; margin-top: 8px }
+  #presentation.with-chart .scene-name { margin-bottom: 4px }
+  #show-bars { height: 13svh }
+  #show-metric { font-size: 1.0625rem }
+  .show-chart { margin-top: 14px }
+  #show-reading { min-height: 0; line-height: 1.3 }
+}
+@media (max-width: 19em) {
+  #show-position { display: none }
+  .show-bottom { grid-template-columns: 1fr 1fr }
+  .vote-stepper { flex-wrap: wrap }
+  #vote-time { order: -1; width: 100%; text-align: center }
+  .clip-sequence { font-size: .8125rem; gap: 4px }
+  .answered .clip-sequence > :first-child::after { width: calc(200% + 4px) }
+  #answers { grid-template-columns: 1fr }
+}
+@media (max-height: 28em) and (orientation: landscape) {
+  .show-top, .show-bottom { min-height: 48px }
+  /* The speaker should still see the vote button with a phone on its side. */
+  #presentation .show-spread { padding-block: 4px }
+  #presentation .scene-name { font-size: 1.125rem; margin-bottom: 4px }
+  #presentation h2 { font-size: clamp(1.625rem, 3.5vw, 2rem) }
+  #presentation .show-lead, .show-note { font-size: 1rem; line-height: 1.25; margin-top: 6px }
+  .vote-picker { margin-block: 8px 6px }
+  .daylight { margin-top: 2px }
+  #daylight-ticks { font-size: var(--text-footnote); line-height: 1.2; min-height: 44px }
+  #daylight-ticks span { gap: 4px }
+  #daylight-ticks span::before { height: 18px }
+  #vote-scene small { margin-top: 4px; font-size: .875rem; line-height: 1.2 }
+  #cast-vote { padding: 8px 16px; font-size: 1rem; min-height: 44px }
+  #vote-count { font-size: 1rem }
+  .ballot { gap: 4px 12px }
+  .clip-sequence { margin-block: 6px; font-size: .875rem; line-height: 1.2 }
+  .clip-sequence span { padding-bottom: 8px }
+  .clip-sequence span::before { height: 32px; margin-bottom: 4px }
+  .clip-sequence b { margin-bottom: 4px }
+  #answers button { min-height: 44px; font-size: .875rem; padding: 6px 4px }
+  #explain-answer { margin-top: 4px; min-height: 3.6em; line-height: 1.2; font-size: .9375rem }
+  #show-credit { font-size: var(--text-footnote); text-wrap: balance }
+  #presentation.with-chart .show-spread { gap: 4vw; padding-block: 8px 26px }
+  #presentation.with-chart h2 { font-size: clamp(1.75rem, 3.8vw, 2.25rem) }
+  #presentation.with-chart .show-lead, .with-chart .show-note, #show-reading { font-size: 1rem; line-height: 1.28 }
+  #presentation.with-chart .show-lead, .with-chart .show-note { margin-top: 8px }
+  #presentation.with-chart .scene-name { margin-bottom: 6px; font-size: 1.125rem }
+  #show-metric { font-size: 1.0625rem }
+  .show-chart { margin-block: 14px 0 }
+  #show-bars { height: clamp(68px, 21svh, 108px) }
+  #show-reading { min-height: 0 }
+  #show-position button { padding: 0 }
+  #show-position span { position: absolute; clip-path: inset(50%); height: 1px; width: 1px; overflow: hidden }
+  #show-position button::after { bottom: 20px; inset-inline: 4px; height: 4px }
+}
+@media (max-height: 21.5em) and (orientation: landscape) {
+  /* Leave room for a four-line reading, including ties on individual days. */
+  #presentation.with-chart .show-spread { padding-block-start: 5px }
+  #presentation.with-chart .scene-name { font-size: 1.0625rem; line-height: 1.18; margin-bottom: 4px }
+  #presentation.with-chart .show-lead, .with-chart .show-note, #show-reading { font-size: .9375rem; line-height: 1.2 }
+  #show-metric { font-size: 1rem; line-height: 1.25 }
+  .show-chart { margin-top: 12px }
+  .show-chart .day-axis { margin-top: 6px; font-size: .8125rem; line-height: 1.2 }
+  #show-bars { height: 14svh }
+}
+@media (max-height: 28em) and (min-aspect-ratio: 4/3) {
+  /* The caption stays within the picture even when the explanation scrolls. */
+  #presentation:not(.with-chart) #show-art {
+    max-height: calc(100dvh - 96px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  }
+  #presentation:not(.with-chart) #show-credit {
+    max-width: 42%;
+    left: auto;
+    right: var(--stage-inset);
+  }
+}
+@media (prefers-contrast: more), (prefers-reduced-transparency: reduce) {
+  #show-art { background: var(--forest) }
+  #show-art::after { background: linear-gradient(to right, var(--forest) 50%, transparent 65%) }
+  .with-chart #show-picture { display: none }
+  #show-credit { background: var(--forest) }
+}
+@media (forced-colors: active) {
+  #show-picture, #show-art::after { display: none }
+  #show-position button[aria-current], #answers button[aria-pressed=true] { border: 2px solid Highlight }
+  #daylight-ticks span::before, #show-bars i { background: ButtonText }
+  #daylight-ticks span.chosen::before, #show-bars .high i { background: Highlight }
+  #show-bars div.selected { outline: 1px solid Highlight }
+  .clip-sequence span::before { content: "●"; background: Canvas; border: 1px solid ButtonText }
+  .clip-sequence .blank::before { content: "—" }
+  .answered .clip-sequence .blank::before { content: "" }
+}
+@media print {
+  body:has(#presentation[open]) { overflow: visible }
+  #presentation, #presentation::backdrop { display: none !important }
+}

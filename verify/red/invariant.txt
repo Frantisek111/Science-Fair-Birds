@@ -1,0 +1,98 @@
+# made by 100x verify mutate
+# command: node verify/visits.mjs invariant
+# defect: docs/analysis.js:66 edit: Take minutes in input order so the same clips can change the total.
+# exit: 1
+# digest: 20ad8ed1cb208c5b
+FAIL  invariant. a planted defect made the check fail at docs/analysis.js:66: edit: Take minutes in input order so the same clips can change the total. (exit 1)
+FAIL  invariant mask 3. Expected values to be strictly deep-equal:
++ actual - expected
+... Skipped lines
+
+  {
+    active: [
+      0,
+      0,
+      0,
+...
+      0,
++     0,
+      1,
+      0,
+      0,
+      0,
+      0,
+...
+      0,
+-     0
+    ],
+    dailyLeads: [
+      0,
+      0,
+      0,
+...
+      0,
++     0,
+      1,
+      0,
+      0,
+      0,
+      0,
+...
+      0,
+-     0
+    ],
+    dates: [
+      '2028-02-29',
+      '2028-03-01',
+      '2028-03-02'
+...
+      0,
++     0,
+      0.3333333333333333,
+      0,
+      0,
+      0,
+      0,
+...
+      0,
+-     0
+    ],
+    minutes: 2,
+    peaks: [
++     9
+-     8
+    ],
+    rows: [
+      [
+        0,
+        0,
+...
+        0,
++       0,
+        1,
+        0,
+        0,
+        0,
+        0,
+...
+        0,
+-       0
+      ],
+      [
+        0,
+        0,
+        0,
+...
+      0,
++     0,
+      1,
+      0,
+      0,
+      0,
+      0,
+...
+      0,
+-     0
+    ],
+    visits: 1
+  }
