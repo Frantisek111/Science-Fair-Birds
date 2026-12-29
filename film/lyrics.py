@@ -97,7 +97,7 @@ def _window(obj, start, stop):
         obj.keyframe_insert(data_path="hide_viewport", frame=frame)
 
 
-def _place(scene, face, size, study, f, start, stop, portrait):
+def _place(scene, face, size, center, study, f, start, stop, portrait):
     cam = scene.camera
     origin = cam.matrix_world.translation
     rot = cam.matrix_world.to_quaternion()
@@ -109,28 +109,33 @@ def _place(scene, face, size, study, f, start, stop, portrait):
     exit_ = tween(f, stop - 5, stop, "accelExit")
     travel = (f - start) / (stop - start)
     sign = -1 if study == "ink" else 1
-    x = sign * (.036 * (travel - .5) - .04 * entry + .04 * exit_)
-    y = (.285 if portrait else .265) + .038 * (exit_ - entry)
+    x = sign * (.029 * (travel - .5) - .025 * entry + .025 * exit_)
+    y = (.332 if portrait else .345) + .012 * (exit_ - entry)
     if outside:
-        # Keep a gap behind the rail even when the lens punches in.
-        distance = cam.data.dof.focus_distance + 2.6
-        tilt = {"impact": 2.2, "matchcut": 0, "ink": -3.2}[study]
+        # Clear the rear of the taller bamboo hopper during the approach.
+        distance = cam.data.dof.focus_distance + 3.2
+        tilt = {"impact": 1.5, "matchcut": 0, "ink": -1.9}[study]
         pose = rot @ Euler((0, 0, radians(tilt))).to_quaternion()
+        width, height = .72, .177 if portrait else .163
     else:
         # Cast the optical ray to the desktop. Paper, phone and hands
         # stay in front of the letters through every change of focus.
-        y += .055
+        y = .382 + .009 * (exit_ - entry)
+        width, height = (.75, .125) if portrait else (.67, .105)
         right = rot @ Vector((1, 0, 0))
         pose = Euler((0, 0, atan2(right.y, right.x))).to_quaternion()
         ray = rot @ Vector((w*x, h*y, -1))
         if ray.z >= 0:
             raise ValueError("The desktop is outside the camera view")
         distance = (.018 - origin.z) / ray.z
-    extent = .205 if portrait else .255
-    scale = distance * min(.835 * w / size.x, extent * h / size.y)
-    face.location = origin + rot @ Vector((x*w, y*h, -1)) * distance
+    scale = distance * min(width * w / size.x, height * h / size.y)
+    scale *= 1 + .046 * entry - .045 * exit_
+    # Font alignment uses the baseline and advance widths. Centre the
+    # actual glyph bounds, including the overhang of the italic face.
+    anchor = origin + rot @ Vector((x*w, y*h, -1)) * distance
+    face.location = anchor - (pose @ center) * scale
     face.rotation_quaternion = pose
-    face.scale = (scale * (1 + .065 * entry - .045 * exit_),) * 3
+    face.scale = (scale,) * 3
     for key in ("location", "rotation_quaternion", "scale"):
         face.keyframe_insert(data_path=key, frame=f+1)
 
@@ -151,22 +156,27 @@ def bake(scene, study, caption_path):
     current = scene.frame_current
     try:
         for first, stop, words in phrases:
-            line = _line(words, portrait, study)
             # Separate objects at edits prevent a motion-blurred leap between sets.
             while first < stop:
                 index, offset, length = shot(study, first)
                 last = min(stop, first + length - offset)
+                # The close wide shot fills the frame with paper. Let the
+                # page take over cleanly instead of flashing partial glyphs.
+                if index == 3 and not portrait:
+                    break
+                line = _line(words, portrait and index < 2, study)
                 inks = (pine, ivory) if index < 2 else (ivory, pine)
                 face, edge = _lettering(collection, f"Words {first+1:03d}", line, font, inks)
                 bpy.context.view_layer.update()
                 size = face.dimensions.copy()
+                center = sum((Vector(v) for v in face.bound_box), Vector((0, 0, 0))) / 8
                 if min(size.x, size.y) <= 0:
                     raise ValueError(f"Empty type at frame {first+1}")
                 for obj in (face, edge):
                     _window(obj, first, last)
                 for f in range(first, last):
                     scene.frame_set(f+1)
-                    _place(scene, face, size, study, f, first, last, portrait)
+                    _place(scene, face, size, center, study, f, first, last, portrait)
                 first = last
     finally:
         scene.frame_set(current)
