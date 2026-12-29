@@ -7,6 +7,7 @@ import sys
 
 import bpy
 from bpy_extras.object_utils import world_to_camera_view
+from mathutils import Vector
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent/"film")]
@@ -68,9 +69,31 @@ def verify(scene, ctx, clean, rays=0, selected=None):
         feet = [scene.objects[n] for n in names["feet"]]
         wrists = [scene.objects[n] for n in names["wrists"]]
         eyes = [scene.objects[n] for n in names["eyes"]]
-        check(len(feet) == len(wrists) == len(names["eyes"]) == 2, "Incomplete great tit")
+        sockets = [scene.objects[n] for n in names["sockets"]]
+        shins = [next(child for child in foot.children if "socket_z" in child)
+                 for foot in feet]
+        check(len(feet) == len(wrists) == len(eyes) == len(sockets) == 2,
+              "Incomplete Eurasian robin")
+        rig = scene.objects[names["rig"]]
+        check(rig.type == "ARMATURE" and len(rig.data.bones) == 609, "Wrong robin armature")
+        check(rig.animation_data and rig.animation_data.nla_tracks, "Missing source motion")
+        check(scene.cycles.transparent_max_bounces >= 64, "Feather transparency too shallow")
+        check(sum(bool(image.packed_file) for image in bpy.data.images) >= 5,
+              "Check the supplied colour, feather and surface maps")
+        check(any("Nestaeric" in item.as_string() for item in bpy.data.texts),
+              "Missing source credit")
+        check(len(names["meshes"]) == 3, "Missing component of the supplied model")
+        for item in names["meshes"]:
+            skin = scene.objects[item]
+            check(skin.get("Imported robin") and
+                  any(m.type == "ARMATURE" and m.object == rig for m in skin.modifiers),
+                  f"Check skin weights for {item}")
         subjects = [item for item in root.children_recursive if item.type in {"MESH", "CURVE"}]
-        check(len(subjects) > 40 and root.animation_data, "Missing rig geometry or motion")
+        check(all(scene.objects[item] in subjects for item in names["meshes"])
+              and root.animation_data, "Missing rig geometry or motion")
+        print("Eurasian robin", len(rig.data.bones), "bones, NLA",
+              [(s.action.name, round(s.frame_start, 3), round(s.frame_end, 3))
+               for t in rig.animation_data.nla_tracks for s in t.strips])
     gaps = []
     voice = []
     if not clean:
@@ -78,7 +101,7 @@ def verify(scene, ctx, clean, rays=0, selected=None):
     elif any("voice_lines" in obj for obj in scene.objects):
         raise ValueError("Unexpected voice text in clean scene")
     translations, rotations, lenses = [], [], []
-    eye_checks, zoom = {}, []
+    eye_checks, zoom, joint_lengths, joint_errors = {}, [], [], []
     for i in range(ctx.n):
         scene.frame_set(i+1)
         cam = scene.camera
@@ -105,10 +128,23 @@ def verify(scene, ctx, clean, rays=0, selected=None):
         if ctx.id in {"04", "05"}:
             translations.append(root.matrix_world.translation.copy())
             rotations.append(wrists[0].matrix_world.to_quaternion().copy())
+            for foot, socket, shin in zip(feet, sockets, shins):
+                length = (foot.matrix_world.translation-socket.matrix_world.translation).length
+                check(math.isfinite(length) and .07 < length < .82,
+                      f"Leg length {length:.3f} at {i}")
+                joint_lengths.append(length)
+                end = shin.matrix_world @ Vector((0, 0, shin["socket_z"]))
+                error = (socket.matrix_world.translation - end).length
+                check(error < .00015, f"Shin gap {error:.6f} at {i}")
+                joint_errors.append(error)
         if ctx.id == "05" and i-ctx.contact in {-6, -2, -1, 0, 1, 2, 3, 6, 10, 12}:
             deps = bpy.context.evaluated_depsgraph_get()
-            print("Rail clearance and apron intersections", i-ctx.contact,
-                  [claw_clearance(foot, deps) for foot in feet], flush=True)
+            checks = [claw_clearance(foot, deps) for foot in feet]
+            print("Rail clearance and apron intersections", i-ctx.contact, checks, flush=True)
+            for side, (gap, apron) in enumerate(checks):
+                check(gap >= -.0001 and not apron, f"Digit intersection at {i}")
+                if i >= ctx.contact+2*side:
+                    check(gap < .0005, f"Unseated pad at {i}")
         if ctx.id == "05" and i == ctx.contact:
             point = feet[0].matrix_world.translation
             position = world_to_camera_view(scene, cam, point)
@@ -132,6 +168,8 @@ def verify(scene, ctx, clean, rays=0, selected=None):
         lift = max(q.rotation_difference(rotations[0]).angle for q in rotations)
         check(lift > .15, "Wrist is static")
         print("Unique root positions", len(keys), "wrist change", round(lift, 5))
+        print("Leg span", round(min(joint_lengths), 4), round(max(joint_lengths), 4),
+              "max socket error", round(max(joint_errors), 7))
     # Seek non-sequentially to catch stateful expressions and dependencies.
     for i in [ctx.n-1, 0, ctx.contact, ctx.n//4, *ctx.events.values()]:
         scene.frame_set(i+1)

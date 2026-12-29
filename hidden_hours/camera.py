@@ -82,10 +82,9 @@ def _flight(cam, ctx, i, a, track):
     r = a.root.matrix_world.translation.copy()
     u = ease(t, .055, .79)
     brake = ease(t, .57, 1)
-    # Come around the breast as the bird slows. From the V1 side angle the
-    # two fans projected onto one another. Keep a clear line past the bin at
-    # the end of the move while the near shoulder clears the white cheek.
-    arc = -.114 + .625*u + .142*brake
+    # Come around the orange breast as the bird slows. Keep the two fans
+    # distinct while limiting how much of the near reservoir crosses the gate.
+    arc = -.114 + .550*u + .094*brake
     radius = 15.9 - .76*u - .85*brake
     p = track[i] + V((radius*sin(arc), -radius*cos(arc),
                       3.27 - 1.79*u + 1.55*brake))
@@ -121,8 +120,17 @@ def _extent(cam, objects):
     """Measure all visible flight tips on both axes at the actual depth."""
     view = cam.matrix_basis.inverted()
     extent = 0.
+    graph = None
     for obj in objects:
         if obj.hide_render:
+            continue
+        if obj.get("Imported robin"):
+            # A feather card can point far outside its rest-pose bounds.
+            # Project the skinned mesh itself in the current evaluated pose.
+            import robin
+            if graph is None:
+                graph = bpy.context.evaluated_depsgraph_get()
+            extent = max(extent, robin.projected_extent(obj, view, ASPECT, graph))
             continue
         local = view @ obj.matrix_world
         for corner in obj.bound_box:
