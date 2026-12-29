@@ -47,6 +47,10 @@ Local offsets start at zero. Positions are fractions of the frame from the botto
 - **09, offsets 59–85.** The display, bezel and active row cross the lettering. The nearest hit is 0.76944 past focus. At x 0.08–0.42, y 0.82–0.94 the nearest sampled surface was 0.6406 beyond focus. Keep the far edge within 0.45 there.
 - **09, offsets 86–112, 131 and 142–143.** The right hand hides all 64 rays at 100–101. At 100 it reaches 1.70964 units in front of focus. Across 86–131 every one of 585 positions in x 0.06–0.94, y 0.70–0.94 was obstructed before focus at least once. Neither upper corner is safe throughout the close-up. Reframe to leave a clear band or put the lettering in front of the hand. Protect the contact and key symbol. This revision predates the separate left-thumb adjustment.
 
+### Alternative keyboard framing
+
+I also tested the rays for a quarter-frame upward lens shift without saving a camera change. Across 09/86–131 the shifted upper grid still had no consistently clear point. Even the best point had an obstruction 0.9999 units in front of focus at some time. The Enter key would fit with a minimum bottom margin of only 2.48%. At the press its bounding box would span x 0.424–0.730, y 0.044–0.296, with the fingertip at y 0.204. At 86 the fingertip would be below frame. A vertical shift alone will not solve the overlap. See `shift.log` and `key.log`.
+
 ## Continuity and display
 
 The garden focus moves from the twig to the bamboo and lens. The robin remains fully framed through the wide flight with minimum clearance 5.4%. Group 8.2 runs from 04/133–140 into 05/0–11 as one continuous 20-picture span. Median stroke luma is 231 at 04/138–140 and 05/0–1. The projected center moves about 65 check pixels left and 22 up at the cut. The near foot seats at 05/73, the other at 75, with no apron intersections at the probes. Bite offset 79 has zero midpoint gap and jaw opening 0.09465. Both hulls separate and remain visible in the wider angle through the fall.
