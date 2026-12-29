@@ -1,0 +1,7 @@
+# made by 100x verify mutate
+# command: node verify/arrival.mjs
+# defect: docs/visit.js:110 edit: Leave the flying bird at the perch from the beginning
+# exit: 1
+# digest: 8d645238d59a0679
+FAIL  arrival. a planted defect made the check fail at docs/visit.js:110: edit: Leave the flying bird at the perch from the beginning (exit 1)
+FAIL  arrival flight. The bird approaches from above and right
