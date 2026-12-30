@@ -31,7 +31,8 @@ In x 670–1290, y 60–136, columns with any value above 160 now span 837–854
 
 ### Closed lid measurements
 
-- The lid spans 185 × 280 mm, from Z 284 to 296 mm. The weather seal reaches 284 mm. The nine knuckles have 0.45 mm axial gaps and reach Z 285.09 mm. The 1.09 mm overlap of vertical bounds warrants checking the local joint before deciding on a recess. No opening motion was tested.
+- The lid spans 185 × 280 mm, from Z 284 to 296 mm. The weather seal reaches 284 mm. The nine knuckles have 0.45 mm axial gaps and reach Z 285.09 mm. No opening motion was tested.
+- Laura checked the section in [cabinet.py](cabinet.py) against those bounds. The knuckles have no cut seats. They intersect the lid and the left return/rear stock by 1.09 mm and the seal by 0.19 mm. The pin passes through solid, unbored barrels. These hidden intersections predate W04 and are independent of the snow.
 - The snow is parented to the lid. Its base reaches Z 295.640 mm, seated by 0.360 mm. Its crest is 8.957 mm above the top. The 373 basal faces total 0.01267788 m², matching the recorded upper footprint, about 24.5% of the lid and below 0.0259 m². Minimum outer setback is 1.000 mm, beyond the 0.72 mm bevel.
 - Both studies have 5,369 snow and 8,647 crust faces. Seven flattened beads straddle the top, with bases 0.0495–0.123 mm below and peaks 0.1485–0.369 mm above. Nearest cheek frost is 101.183 mm from centre, above the 99 mm minimum.
 
