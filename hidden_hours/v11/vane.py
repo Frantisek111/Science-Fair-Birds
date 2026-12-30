@@ -94,6 +94,24 @@ def material():
     return mat
 
 
+def _greater_tip(top, i, t, u, noise):
+    """Blue-grey lips meet a broken band of warm pale tips on the outer face."""
+    # Count from the wrist to the elbow. Both ends of the bar taper
+    # into blue, especially where the innermost vane turns over the back.
+    centre = sin(pi*(i-1)/8.)
+    lip = smooth(-.46, -.93, u)*smooth(.46, .74, t)
+    top = top.lerp(INK, .48-.24*lip+.063*sin(1.83*i))
+    top = top.lerp(ASH, .53*lip)
+    # The border runs obliquely down each exposed web. Locate it by
+    # shaft station so the same barbs stay pale throughout a wingbeat.
+    start = .903-.053*centre+.012*cos(2.07*i)+.013*noise
+    start += .021*u+.011*sin(2.56*i+u*5.36)
+    chalk = smooth(start, start+.036, t)
+    seam = smooth(-.85, -.994, u)*smooth(.985, .921, t)
+    strength = .674+.213*centre+.048*noise+.046*sin(i*1.95)
+    return top.lerp(CHALK, chalk*(strength-.184*seam))
+
+
 def _tone(kind, i, t, u, noise):
     edge = smooth(.855, .994, abs(u))
     leading = smooth(-.71, -.956, u)
@@ -153,10 +171,7 @@ def _tone(kind, i, t, u, noise):
     else:
         top = SLATE.lerp(ASH, .26-.17*t+.17*edge+.04*noise)
         if kind == "Greater":
-            # The white bar belongs only to these greater-covert tips.
-            top = top.lerp(INK, .433-.35*leading+.057*sin(1.83*i))
-            top = top.lerp(ASH, .49*leading*smooth(.46, .74, t))
-            top = top.lerp(CHALK, end*(.85+.058*noise+.046*sin(i*1.95)))
+            top = _greater_tip(top, i, t, u, noise)
         elif kind == "Lesser":
             top = top.lerp(MOSS, .09+.24*(1.-t))
         elif kind == "Carpal":

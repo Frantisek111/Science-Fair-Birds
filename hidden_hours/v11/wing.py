@@ -304,6 +304,9 @@ def _seated(obj, blade, root, aim, u, inverse, guide):
     seat = obj.shape_key_add(name="Flank camber", from_mix=False)
     dx = (aim-root).normalized().x
     offset = _depth(kind, u)
+    if kind == "Greater":
+        arc = .59*sin(pi*u)-.31+.142*cos(2.07*blade.i+.39*blade.phase)
+        skew = .435+.067*cos(pi*u)+.033*sin(blade.phase)
     coords = []
     for i, (x, y, z) in enumerate(blade.xyz):
         # The stored field coordinate follows a single rachis station even
@@ -328,9 +331,11 @@ def _seated(obj, blade, root, aim, u, inverse, guide):
             z1 -= (1.25-.91*u)*sweep*s
             z1, turn = _over_rump(blade, x1, z1, v, u)
         elif kind == "Greater":
-            # The last millimetres of opposed tips overlap along one
-            # shallow diagonal. Keep a little wear in that alignment.
-            x1 -= (.41*v+.083*sin(3.21*v+blade.phase))*smooth(.47, .96, t)
+            # The visible ends travel on a shallow curve. The centre
+            # reaches a little farther across the secondary shafts than
+            # either end, with small offsets between adjacent vanes.
+            wear = .065*sin(3.21*v+blade.phase)
+            x1 -= (skew*v+arc+wear)*smooth(.47, .96, t)
         # Exposed rims retain the local cambers and their small stem relief.
         # The deep part enters the leading-edge plumage instead of a gap.
         # A feather's leading margin lies over the preceding one. Prevent
@@ -341,7 +346,10 @@ def _seated(obj, blade, root, aim, u, inverse, guide):
         elif kind == "P":
             relief = .218*relief - .041*v
         elif kind == "Greater":
+            # Let the exposed lip rise near the vane that covers it.
+            # Keep the inner web tucked to retain a single broken line.
             relief = .39*relief - .054*v
+            relief += .088*smooth(-.04, -1.11, v)*smooth(.61, .87, t)
         else:
             relief *= .46
         bury = 2.83 if kind in {"Scapular", "Lesser", "Median", "Alula"} else 1.69
