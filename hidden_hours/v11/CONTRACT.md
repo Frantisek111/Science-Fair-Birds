@@ -16,7 +16,7 @@ The current working estimates are in [contract.py](contract.py). The light rolls
 | Branch | Upper grip surface at (−1.52, 0.12, 0.085), radius 0.006 at both contacts, tangent Y |
 | Workspace | Separate local set, desk z 0, user at −Y, right +X, monitor toward +Y |
 
-Laura owns the feeder, its seeds, smaller fasteners, bracket, post and roof deposits. Adam owns terrain, planting, sky environment, falling snow and branch. Keep the rail clear directly below each foot. Toby owns the great tit surface, eyes, bill, legs and animal motion. Mark owns the feather groom, wing and tail mechanisms, shot cameras, final lights, type and edit. Nora owns the anatomical hand and physical gestures. The workspace builder supplies explicit surface transforms for the phone and keys. These shared points supersede approximations from the old studies.
+Use [the product](product.py) for the rail, seed bins, mount and roof deposits and [the garden](environment.py) for the terrain, planting, sky, snow and branch. Keep the rail clear directly below each foot. [Body motion](motion.py), [plumage](feathers.py) and [landing debris](impact.py) share the touchdown clock. In the room, [hand poses](hand.py) follow [device and key targets](interaction.py). [Camera and light](cinema.py) and [physical type](lettering.py) work in the same scene.
 
 ## Blender construction
 
@@ -35,15 +35,19 @@ Use the `Study` fields in [contract.py](contract.py) and native Blender 5.1.2. T
 
 Use `edit.read` on the existing private MapV2 edit, its 48 kHz source trim at sample 800, and a timebase of 24 frames per second. V11 Blender study frames equal the zero-based absolute edit picture. `ctx.frames` is inclusive and `ctx.event("08", "tap")` is absolute. For stills, the driver may give an extra frame on either side for shutter evaluation. When the same pose is requested by itself or as part of a range, it must agree.
 
-| Study | Picture | Primary check |
-|---|---:|---|
-| garden | 100 | 28–35 mm, depth through real branches to a visible feeder |
-| product | 243 | 65–85 mm, correct roof, camera, edge joins and grain |
-| portrait | 411 | 135–200 mm, eye and feather boundaries |
-| feet | 683 | 100 mm macro, first foot loaded, second still approaching |
-| phone | 1212 | 65–85 mm, nail, skin compression and readable photo |
-| desk | 1396 | 50–70 mm, realistic hand and keys, legible observation |
-| capture | 1068 | Clean feeder viewpoint needed by both interior displays |
-| flight | 574 | Extra check on the airborne silhouette and vane separation |
+## Six photographs to review together
 
-Approve the lighting and pose on actual Windows frames. Review all six principal stills at inspection size, plus important native crops. Compare with real photographs and repair weaknesses first. The subsequent motion proof spans pictures 480 through 719 inclusive, 240 pictures or 10 seconds. Launch is 489, first contact is 682, the second is 684 and the wide recovery begins at 710. Use the existing recording and only the supplied cues. Inspect velocity continuity, shutter blur, natural grip, disturbed snow, word occlusion and level of the new landing sound. Present the six and the clip for the owner's review before committing to a full render.
+Follow the bird from the garden to the rail, then follow that visit from the alert to the saved row. These linked Windows studies come from different revisions. They show where to look in the [next matched set](STAGE.md#building-the-six-studies). All six still need review in the same light and materials as their respective scenes.
+
+| Study and picture | What the existing print shows | What to check on the new print |
+|---|---|---|
+| [Garden 100](review/fir-bank-w01-change.jpg) | The 35 mm view keeps air between the fir tips and light in both bins. In the [lower view](review/garden-w06-dawn.jpg) a stem meets the lid. | Follow the broken snow cover over forks and gaps in the [winter photographs](refs/GARDEN.md). Check the revised wood and snow edges in the [long view](FIR-BANK-W01.md) and their shadows at 35 mm. |
+| [Feeder 243](review/garden-w06-arc.jpg) | The oblique view separates roof, hinge, camera and two different seed mixes more clearly than the [frontal view](review/garden-w06-pane.jpg). A twig grazes the right overhang. | Compare the eaves, black return, grain direction and lens depth against [Birdfy's mounted feeder](refs/BAMBOO.md). Check detail in the darker left bin. |
+| [Great tit 411](review/garden-w06-eye.jpg) | The eye and white cheek read together. Parallel grooves on the shoulder and evenly spaced wing edges break the impression of soft plumage. | Compare brow, bib and feather overlap with the [adult male photographs](refs/FEATHERS.md). Recheck the [revised fringe](review/bird-w10-head.jpg) in daylight. |
+| [Feet 683](review/garden-w06-grasp.jpg) | The near pad has a contact shadow. The far pad still clears the ideal cylinder by [0.925 mm](CLEARANCE-W02.md). The toe roots look rounded and the scales smooth. | Compare rear claw curl and joint relief against the [perched bird](refs/GRIP.md) and [689](review/garden-w06-hold.jpg). Keep the two separate touchdowns. |
+| [Hand and phone 1212](review/room-w02-alert.jpg) | The alert and bird are visible. The fingertip grazes the last letter of the location and the supporting thumb web looks taut. | Check the entire label, skin, nail and grip against the [phone photographs](GESTURE.md). Judge compression separately at [1214](review/room-w02-touch.jpg), when the finger reaches the glass. |
+| [Computer 1396](review/room-w02-log.jpg) | The 56 mm view holds the released hand, keys and saved A017 row together. The wide return adds glare over the [same rows](review/room-w02-lwide.jpg). | Check the [keyboard reference](GESTURE.md), believable key depth and readable **Demonstration data**, 12 Jan, 08:59, Great tit and 17 visits. This is entry 17 of 20 fictional visits. Keep faces out of reflections. |
+
+The [clean feeder view at 1068](review/garden-w06-view.jpg) supplies the photograph for both interiors. Check the bib in shadow, the eye and the outline of the bill at full size and again in the thumbnail. Match the same verified capture and visit across both sets. The [flight study at 574](review/bird-w10-flight.jpg) isolates the wing against neutral light. Check vane separation in the actual 128 mm pass as well. These are supporting checks outside the six.
+
+Review the six Windows prints at viewing size and at native detail. Compare each with photographs, repair weaknesses and inspect the replacements before rendering motion. The [five landing cameras](ANGLES.md) cover pictures 480–719 inclusive, 240 pictures or 10 seconds. Launch is 489. The cuts are at 538, 609, 668 and 693. The nearer foot lands at 682, the farther at 684, and the 132 mm recovery starts at 693. Use the existing recording and only the supplied cues. Inspect velocity, shutter blur, grip, disturbed snow, word occlusion and landing sound. Present the six and the clip with remaining limitations and alternatives. Hold the full film for the owner's review.
