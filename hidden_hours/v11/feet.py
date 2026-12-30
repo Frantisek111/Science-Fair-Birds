@@ -87,6 +87,12 @@ def _skin(plate, tone, cell, soft, stain, mottling, *, polish, sole=1.):
     return colour, finish
 
 
+def _worn_scale(ink, finish, wear):
+    """Cooler, smoother keratin. Keep the scattering of the underlying tissue."""
+    rough, scatter, specular = finish
+    return ink.lerp(_SCALE, .098*wear), (rough-.104*wear, scatter, specular+.063*wear)
+
+
 def _shank(bird, parent, side, label, mat):
     shell, rows, weights, finish = Shell(), [], [], []
     # Long front plates give way to short, tightly stacked scales above
@@ -101,6 +107,10 @@ def _shank(bird, parent, side, label, mat):
         joint = ease(1.34, 2.12, z)*ease(5.35, 3.06, z)
         heel = ease(.026, .43, z)*ease(2.32, 1.17, z)
         wall = ease(.12, .52, z)*ease(2.68, 1.82, z)
+        spread = .31+.69*ease(3.84, 1.61, z)
+        bridge = ease(.92, 1.34, z)*ease(4.58, 3.14, z)
+        slide = .13*sin(1.26*z+side)+.12*sin(2.13*index+side)
+        bias = .32*cos(1.79*index+.7*side)
         # A slim bow under the tendon, fading to zero at both joint centres.
         bow = sin(pi*ease(2.1, 18.4, z))
         offset -= bow*(.146+.086*side)
@@ -148,6 +158,15 @@ def _shank(bird, parent, side, label, mat):
             # Small scales break up the dark seams at the flexing heel.
             contrast = 1.+(.53*relief_bias-.20)*ease(1.59, 2.61, z)*ease(9., 5., z)
             polish = _lip_polish(plate, tone, a, side+2.37*index)
+            # Two unequal paths of wear along each long shield. The offset
+            # can change between plates because both lips end at tone .28.
+            ridge = 0.
+            if shaft and plate:
+                across = side*y+slide
+                split = max((.68+bias)*exp(-((across+.36)/.24)**2),
+                            (.68-bias)*exp(-((across-.38)/.31)**2))
+                polish *= 1.-.67*shaft*(1.-split)
+                ridge = shaft*plate*ease(.34, .82, tone)*split
             pigment, surface = _skin(plate, .61+(tone-.61)*wear*contrast, tint,
                                      soft, stain, mottling, polish=polish, sole=sole)
             pigment = pigment.lerp(_FOLD, .37*shaft*trough+.28*valley+.32*webs)
@@ -158,6 +177,14 @@ def _shank(bird, parent, side, label, mat):
             inward = free*(.263-.056*side+.042*cos(.33*z))
             p = .001*Vector((offset+x*(width+relief)-.152*free,
                              y*(depth+relief)-side*inward, level+exposed*shift))
+            # Follow the tendons over the front of the joint. Break the
+            # finish over the existing small scales and leave the sole bare.
+            if bridge and x > .18:
+                front = bridge*ease(.18, .64, x)
+                across = side*p.y*1000.+.058*sin(3.3*z+side)
+                ridge = max(ridge, front*_root_wear(across, spread)*(.46+.54*cell))
+            if ridge:
+                pigment, surface = _worn_scale(pigment, surface, ridge)
             if z > 16.:
                 root = ease(16.74, 19.44, z+.28*sin(3.*a+side)-.21*x)
                 pigment = pigment.lerp(_FOLD, .76*root)
@@ -312,6 +339,14 @@ _FOLDS = ((.181, .818), (.169, .478, .823), (.158, .353, .595, .854),
           (.168, .301, .461, .654, .839))
 
 
+def _root_wear(across, fan):
+    """Outward-positive rest millimetres, centred on digits II, III and IV."""
+    medial = (across-fan*_DIGITS[1][2])/.29
+    centre = (across-fan*_DIGITS[2][2])/.26
+    lateral = (across-fan*_DIGITS[3][2])/.31
+    return max(.83*exp(-medial**2), .69*fan*exp(-centre**2), exp(-lateral**2))
+
+
 def _nail(t, a, dorsal, lateral, phase):
     """Crescent in the same polar coordinates as the toe, in millimetres."""
     fibre = a+.16*sin(a+phase)*t+.06*sin(2.*a+phase-1.6*t)
@@ -341,6 +376,7 @@ def _digit_rows(side, number):
     _, direction, root, end, sweep, claw = _DIGITS[number]
     phase = 1.85*number+1.6*side
     stain_at = .41+.175*sin(phase)
+    fade_at = _FOLDS[number][0]+(.029, -.006, .061, .019)[number]+.011*side
     courses = list(_plates(_SHIELDS[number], .0093))
     for i in range(len(courses)+44):
         u, lip, advance, tone, index = courses[min(i, len(courses)-1)]
@@ -357,6 +393,7 @@ def _digit_rows(side, number):
         tilt = .025*sin(7.5*u+phase)
         arc = 6.6*curve
         along = nail+(u-1.)*(sweep-.067)/claw
+        root_fade = ease(fade_at+.108, fade_at-.099, u)
         for j in range(_SIDES):
             a = tau*j/_SIDES
             dorsal, lateral = sin(a), cos(a)
@@ -381,9 +418,18 @@ def _digit_rows(side, number):
             stain = exp(-((u-stain_at)/.105)**2-((lateral+.4*side)/.69)**2)
             mottling = (.95+.092*sin(3.*a+19.*u+phase)+.068*sin(index*3.71+phase)*plate
                         +.055*cos(7.*a-3.1*arc)-.16*crease*(1.-plate))
+            # Match the reticula on the pad, fading the first fold's
+            # pigment separately on each toe. Keep its relief and flexion.
+            blend = root_fade*ease(-.16, .41, dorsal)*(1.-plate)
+            tint = cell+.72*blend*(.48-cell)
+            mottling += .11*blend*crease
             polish = _lip_polish(plate, tone, a, phase+2.37*index)
-            ink, finish = _skin(plate, .61+(tone-.61)*edge, cell, soft,
+            ink, finish = _skin(plate, .61+(tone-.61)*edge, tint, soft,
                                 stain, mottling, polish=polish)
+            if direction > 0 and root_fade and dorsal > 0.:
+                across = root+side*half+.051*sin(17.*u+phase)
+                ridge = root_fade*ease(0., .67, dorsal)*_root_wear(across, 1.)
+                ink, finish = _worn_scale(ink, finish, ridge*(.46+.54*cell))
 
             # The nail bed sweeps further down one wall than the other.
             # Let colour show through the thin sheath before the section
