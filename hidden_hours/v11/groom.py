@@ -134,32 +134,46 @@ def _cluster(patch, out, rng, x, a, definition):
     mantle = smooth(.001, .011, p.z)*(1.-cap)
     throat = smooth(.005, -.008, p.z)*smooth(.002, .018, x)
     leg = exp(-((x+.005)/.010)**2)*smooth(-.009, -.016, p.z)
-    cheek = smooth(.006, .011, p.z)*cap*(1.-smooth(.016, .022, p.z))
+    cheek = smooth(.0056, .0093, p.z)*cap*(1.-smooth(.0154, .019, p.z))
+    cheek *= smooth(.31, .82, abs(sin(a)))
+    # Soft groups divide around the ear and sweep back from the bill.
+    # At the lower margin their direction turns up into the white patch.
+    ear = smooth(.0076, .0154, p.z)
+    clump = sin(1020.*x+14.*a+.67*cos(810.*x-11.*a))
+    curl = sin(1691.*x-27.*a+.54*clump)
     # Local guide fields turn smoothly over the brow, through the ear
     # coverts and around the breast, never straight down all over the body.
-    corridor = sin(a)*(.19 + .52*cheek + .32*throat - .23*mantle)
+    corridor = sin(a)*(.19 + (.62*ear-.47)*cheek + .32*throat - .23*mantle)
     corridor += .19*sin(360.*x + 4.*a + .41*sin(11*a))
     corridor += .095*sin(565.*x - 7.*a) + .21*sin(2.*a)
-    lean = corridor + rng.uniform(-.13, .13)
+    corridor += (.105*clump+.088*curl)*(1.+.44*cheek)
+    lean = corridor + rng.uniform(-.182, .182)
     # Visible tips only. The downy portion lies inside the coat envelope.
-    step = rng.uniform(.00185, .0043)*(1.-.55*cap-.10*cheek+.27*leg)
+    step = rng.uniform(.00171, .00432)*(1.-.544*cap+.038*cheek+.27*leg)
     step = min(x+.0351, step)
     if step < .00029:
         return
     radius = max(.0048, abs(p.y), .54*abs(p.z), .014-.24*abs(x))
     drift = lean*step/radius
-    m, mn, mt, mid_colour, mw = patch.get(x-step*.53, a+.45*drift)
+    bow = (.074*clump-.061*curl)*step/radius
+    m, mn, mt, mid_colour, mw = patch.get(x-step*.53, a+.45*drift+bow)
     e, en, et, _, ew = patch.get(x-step, a+drift)
     if x > .016 and not _orbit_clear((p, m, e), patch.b.eyes[0], .00024):
         return
-    height = rng.uniform(.00019, .00061)*(1.-.43*cap+.46*leg)
+    height = rng.uniform(.000171, .000626)*(1.-.39*cap+.46*leg+.14*clump)
     tuft_width = rng.uniform(.00018, .00047)*(1.-.47*cap)
     wave = .046*sin(1040.*x + 21.*a + .31*sin(24*a)) + .031*cos(8.*a-669.*x)
-    shade = rng.uniform(.92, 1.10)+wave
+    shade = rng.uniform(.86, 1.16)+wave+.084*clump+.057*curl
     # A whole clump follows one marking. Pull the transition beneath the
     # tips so a few stray chalk barbs overlap the ink of the cheek margin.
     base = pigment.lerp(mid_colour, .76)*shade
     dark = smooth(.092, .019, max(base))
+    # Cool keratin can catch a grazing reflection over the cap. Keep the
+    # black throat, yellow breast and eye rim as separate landmarks.
+    crown = dark*cap*smooth(.0135, .020, p.z)
+    base.x *= 1.+.072*crown
+    base.y *= 1.+.122*crown
+    base.z *= 1.+.207*crown
     rough = min(.85, max(.36, .708 - .237*dark + rng.uniform(-.073, .059)))
     wt = (neck, mw, ew)
     # Broad central cover almost flush, then separated tapering barbs.
@@ -167,7 +181,7 @@ def _cluster(patch, out, rng, x, a, definition):
     out.tuft(p-.000105*normal, m+.43*height*mn, e+.64*height*en,
              mn, mt, tuft_width*.57, base, rough, wt, .98)
     count = rng.randint(4, 8) if definition else rng.randint(3, 5)
-    edge = rng.uniform(.025, .108)
+    edge = rng.uniform(.034, .128)
     for k in range(count):
         q = (k+rng.uniform(.09, .91))*2./count - 1.
         length = rng.uniform(.73, 1.15) - .069*q*q
