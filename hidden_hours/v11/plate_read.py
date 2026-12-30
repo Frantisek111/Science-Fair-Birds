@@ -43,19 +43,25 @@ def _folder(root, name):
 
 
 def _pair(home, root, printed, clean):
+    if printed == clean:
+        raise ValueError("Choose different folders for --lettered and --clean")
     lettered = _file(printed, "study.json").read_bytes()
     a = json.loads(lettered)
     b = json.loads(_file(clean, "study.json").read_bytes())
+    if (not isinstance(a, dict) or a.get("words") is not True or "take" in a
+            or not isinstance(a.get("lettering"), dict) or not isinstance(a.get("pair"), dict)):
+        raise ValueError("Use the original lettered still exposure for --lettered")
+    if (not isinstance(b, dict) or b.get("words") is not False
+            or not isinstance(b.get("clean_of"), dict) or b.get("vocals_excluded") is not True):
+        raise ValueError("Use its matching --clean-of exposure for --clean")
     common = ("clock", "project", "frame", "camera", "shutter", "exposure", "sharp",
               "denoise", "texture_limit")
     comparable = ("width", "height", "depth", "samples", "threshold")
     frame, settings, pages = a["frame"], a["settings"], a["lettering"]
-    if (printed == clean or "take" in a or a["words"] is not True
-            or set(a["pair"]) != {"build", "linked", "exposure", "folder"}
+    if (set(a["pair"]) != {"build", "linked", "exposure", "folder"}
             or any(len(value) != 64 or not set(value) <= set("0123456789abcdef")
                    for value in a["pair"].values())
-            or len(pages["visible"]) != 1 or b["words"] is not False
-            or b["vocals_excluded"] is not True or b["visible_pages"] != 0
+            or len(pages["visible"]) != 1 or b["visible_pages"] != 0
             or b["excluded_pages"] != pages["pages"] or pages["pages"] < 1
             or b["code"] != _digest(a["code"]) or b["devices"] != _digest(a["devices"])
             or any(a[k] != b[k] for k in common)
@@ -173,7 +179,12 @@ def run():
     root = (home/"Film"/"V11").resolve(strict=True)
     if root.drive.startswith(chr(92)) or not root.is_relative_to(home):
         parser.error("Keep studies on the private workstation")
-    a, page, paths = _pair(home, root, _folder(root, args.lettered), _folder(root, args.clean))
+    try:
+        a, page, paths = _pair(home, root, _folder(root, args.lettered), _folder(root, args.clean))
+    except ValueError as exc:
+        parser.error(str(exc))
+    except (OSError, KeyError, TypeError, IndexError):
+        parser.error("Check the two original study folders, their receipts and source files")
     w, h = (a["settings"][k] for k in ("width", "height"))
     if not (320 <= w <= 3840 and w % 320 == 0 and h == w*67//160):
         raise ValueError("Unsupported photographic gate")
