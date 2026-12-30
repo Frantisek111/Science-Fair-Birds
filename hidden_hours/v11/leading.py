@@ -95,8 +95,44 @@ def build(bird, parent, index, label, side, material, brush, detailed):
             row.append(((p-.042*normal)*.001, _pigment(index, t, a)))
         rows.append(row)
     parts.strip(rows, caps=True)
-    bird.mesh(label+" | Skin", parts, material, parent)
-    return _coat(bird, parent, index, label, side, brush, detailed)
+    skin = bird.mesh(label+" | Skin", parts, material, parent)
+    return skin, _coat(bird, parent, index, label, side, brush, detailed)
+
+
+def wrist_line(z, side):
+    """Front edge of the folded blue plumage in the thorax profile, in mm."""
+    u = min(2.9, max(-6.6, z+1.))
+    return (6.37+.69*u-.077*u*u
+            +.087*sin(1.72*z+.49*side)+.057*cos(3.43*z))
+
+
+def tuck(obj, origin, rotation, side):
+    """Seat the elbow and palm together at rest, leaving the long shafts free."""
+    obj.shape_key_add(name="Basis", from_mix=False)
+    closed = obj.shape_key_add(name="Seated wrist", from_mix=False)
+    points = array('f', [0.])*(3*len(obj.data.vertices))
+    obj.data.vertices.foreach_get("co", points)
+    # Map each joint's local metres to the same folded X,Z profile in mm.
+    # All depths at one station move together, so the feather layer stays
+    # outside the core and its thin edge keeps its full cross section.
+    matrix = rotation.to_matrix()
+    xx, xy, xz = matrix[0]*1000.
+    zx, zy, zz = matrix[2]*1000.
+    dx, dy, dz = rotation.inverted() @ V((0., -side*.001, 0.))
+    for k in range(0, len(points), 3):
+        u, v, w = points[k], points[k+1], points[k+2]
+        z = origin.z + zx*u + zy*v + zz*w
+        x = origin.x + xx*u + xy*v + xz*w
+        if z >= 2.7 or x < -5.:
+            continue
+        edge = wrist_line(z, side)
+        weight = groom.smooth(2.7, .32, z)*groom.smooth(edge-2.27, edge+1.67, x)
+        shift = (1.72+.76*groom.smooth(-1.85, -5.7, z))*weight
+        points[k] += shift*dx
+        points[k+1] += shift*dy
+        points[k+2] += shift*dz
+    closed.data.foreach_set("co", points)
+    return closed
 
 
 # Local dimensions of the unfolded template, in mm. X climbs from the

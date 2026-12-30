@@ -381,19 +381,25 @@ class Wing:
         self.label = "Near" if side < 0 else "Far"
         guide = mantle.Saddle(bird, _flank, side)
         self.mantle = mantle.grow(bird, guide, brush, detailed, self.label)
+        f = joints(SimpleNamespace(spread=0., phase=0., brake=0.), side, self.hinge)
+        closed = ((f.shoulder, f.elbow, f.cover), (f.elbow, f.wrist, f.fore),
+                  (f.wrist, f.knuckle, f.hand))
+        self.wrist_fit = []
         base = bird.body
         for j, name in enumerate(("Shoulder", "Elbow", "Wrist")):
             obj = bird.empty(self.label+" | "+name, base)
             obj.rotation_mode = 'QUATERNION'
             self.parts.append(obj)
-            leading.build(bird, obj, j, self.label+" | "+name, side,
-                          lining_mat, brush, detailed)
+            layers = leading.build(bird, obj, j, self.label+" | "+name, side,
+                                   lining_mat, brush, detailed)
+            if j:
+                a, b, normal = closed[j]
+                basis = _rotation(_mirror(b-a, side), _mirror(normal, side))
+                self.wrist_fit.extend(leading.tuck(layer, a, basis, side)
+                                      for layer in layers)
             base = obj
         self.fold = leading.Propatagium(bird, self.parts[0], side, self.label,
                                        lining_mat, brush, detailed)
-        f = joints(SimpleNamespace(spread=0., phase=0., brake=0.), side, self.hinge)
-        closed = ((f.shoulder, f.elbow, f.cover), (f.elbow, f.wrist, f.fore),
-                  (f.wrist, f.knuckle, f.hand))
         for row, tract in enumerate(TRACTS):
             for i in range(1, tract.count+1):
                 u = (i-1)/(tract.count-1)
@@ -431,6 +437,9 @@ class Wing:
         f = joints(pose, self.side, self.hinge)
         self.mantle.value = smooth(.012, .68, f.spread)
         self.mantle.keyframe_insert(data_path="value", frame=frame)
+        for key in self.wrist_fit:
+            key.value = 1.-smooth(.012, .35, f.spread)
+            key.keyframe_insert(data_path="value", frame=frame)
         sign = self.side
         data = ((f.shoulder, f.elbow, f.cover), (f.elbow, f.wrist, f.fore),
                 (f.wrist, f.knuckle, f.hand))
