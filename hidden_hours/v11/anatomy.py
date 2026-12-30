@@ -1,0 +1,349 @@
+"""Body-space landmarks, rest skin and native controls of one adult Parus major."""
+from bisect import bisect_right
+from math import cos, exp, pi, sin, tau
+
+import bpy
+from mathutils import Matrix, Vector
+
+from .contract import CONTACT, LAUNCH, SECOND_CONTACT
+from .motion import BILL, EYES, KERNEL, NECK, SHOULDERS, TAIL, TIP, Performance, ease
+
+
+def rgb(code):
+    """Linear reflectance from three sRGB bytes."""
+    def linear(channel):
+        x = channel / 255.
+        return x/12.92 if x <= .04045 else ((x+.055)/1.055)**2.4
+    return Vector(tuple(linear(c) for c in bytes.fromhex(code)))
+
+
+class Shell:
+    """Accumulate oriented rows, each sample carrying its own rest pigment."""
+
+    def __init__(self):
+        self.points = []
+        self.colors = []
+        self.faces = []
+
+    def strip(self, rows, *, loop=True, caps=False, reverse=False):
+        start = len(self.points)
+        width = len(rows[0])
+        for i, row in enumerate(rows):
+            if len(row) != width:
+                raise ValueError("Surface rows must have the same topology")
+            for point, color in row:
+                self.points.append(point)
+                self.colors.append(color)
+            if i:
+                for j in range(width if loop else width-1):
+                    a = start + (i-1)*width
+                    p, q = a+j, a+(j+1) % width
+                    quad = (p, q, q+width, p+width)
+                    self.faces.append(quad[::-1] if reverse else quad)
+        if caps:
+            front = tuple(range(start, start+width))
+            back = tuple(range(len(self.points)-width, len(self.points)))
+            self.faces.extend((front, back[::-1]) if reverse else (front[::-1], back))
+
+
+def material(name, roughness, *, grain=0., bump=0., coat=0.):
+    mat = bpy.data.materials.new(name)
+    mat.use_nodes = True
+    nodes, links = mat.node_tree.nodes, mat.node_tree.links
+    bsdf = next(n for n in nodes if n.type == 'BSDF_PRINCIPLED')
+    bsdf.inputs["Roughness"].default_value = roughness
+    bsdf.inputs["Specular IOR Level"].default_value = .33
+    if coat:
+        bsdf.inputs["Coat Weight"].default_value = coat
+        bsdf.inputs["Coat Roughness"].default_value = .055
+        bsdf.inputs["Coat IOR"].default_value = 1.376
+
+    def node(kind, x, y):
+        item = nodes.new("ShaderNode"+kind)
+        item.location = (x, y)
+        return item
+
+    ink = node("Attribute", -700, 360)
+    ink.attribute_name = "Pigment"
+    color = ink.outputs["Color"]
+    if grain:
+        rest = node("Attribute", -980, 30)
+        rest.attribute_name = "Rest"
+        noise = node("TexNoise", -720, 30)
+        links.new(rest.outputs["Vector"], noise.inputs["Vector"])
+        noise.inputs["Scale"].default_value = grain
+        noise.inputs["Detail"].default_value = 2.
+        noise.inputs["Roughness"].default_value = .56
+        mix = node("MixRGB", -420, 360)
+        mix.blend_type = 'MULTIPLY'
+        mix.inputs[0].default_value = .29
+        links.new(color, mix.inputs[1])
+        links.new(noise.outputs["Fac"], mix.inputs[2])
+        color = mix.outputs[0]
+        relief = node("Bump", -380, -100)
+        relief.inputs["Distance"].default_value = bump
+        relief.inputs["Strength"].default_value = .28
+        links.new(noise.outputs["Fac"], relief.inputs["Height"])
+        links.new(relief.outputs["Normal"], bsdf.inputs["Normal"])
+    links.new(color, bsdf.inputs["Base Color"])
+    return mat
+
+
+def shape(obj, name, points):
+    if obj.data.shape_keys is None:
+        obj.shape_key_add(name="Basis", from_mix=False)
+    key = obj.shape_key_add(name=name, from_mix=False)
+    key.data.foreach_set("co", [c for p in points for c in p])
+    return key
+
+
+def animate(item, field, value, frame):
+    setattr(item, field, value)
+    item.keyframe_insert(data_path=field, frame=frame)
+
+
+def hook(obj, control, pivot, weights, name):
+    """Rest object and pivot must be in the same parent's coordinates."""
+    if len(weights) != len(obj.data.vertices):
+        raise ValueError(f"{name} requires one weight per rest vertex")
+    group = obj.vertex_groups.new(name=name)
+    buckets = {}
+    for i, weight in enumerate(weights):
+        level = round(max(0., min(1., weight))*1024)
+        if level:
+            buckets.setdefault(level, []).append(i)
+    for level, indices in buckets.items():
+        group.add(indices, level/1024., 'REPLACE')
+    mod = obj.modifiers.new(name, 'HOOK')
+    mod.object = control
+    mod.vertex_group = group.name
+    mod.matrix_inverse = Matrix.Translation(-pivot)
+    mod.center = pivot
+    mod.falloff_type = 'NONE'
+    mod.strength = 1.
+    return mod
+
+
+# Millimetres along X. Each station gives crown, keel, lateral radius.
+# One uninterrupted profile runs from the caudal coverts to the forehead.
+_BODY = (
+    (-36, -6.5, -8, .45), (-32, -1, -11, 6), (-28, 3, -13, 9.1),
+    (-21, 7.5, -14.5, 12.2), (-12, 12, -16.7, 14.4), (-4, 14, -17.5, 15.7),
+    (4, 16.5, -17, 15.9), (10, 20, -14, 14.4), (16, 25.8, -9, 12.25),
+    (20, 27.5, -4, 11.9), (23, 27.3, .4, 11.45), (26, 26, 3, 10.43),
+    (29, 24, 5, 8.75), (31.5, 20.5, 7.2, 6.1), (32.7, 17, 9.5, 3.55),
+    (33.45, 14.4, 11.1, 1.9),
+    (34.6, 13.4, 12.4, .48),
+)
+_CHEEK = (
+    (11.8, 12.2, 12.2), (13.7, 9.1, 15.8), (17., 6.9, 16.25),
+    (20., 6.6, 15.7), (23.5, 7.4, 13.65), (26., 8.45, 13.28),
+    (29., 10.15, 13.2), (32.6, 12.45, 12.45),
+)
+
+
+def _section(stations, x):
+    """Slope-limited Hermite interpolation keeps the crown and bill join smooth."""
+    i = max(0, min(len(stations)-2, bisect_right(stations, (x, float('inf')))-1))
+    a, b = stations[i:i+2]
+    span = b[0]-a[0]
+    t = max(0., min(1., (x-a[0])/span))
+
+    def slope(k, j):
+        l, m, r = stations[max(0, k-1)], stations[k], stations[min(k+1, len(stations)-1)]
+        if l == m or m == r:
+            return (r[j]-l[j])/(r[0]-l[0])
+        u = (m[j]-l[j])/(m[0]-l[0])
+        v = (r[j]-m[j])/(r[0]-m[0])
+        return 2.*u*v/(u+v) if u*v > 0 else 0.
+
+    return tuple(a[j] + (b[j]-a[j])*t*t*(3.-2.*t)
+                 + span*t*(1.-t)*((1.-t)*slope(i, j)-t*slope(i+1, j))
+                 for j in range(1, len(a)))
+
+
+def _point(x, section, angle):
+    top, bottom, width = section
+    c, s = cos(angle), sin(angle)
+    z = .5*(top+bottom+(top-bottom)*c)
+    y = -s*width*(1.-.048*c)
+    # Soft thigh covers on either side of the keel. The ocular recess
+    # follows the narrowing forehead, with a much slighter brow above.
+    thigh = exp(-((x+4.)/6.7)**2-((abs(y)-8.)/3.65)**2)*ease(-.25, -.78, c)
+    z -= 3.9*thigh
+    socket = exp(-((x-25.)/2.5)**2-((z-16.)/2.44)**2)
+    brow = exp(-((x-24.65)/3.2)**2-((z-18.7)/1.13)**2)
+    y += s*(1.12*socket-.28*brow)
+    return Vector((x*.001, y*.001, z*.001))
+
+
+_CAP, _BIB = rgb("141b23"), rgb("1b1c20")
+_CHEEK_WHITE, _NAPE = rgb("ebeae0"), rgb("ced0bc")
+_MANTLE, _RUMP = rgb("838439"), rgb("677584")
+_BREAST, _FLANK, _VENT = rgb("ebcc39"), rgb("b4a75d"), rgb("c8c3a9")
+
+
+def _pigment(point, cheek):
+    x, y, z = point*1000.
+    jitter = .146*sin(3.9*x+.88*y-2.1*z)+.09*sin(2.28*y+4.3*z)
+    u = abs(y)+jitter
+    flank = _BREAST.lerp(_FLANK, ease(4., 15., u)*.82)
+    flank = flank.lerp(_VENT, max(ease(-12., -26., x), .78*ease(-14., -18., z)
+                                  *ease(5., 9., u)))
+    back = _MANTLE.lerp(_RUMP, ease(-15., -29., x))
+    coat = flank.lerp(back, ease(-1.5, 3., z+jitter+.13*max(0., -x)))
+    # Broad male stripe between the legs, continuous with the black bib.
+    width = 3.15 + 1.9*exp(-((x+8.)/9.)**2) + 8.65*ease(4., 17., x)
+    tie = ease(.46, -.46, u-width)*ease(1., -3., z)*ease(-26., -18., x)
+    coat = coat.lerp(_BIB, tie)
+    hood = ease(-.65, .65, x+.32*z-12.5+jitter)
+    coat = coat.lerp(_BIB.lerp(_CAP, ease(5., 19., z)), hood)
+    nape = ((x-8.5)/2.75)**2 + (u/4.5)**2
+    coat = coat.lerp(_NAPE, ease(1.18, .67, nape)*ease(16., 19., z))
+    low, high = cheek
+    margin = min(z-low, high-z, x-11.8, 32.6-x, u-2.)+jitter
+    return coat.lerp(_CHEEK_WHITE, ease(-.31, .31, margin))
+
+
+class Bird:
+    neck, eyes, bill, shoulders, tail = NECK, EYES, BILL, SHOULDERS, TAIL
+    rings, sides = 221, 176
+    x_range = (-.036, .0346)
+
+    def __init__(self, ctx):
+        self.collection = bpy.data.collections.new("Parus major | Male")
+        ctx.scene.collection.children.link(self.collection)
+        self.pose = Performance(ctx)
+        self.body = self.empty("Thorax | Flight")
+        self.head = self.empty("Atlas | Attention", self.body, NECK)
+        self._skin()
+
+    def empty(self, name, parent=None, location=(0., 0., 0.)):
+        obj = bpy.data.objects.new(name, None)
+        self.collection.objects.link(obj)
+        obj.empty_display_size = .002
+        obj.parent, obj.location = parent, location
+        return obj
+
+    def mesh(self, name, shell, mat, parent, location=(0., 0., 0.)):
+        mesh = bpy.data.meshes.new(name)
+        mesh.from_pydata(shell.points, [], shell.faces)
+        mesh.update()
+        mesh.polygons.foreach_set("use_smooth", [True]*len(mesh.polygons))
+        ink = mesh.attributes.new("Pigment", 'FLOAT_COLOR', 'POINT')
+        ink.data.foreach_set("color", [v for color in shell.colors for v in (*color, 1.)])
+        rest = mesh.attributes.new("Rest", 'FLOAT_VECTOR', 'POINT')
+        rest.data.foreach_set("vector", [v for p in shell.points for v in p])
+        mesh.materials.append(mat)
+        obj = bpy.data.objects.new(name, mesh)
+        self.collection.objects.link(obj)
+        obj.parent, obj.location = parent, location
+        return obj
+
+    def bind(self, obj, weights):
+        if obj.parent != self.body:
+            raise ValueError("Groom vertices must be in thorax rest space")
+        return hook(obj, self.head, NECK, weights, "Atlas influence")
+
+    @staticmethod
+    def surface(x, a):
+        return _point(1000.*x, _section(_BODY, 1000.*x), a)
+
+    @staticmethod
+    def weight(point):
+        x, _, z = point*1000.
+        return round(1024*ease(5., 20., x+.55*(z-9.)))/1024.
+
+    def _skin(self):
+        shell, rows = Shell(), []
+        low, high = self.x_range
+        for i in range(self.rings):
+            x = 1000.*(low+(high-low)*.5*(1.-cos(pi*i/(self.rings-1))))
+            section, cheek = _section(_BODY, x), _section(_CHEEK, x)
+            row = []
+            for j in range(self.sides):
+                p = _point(x, section, tau*j/self.sides)
+                row.append((p, _pigment(p, cheek)))
+            rows.append(row)
+        shell.strip(rows, caps=True)
+        self.colors = shell.colors
+        self.weights = [self.weight(v) for v in shell.points]
+        self.skin = self.mesh("Continuous undercoat", shell,
+                              material("Down | Ground", .82, grain=2870., bump=.000036),
+                              self.body)
+        neck = self.skin.data.attributes.new("Neck", 'FLOAT', 'POINT')
+        neck.data.foreach_set("value", self.weights)
+        self.bind(self.skin, self.weights)
+
+    def eye_world(self, frame, side=0):
+        return self.pose(frame).head_world(self.eyes[side])
+
+    def foot_world(self, frame, side=0):
+        return self.pose(frame).feet[side].position
+
+
+def build(ctx):
+    from . import face, feet
+
+    bird = Bird(ctx)
+    head = face.Face(ctx, bird)
+    legs = feet.Legs(bird)
+    for frame in ctx.frames:
+        p = bird.pose(frame)
+        animate(bird.body, "location", p.position, frame)
+        animate(bird.body, "rotation_euler", p.rotation, frame)
+        animate(bird.head, "rotation_euler", p.look, frame)
+        head.key(frame, p)
+        legs.key(frame, p)
+    return bird
+
+
+def verify(ctx, subdivisions=4):
+    """Optional Windows diagnostic. Use a freshly built Study with ctx.bird set."""
+    from .feet import check_contact
+
+    if not isinstance(subdivisions, int) or subdivisions < 2:
+        raise ValueError("Check at least one subframe between pictures")
+    bird = ctx.bird
+    before = ctx.scene.frame_current, ctx.scene.frame_subframe
+    flight = [bird.pose(i) for i in range(LAUNCH, CONTACT+1)]
+    elapsed = flight[-1].seconds-flight[0].seconds
+    strokes = (flight[-1].phase-flight[0].phase)/tau
+    if abs(elapsed-.4020283) > 1.e-6 or abs(strokes-7.07) > 1.e-6:
+        raise ValueError("Check integrated action time and wing reversals")
+    for a, b in zip(flight, flight[1:]):
+        if not (a.seconds < b.seconds and a.phase < b.phase):
+            raise ValueError("Clock stopped or reversed in flight")
+    result = dict(flight_s=elapsed, strokes=strokes, anchor_frames=[], max_error_m=0.)
+    try:
+        result["sweeps"] = check_contact(ctx, subdivisions)
+        bite = bird.pose.bite
+        checks = {ctx.frame, ctx.first, ctx.last, 411, LAUNCH, 574, 608, 609,
+                  CONTACT, CONTACT+1, SECOND_CONTACT, 689, 710, bite-1, bite,
+                  bite+1, bird.pose.capture, bird.pose.depart}
+        # Backwards seeks catch evaluation dependencies on the previous frame.
+        for frame in sorted(checks, reverse=True):
+            if not ctx.first <= frame <= ctx.last:
+                continue
+            ctx.scene.frame_set(frame)
+            graph = bpy.context.evaluated_depsgraph_get()
+            pose = bird.pose(frame)
+            targets = [(bird.tip, pose.head_world(TIP))]
+            targets.extend(zip(bird.eye_targets, map(pose.head_world, EYES)))
+            if ctx.product is not None and abs(frame-bite) <= 1:
+                targets.append((ctx.product.kernel, KERNEL))
+            errors = [(obj.evaluated_get(graph).matrix_world.translation-p).length
+                      for obj, p in targets]
+            skin = bird.skin.evaluated_get(graph)
+            for i in range(0, len(bird.weights), 113):
+                p = bird.skin.data.vertices[i].co
+                expected = pose.body_world(p).lerp(pose.head_world(p), bird.weights[i])
+                actual = skin.matrix_world @ skin.data.vertices[i].co
+                errors.append((expected-actual).length)
+            if max(errors) > .000003:
+                raise ValueError(f"Check neck, eye, bill or kernel at {frame}, error {max(errors)} m")
+            result["anchor_frames"].append(frame)
+            result["max_error_m"] = max(result["max_error_m"], max(errors))
+        return result
+    finally:
+        ctx.scene.frame_set(before[0], subframe=before[1])
