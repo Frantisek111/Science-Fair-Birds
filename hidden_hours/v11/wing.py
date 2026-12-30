@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 from mathutils import Matrix, Quaternion, Vector as V
 
-from . import groom, leading, vane
+from . import groom, leading, mantle, vane
 from .anatomy import material as lining
 from .groom import smooth
 
@@ -128,9 +128,9 @@ def _flank(x, z):
     """Outer surface of the folded wing in body space, before layering."""
     rear = max(0., -x-3.)
     y = 17.73 - .009*min(26., rear)**2 - .166*max(0., rear-26.)
-    y -= .03*max(0., x-2.6)**2
+    y -= .036*max(0., x-2.6)**2 + 2.92*smooth(1.05, 11., x)
     # Roll from the waist onto the shoulder and from the primaries to the hip.
-    y -= .018*(z+.38)**2 + .031*max(0., z-7.5)**2
+    y -= .018*(z+.38)**2 + .035*max(0., z-7.5)**2 + 1.91*smooth(6.5, 14., z)
     return max(3.21, y)
 
 
@@ -150,16 +150,16 @@ def _rest(kind, index, u):
         tx, tz = x-PRIMARY[index-1]+7., -1.24+2.35*u
     elif kind == "S":
         x, z = 5.5-15.35*u, -.97+8.53*u
-        tx, tz = x-SECONDARY[index-1]+4., .27+5.88*u
+        tx, tz = x-SECONDARY[index-1]+4., .56+6.33*u
     elif kind == "Greater":
         x, z = 5.65-11.71*u, .12+8.3*u
-        tx, tz = -10.2-5.8*u, -3.38+11.47*u+.41*sin(3.14*u)
+        tx, tz = -15.44-5.78*u+.21*cos(index*2.7), -3.21+11.38*u+.41*sin(pi*u)
     elif kind == "Median":
         x, z = 6.88-12.65*u, 1.69+8.26*u
-        tx, tz = -6.71-6.49*u, -.85+9.32*u
+        tx, tz = -10.75-6.95*u, -.85+9.32*u
     elif kind == "Lesser":
         x, z = 7.24-13.84*u, 3.28+7.61*u
-        tx, tz = -.97-10.69*u, 1.45+7.29*u
+        tx, tz = -4.25-9.17*u, 1.45+7.29*u
     elif kind == "Under":
         x, z = 4.93-14.52*u, -1.+7.*u
         tx, tz = -10.-12.*u, -4.04+6.91*u
@@ -170,8 +170,8 @@ def _rest(kind, index, u):
         x, z = 7.54-1.83*u, 2.22-2.68*u
         tx, tz = -.35-8.2*u, -3.45-.67*u
     else:
-        x, z = 6.73-7.39*u, 12.62-6.39*u
-        tx, tz = -13.27-2.21*u, 9.84-5.63*u
+        x, z = 6.38-8.28*u, 12.34-4.45*u
+        tx, tz = -14.97-2.03*u, 9.32-3.74*u
     h = _depth(kind, u)
     return V((x, _flank(x, z)+h-1.48, z)), V((tx, _flank(tx, tz)+h, tz+wave))
 
@@ -250,8 +250,19 @@ def _seated(obj, blade, root, aim, u, inverse):
         z1 = root.z+(aim.z-root.z)*s+.43*sin(pi*s)+v*(.69 if blade.long else .87)
         # Exposed rims retain the local cambers and their small stem relief.
         # The deep part enters the leading-edge plumage instead of a gap.
-        rise = (1000.*z-rise)*.48
-        y1 = _flank(x1, z1)+offset+rise-1.48*(1.-smooth(0., .33, t))
+        # A feather's leading margin lies over the preceding one. Prevent
+        # the full flight camber from swallowing that fine pale selvage.
+        relief = 1000.*z-rise
+        if kind == "S":
+            relief = .22*relief - .101*v
+        elif kind == "P":
+            relief = .28*relief - .047*v
+        elif kind == "Greater":
+            relief = .39*relief - .054*v
+        else:
+            relief *= .46
+        bury = 2.83 if kind in {"Scapular", "Lesser", "Median", "Alula"} else 1.69
+        y1 = _flank(x1, z1)+offset+relief-bury*(1.-smooth(0., .34, t))
         local = _mirror(V((x1, y1, z1))-root, blade.side)
         coords.extend(inverse@(local*.001))
     seat.data.foreach_set("co", coords)
@@ -265,6 +276,7 @@ class Wing:
         self.hinge = bird.shoulders[0 if side < 0 else 1]
         self.parts, self.shafts = [], []
         self.label = "Near" if side < 0 else "Far"
+        self.mantle = mantle.grow(bird, side, _flank, brush, detailed, self.label)
         base = bird.body
         for j, name in enumerate(("Shoulder", "Elbow", "Wrist")):
             obj = bird.empty(self.label+" | "+name, base)
@@ -302,6 +314,8 @@ class Wing:
 
     def pose(self, frame, pose):
         f = joints(pose, self.side, self.hinge)
+        self.mantle.value = smooth(.012, .68, f.spread)
+        self.mantle.keyframe_insert(data_path="value", frame=frame)
         sign = self.side
         data = ((f.shoulder, f.elbow, f.cover), (f.elbow, f.wrist, f.fore),
                 (f.wrist, f.knuckle, f.hand))
