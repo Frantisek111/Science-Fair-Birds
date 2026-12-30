@@ -35,6 +35,9 @@ GROUPS = {
 WING_TAIL = {"portrait": (411,), "launch": (480,), "landing": (701, 710, 719),
              "capture": (CAPTURE,)}
 
+_TRANSVERSE = .0001  # mm, on each side of both planes and along their common line
+_BATCH = 1024
+
 
 def _arguments():
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
@@ -42,13 +45,23 @@ def _arguments():
     parser.add_argument("--frames", type=int, nargs="+")
     parser.add_argument("--wing-tail", action="store_true",
                         help="Measure the long wing feathers against the moving tail")
+    parser.add_argument("--half-frames", action="store_true",
+                        help="Also sample between consecutive pickup pictures")
     args = _options(parser)
     schedule = WING_TAIL if args.wing_tail else GROUPS
     if args.only not in schedule:
         parser.error("Use portrait, launch, landing or capture with --wing-tail")
     frames = sorted(set(args.frames or schedule[args.only]))
-    if not set(frames).issubset(schedule[args.only]):
+    allowed = range(830, 837) if args.only == "pickup" else schedule[args.only]
+    if not set(frames).issubset(allowed):
         parser.error("Select pictures from the chosen group only")
+    if args.half_frames:
+        if (args.only != "pickup" or len(frames) < 2
+                or frames != list(range(frames[0], frames[-1]+1))):
+            parser.error("Use --half-frames with consecutive pickup pictures")
+        # Both endpoints remain integers. The build still keys the original
+        # whole pictures and one handle on each side, even for this survey.
+        frames = [n/2 if n % 2 else n//2 for n in range(2*frames[0], 2*frames[-1]+1)]
     return (*_paths(parser, args), args.only, frames, args.wing_tail)
 
 
@@ -258,28 +271,36 @@ def _plane(one, other):
     v = one[:, 0]
     normal = np.cross(one[:, 1]-v, one[:, 2]-v)
     heights = np.einsum("ijk,ik->ij", other-v[:, None, :], normal)
-    eps = .0001*np.linalg.norm(normal, axis=1)
+    eps = _TRANSVERSE*np.linalg.norm(normal, axis=1)
     return heights, (heights.min(axis=1) < -eps) & (heights.max(axis=1) > eps)
 
 
 def _intersections(a, b, claw=None):
-    """Separate near-tangent pairs from transverse evidence on both planes."""
+    """Keep the original plane test alongside finite transverse evidence."""
     pairs = a.tree.overlap(b.tree)
-    if not pairs:
-        return []
-    left, right = np.asarray(pairs).T
-    p, q = a.points[a.faces[left]], b.points[b.faces[right]]
-    cross = _plane(p, q)[1] & _plane(q, p)[1]
     hits = {}
-    for (i, j), transverse in zip(pairs, cross):
-        target, local = b.identify(j)
-        part = "talon" if claw is not None and claw[i] else "surface"
-        row = hits.setdefault((target, part), dict(target=target, part=part, pairs=0, across=0))
-        row["pairs"] += 1
-        row["across"] += int(transverse)
-        key = "crossing" if transverse else "touch"
-        if key not in row or (i, local) < row[key]:
-            row[key] = (i, local)
+    for start in range(0, len(pairs), _BATCH):
+        batch = pairs[start:start+_BATCH]
+        cross, spans = _spans(a, b, batch)
+        rows = []
+        for (i, j), transverse in zip(batch, cross, strict=True):
+            target, local = b.identify(j)
+            part = "talon" if claw is not None and claw[i] else "surface"
+            row = hits.setdefault((target, part), dict(target=target, part=part,
+                                                        pairs=0, across=0, finite=0))
+            row["pairs"] += 1
+            row["across"] += int(transverse)
+            key = "crossing" if transverse else "touch"
+            if key not in row or (i, local) < row[key]:
+                row[key] = (i, local)
+            rows.append((row, (i, local)))
+        for k, segment, _, _, span in spans:
+            row, pair = rows[k]
+            row["finite"] += 1
+            old = row.get("longest")
+            if old is None or (-span, pair) < (-old["span_mm"], old["triangles"]):
+                row["longest"] = dict(triangles=pair, span_mm=span, ends_world_mm=segment.tolist(),
+                                      world_mm=segment.mean(axis=0).tolist())
     return [hits[key] for key in sorted(hits)]
 
 
@@ -360,22 +381,179 @@ def _grip(graph, roster, frame, flags):
     return results
 
 
+def _dot(x, y):
+    return np.einsum("ij,ij->i", x, y)
+
+
+def _fraction(num, den):
+    """Closed segment coordinate. A collapsed edge supplies its first endpoint."""
+    t = np.divide(num, den, out=np.zeros_like(num), where=den != 0.)
+    return np.clip(t, 0., 1.)[:, None]
+
+
+def _features(p, q):
+    """Closest points and a supporting-plane lower bound for each triangle pair."""
+    left, right = p[:, 0].copy(), q[:, 0].copy()
+    best = _dot(right-left, right-left)
+
+    def offer(x, y):
+        diff = y-x
+        d = _dot(diff, diff)
+        keep = d < best
+        best[keep], left[keep], right[keep] = d[keep], x[keep], y[keep]
+
+    for edges, faces, reverse in ((p, q, False), (q, p, True)):
+        base = faces[:, 0]
+        u, v = faces[:, 1]-base, faces[:, 2]-base
+        normal = np.cross(u, v)
+        squared = _dot(normal, normal)
+        for i in range(3):
+            start = edges[:, i]
+            edge = edges[:, i-1]-start
+            cut = _fraction(_dot(base-start, normal), _dot(edge, normal))
+            # Include vertex projections and edges piercing a face. Clamping
+            # keeps the witness on the triangle even outside its footprint.
+            for x in (start, start+cut*edge):
+                s = _fraction(_dot(np.cross(x-base, v), normal), squared)
+                t = _fraction(_dot(np.cross(u, x-base), normal), squared)
+                y = base+s*u+np.minimum(t, 1.-s)*v
+                if reverse:
+                    offer(y, x)
+                else:
+                    offer(x, y)
+
+    # Nine finite edge pairs include the boundary of each face and all
+    # corners. After clipping on the second edge, refit on the first.
+    for i in range(3):
+        a = p[:, i]
+        u = p[:, i-1]-a
+        for j in range(3):
+            b = q[:, j]
+            v, w = q[:, j-1]-b, b-a
+            axis = np.cross(u, v)
+            s = _fraction(_dot(np.cross(w, v), axis), _dot(axis, axis))
+            t = _fraction(_dot(s*u-w, v), _dot(v, v))
+            s = _fraction(_dot(w+t*v, u), _dot(u, u))
+            offer(a+s*u, b+t*v)
+
+    # Any unit direction gives a valid lower bound from extrema of both
+    # projected triangles. This independently checks the feature search,
+    # including nearly parallel edges, grazing and degenerate triangles.
+    distance = np.sqrt(best)
+    axis = (right-left)/np.where(distance > 0., distance, 1.)[:, None]
+    high = np.einsum("ijk,ik->ij", p, axis).max(axis=1)
+    low = np.einsum("ijk,ik->ij", q, axis).min(axis=1)
+    k = int(distance.argmin())
+    return float((low-high).min()), float(distance[k]), k, left[k], right[k]
+
+
+def _jaw_surface(jaw, seed, info, bill):
+    """Bound the entire jaw against the evaluated kernel, in world millimetres."""
+    p, q = jaw.points[jaw.faces], seed.points[seed.faces]
+    pl, ph = p.min(axis=1), p.max(axis=1)
+    ql, qh = q.min(axis=1), q.max(axis=1)
+    # Start with a real pair incident to the coarse witness. Use its actual
+    # feature distance, never a rounded BVH reading, to discard distant boxes.
+    i = int(np.flatnonzero((jaw.faces == info["vertex"]).any(axis=1))[0])
+    j = info["triangle"]
+    _, best, _, x, y = _features(p[i:i+1], q[j:j+1])
+    allowance = .0001
+    radius = best+allowance
+    near = np.flatnonzero(((ph >= seed.low-radius) & (pl <= seed.high+radius)).all(axis=1))
+    lower, tested = best, 0
+    for start in range(0, len(near), 64):
+        source = near[start:start+64]
+        for offset in range(0, len(q), 512):
+            target = slice(offset, offset+512)
+            # A gap on just one axis greater than an existing upper bound
+            # excludes that pair. The bound can only shrink. Keep equality.
+            radius = best+allowance
+            rows, cols = np.nonzero(((ph[source, None] >= ql[target]-radius) &
+                                     (pl[source, None] <= qh[target]+radius)).all(axis=2))
+            for first in range(0, len(rows), _BATCH):
+                block = slice(first, first+_BATCH)
+                a, b = source[rows[block]], offset+cols[block]
+                bound, gap, k, one, two = _features(p[a], q[b])
+                tested += len(a)
+                lower = min(lower, bound)
+                if (gap, a[k], b[k]) < (best, i, j):
+                    best, i, j, x, y = gap, int(a[k]), int(b[k]), one, two
+
+    lo, hi = max(0., lower-allowance), best+allowance
+    if not tested or not np.isfinite(lo+hi) or not 0. <= hi-lo <= .001:
+        raise ValueError(f"Unresolved {jaw.names[0]} surface gap {lo} to {hi} mm")
+
+    # Both jaws use the upper jaw's basis, including during gape.
+    origin, axes = 1000*bill[:3, 3], bill[:3, :3]
+
+    def local(point):
+        return (axes.T @ (np.asarray(point)-origin)).tolist()
+
+    def direction(v):
+        v = axes.T @ v
+        length = np.linalg.norm(v)
+        return (v/length).tolist() if length else None
+
+    for hit in info["hits"]:
+        if hit["finite"]:
+            witness = hit["longest"]
+            witness["bill_mm"] = local(witness["world_mm"])
+    normal = np.cross(p[i, 1]-p[i, 0], p[i, 2]-p[i, 0])
+    return dict(lower_mm=lo, upper_mm=hi, triangles=(i, j), pairs=len(p)*len(q),
+                tested=tested, jaw_world_mm=x.tolist(), kernel_world_mm=y.tolist(),
+                jaw_bill_mm=local(x), kernel_bill_mm=local(y), jaw_normal_bill=direction(normal),
+                toward_kernel_bill=direction(y-x) if lo > 0. else None)
+
+
 def _pickup(graph, roster, frame, flags):
     name = roster["kernel"]
     seed = Surface(graph, name)
-    kernel = bpy.context.scene.objects[name].evaluated_get(graph)
-    report = dict(name=name, deck_mm=float(seed.low[2]-roster["deck_mm"]),
-                  influence=kernel.constraints["Transfer to bill"].influence, jaws={})
-    if (abs(report["influence"]-float(frame >= 834)) > .00001
+    scene = bpy.context.scene
+    kernel = scene.objects[name].evaluated_get(graph)
+    transfer = kernel.constraints["Transfer to bill"]
+    if (transfer.type != "COPY_TRANSFORMS" or not transfer.target or transfer.mute
+            or transfer.target.name != "Tip grip | Kernel" or transfer.mix_mode != "REPLACE"
+            or (transfer.owner_space, transfer.target_space) != ("WORLD", "WORLD")):
+        raise ValueError("Check the original kernel transfer")
+    if abs(scene.frame_current_final-frame) > 1.e-6:
+        raise ValueError(f"Unexpected pickup time at {frame}")
+    world = np.asarray(kernel.matrix_world, dtype=np.float64)
+    rest = np.asarray(kernel.parent["pickup_rest_m"], dtype=np.float64)
+    grip = scene.objects[transfer.target.name].evaluated_get(graph)
+    target = np.asarray(grip.matrix_world, dtype=np.float64)
+    bill = scene.objects["Culmen"].evaluated_get(graph)
+    basis = np.asarray(bill.matrix_world, dtype=np.float64)
+    axes = basis[:3, :3]
+    if np.linalg.det(axes) <= 0. or not np.allclose(axes.T @ axes, np.eye(3), atol=1.e-6):
+        raise ValueError("Check the culmen reference frame")
+    report = dict(name=name, evaluated=scene.frame_current_final,
+                  deck_mm=float(seed.low[2]-roster["deck_mm"]),
+                  rest_error_mm=float(1000*np.linalg.norm(world[:3, 3]-rest)),
+                  grip_error_mm=float(1000*np.linalg.norm(world[:3, 3]-target[:3, 3])),
+                  rest_basis_error=float(np.max(np.abs(world[:3, :3]-np.eye(3)))),
+                  grip_basis_error=float(np.max(np.abs(world[:3, :3]-target[:3, :3]))),
+                  influence=transfer.influence, jaws={})
+    # At 833.5 the native curve can blend coincident rest and grip poses.
+    if (not 0. <= report["influence"] <= 1.
+            or (not 833 < frame < 834 and abs(report["influence"]-float(frame >= 834)) > .00001)
+            or (frame <= 835 and (report["rest_error_mm"] > .003 or report["rest_basis_error"] > .00003))
+            or (frame >= 833 and (report["grip_error_mm"] > .003 or report["grip_basis_error"] > .00003))
             or (frame <= 835 and abs(report["deck_mm"]) > .005)
+            or report["deck_mm"] < -.005
             or (frame == 836 and report["deck_mm"] <= .005)):
         flags.append("Check deck clearance and attachment")
     for jaw in roster["bill"]:
-        info = report["jaws"][jaw] = _proximity(Surface(graph, jaw), seed)
+        part = Surface(graph, jaw)
+        info = report["jaws"][jaw] = _proximity(part, seed)
+        gap = info["surface"] = _jaw_surface(part, seed, info, basis)
         if info["hits"] or not info["lower_mm"]:
             flags.append(f"{jaw} vs kernel")
         elif frame >= 834:
             flags.append(f"{jaw} separated from kernel by at least {info['lower_mm']:.5f} mm")
+        if any(hit["finite"] for hit in info["hits"]):
+            flags.append(f"{jaw} crosses the kernel surface")
+        if frame >= 833 and gap["lower_mm"] > .010:
+            flags.append(f"{jaw} surface gap exceeds 0.010 mm")
     return report
 
 
@@ -431,35 +609,46 @@ def _sections(xyz, heights, tip):
     t = h/(h-heights[row, j])
     start = xyz[row, i]
     ends = start + t[:, None]*(xyz[row, j]-start)
+    if tip is None:
+        return ends.reshape(-1, 2, 3), None
     mm = tip[row, i] + t*(tip[row, j]-tip[row, i])
     return ends.reshape(-1, 2, 3), mm.reshape(-1, 2)
 
 
-def _spans(a, b, pairs):
-    """Intersect the finite sections. A single shared corner has zero length."""
+def _spans(a, b, pairs, *, stations=False):
+    """Return all plane flags and the clipped overlap of the two finite sections."""
     left, right = np.asarray(pairs).T
     f, g = a.faces[left], b.faces[right]
     p, q = a.points[f], b.points[g]
     hq, crosses_p = _plane(p, q)
     hp, crosses_q = _plane(q, p)
-    ids = np.flatnonzero(crosses_p & crosses_q)
+    cross = crosses_p & crosses_q
+    ids = np.flatnonzero(cross)
     if not len(ids):
-        return
-    wing_xyz, wing_mm = _sections(p[ids], hp[ids], a.tip[f[ids]])
-    tail_xyz, tail_mm = _sections(q[ids], hq[ids], b.tip[g[ids]])
+        return cross, ()
+    one = _sections(p[ids], hp[ids], a.tip[f[ids]] if stations else None)
+    two = _sections(q[ids], hq[ids], b.tip[g[ids]] if stations else None)
+    return cross, _clip_sections(ids, *one, *two)
+
+
+def _clip_sections(ids, wing_xyz, wing_mm, tail_xyz, tail_mm):
+    """A shared corner has zero length. Only feather sections carry tip stations."""
     origin = wing_xyz[:, 0]
     axis = wing_xyz[:, 1]-origin
     length = np.linalg.norm(axis, axis=1)
     if not np.all(length > 0.):
-        raise ValueError("Degenerate wing section")
+        raise ValueError("Degenerate surface section")
     axis /= length[:, None]
     tail = np.einsum("ijk,ik->ij", tail_xyz-origin[:, None, :], axis)
     lo = np.maximum(0., tail.min(axis=1))
     hi = np.minimum(length, tail.max(axis=1))
-    for k in np.flatnonzero(hi-lo > .0001):
+    for k in np.flatnonzero(hi-lo > _TRANSVERSE):
         # Only process positive-length intersections returned by the BVHs.
         distance = np.array([lo[k], hi[k]])
         segment = origin[k] + distance[:, None]*axis[k]
+        if wing_mm is None:
+            yield ids[k], segment, None, None, float(hi[k]-lo[k])
+            continue
         w0, w1 = wing_mm[k]
         t0, t1 = tail_mm[k]
         x0, x1 = tail[k]
@@ -467,19 +656,21 @@ def _spans(a, b, pairs):
                t0+(t1-t0)*(distance-x0)/(x1-x0), float(hi[k]-lo[k]))
 
 
-def _vane_hits(a, b):
+def _vane_hits(a, b, world):
     pairs = sorted(a.tree.overlap(b.tree))
     if not pairs:
         return []
     groups, rows = {}, []
-    for i, j in pairs:
+    planes, spans = _spans(a, b, pairs, stations=True)
+    for (i, j), plane in zip(pairs, planes, strict=True):
         key = str(a.region[i]), str(b.region[j])
-        row = groups.setdefault(key, dict(wing=key[0], tail=key[1], pairs=0, across=0,
+        row = groups.setdefault(key, dict(wing=key[0], tail=key[1], pairs=0, plane_pairs=0, across=0,
                                           distal_30=0))
         row["pairs"] += 1
+        row["plane_pairs"] += int(plane)
         rows.append(row)
     crossed = set()
-    for k, segment, remex, rectrix, span in _spans(a, b, pairs):
+    for k, segment, remex, rectrix, span in spans:
         crossed.add(k)
         row = rows[k]
         row["across"] += 1
@@ -501,6 +692,12 @@ def _vane_hits(a, b):
     for k, row in enumerate(rows):
         if k not in crossed:
             row.setdefault("touch", pairs[k])
+    for row in groups.values():
+        row["finite"] = row["across"]  # Wing-tail already used finite intervals.
+        for key in ("crossing", "distal"):
+            if key in row:
+                body = row[key]["body_mm"]
+                row[key]["world_mm"] = (world[:3, :3] @ body + 1000*world[:3, 3]).tolist()
     return [groups[key] for key in sorted(groups)]
 
 
@@ -550,7 +747,7 @@ def _wing_tail(graph, roster, flags, surfaces):
         report["profile_boxes"] += int(profile.sum())
         report["separated_y"] += int((profile & (gaps > .001)).sum())
         for i in np.flatnonzero(gaps <= .001):
-            hits = _vane_hits(part, tail[i])
+            hits = _vane_hits(part, tail[i], world)
             report["tested"].append(dict(source=name, target=fan[i], hits=hits))
             if not hits:
                 continue
@@ -663,7 +860,7 @@ def _measure(group, frame, roster, cameras, *, wing_tail=False):
     view = _view(group, frame)
     scene = bpy.context.scene
     scene.camera = scene.objects[cameras[view]]
-    scene.frame_set(frame)
+    scene.frame_set(int(frame), subframe=frame-int(frame))
     bpy.context.view_layer.update()
     graph, cam, matrix = _projection(frame)
     flags, gate = [], {}
