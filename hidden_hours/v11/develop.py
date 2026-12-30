@@ -60,6 +60,7 @@ def _scene(study, blend):
     if (scene.get("MapV2") != study["clock"] or scene.get("Picture") != f
             or scene.get("Study") != study["kind"] or scene.get("Component") != study["component"]
             or scene.get("Angle") != study.get("angle")
+            or scene.get("Opening route") != study.get("opening_route")
             or len(scene.objects) != study["objects"] or stage.validate(scene, f) != study["maps"]):
         raise ValueError("Saved objects, camera, maps or scene identity changed")
     size = study["settings"]
