@@ -46,3 +46,20 @@ Repeat the two-process [room setup](ROOM-W01.md) with new folders and an agreed 
 In the reopened receipt, `display_survey.glare` reflects 117 nominal rays from the active area into each emitter's actual local plane. **inside** counts the hits. **nearest** measures distance in half-widths and half-heights. A rectangle uses the greater axis while an ellipse uses radial distance. Intervening fingers, bevels, indirect light and surface roughness affect the actual image. Each visible label in `display_survey.labels` gets fifteen test rays to the outside of the glass. **in_frame** counts those reaching the gate and **covered** counts those that meet an object in front. These small patches can miss an individual glyph or partial fingertip.
 
 Check 1105 on the desk, 1158 in the lift, 1194 with the index approaching, 1212 and 1214 in contact range and 1235 after withdrawal. At 1256 and 1281 follow the return. Check 1382 from the desk lens and in the side profile, then inspect the complete demonstration row at 1396. Compare the private vocal version with its [clean pair](PLATES.md) before approving the layout.
+
+## From the sheet to hours of the day
+
+The 67 mm view approaches the laptop at an angle from the left. At the [original cut](../FINAL-REVIEW.md) the sheet stays fixed and the view switches to a straight 81 mm. Both place the right edge of the lid about two thirds of the way across the frame. The words occupy the space just beyond it. Their plane changes between 72 and 122 mm behind the focal plane, with the last group of line 23 registered at 2025. All seven groups on lines 23–25 use the exact private page clock.
+
+| Picture | Intended composition | Inspection |
+|---|---|---|
+| 1968 | Oblique view of the same sheet | Both edges, disclosure, first group beside screen |
+| 2025 and 2026 | Last oblique and first frontal view | Match the right margin, letter positions and exact row values |
+| 2030 | End of the phrase | No active group during the move inward |
+| 2064 and 2119 | 326 × 136.5 mm gate at the ink plane, centred 7 mm high | Five dates and the individual marks leaving their columns |
+| 2170 | Reopen the right side before the voice returns | Moving marks stay clear of lettering |
+| 2260 and 2372 | Hold the completed chart over the final slow approach | Both axes, counts, all 24 hour labels and the demonstration label |
+
+Use the [Windows still procedure](STAGE.md) with `--kind desk --component desk --light day --frame 2260` and the same approved clean 1068 capture as the phone. For pictures 1953–2372 the room alone supports `--words` and a matched clean exposure. Keep each picture in a separate build. A picture centred at 2025 keeps the oblique camera for its trailing shutter handle. At 2026 it keeps the frontal camera for its leading handle.
+
+In the reopened `display_survey`, **chart_area** measures the projection of the 278 × 104 mm rectangle at the top surface of the screen. **labels** measures each live text object's actual bounding rectangle at the layer under the glass. **bounds** contains left, bottom, right and top fractions of the gate. **min_height_px** measures the shorter of the two upright edges in pixels, including any perspective. Check the real type for edge definition and reflections. For the finished graph inspect 00, 07, 08, 12, 16 and 23 individually, then every other hour. This is a demonstration of counting. An empty column cannot establish an hour of observation or an absence of birds.

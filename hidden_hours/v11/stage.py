@@ -115,9 +115,11 @@ def arguments():
         allowed.update({"desk", "hands"})
     if args.component not in allowed:
         parser.error("Select a component supported by this camera")
-    if args.words and (args.kind == "capture"
-                       or args.component not in ("all", "bird", "grip", "product")):
-        parser.error("Keep the camera capture and isolated construction tests clean")
+    if args.words:
+        from v11.desk_lens import hourly
+        graph = args.component == "desk" and hourly(args.kind, args.frame)
+        if args.kind == "capture" or not (graph or args.component in ("all", "bird", "grip", "product")):
+            parser.error("Keep the camera capture and isolated construction tests clean")
     if args.tracked_words and (not args.words or args.take):
         parser.error("Use --tracked-words only with --words on an individual study")
     if args.take:
