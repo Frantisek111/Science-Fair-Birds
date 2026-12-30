@@ -14,6 +14,8 @@ MAPS = {
 }
 UV = "Veneer · metres"
 ACRYLIC_UV = "Slide · metres"
+PLY = "Bamboo stock · metres"
+CORE = .0048
 
 
 def _maps(ctx):
@@ -58,6 +60,23 @@ def grain_uv(mesh, axis, board, radius=None):
                 t = -angle * radius
             coords.extend((s + offset[0], t + offset[1]))
     layer.uv.foreach_set("vector", coords)
+
+
+def layup(mesh, grain, through, key):
+    """Local length, width and signed depth through a three-ply panel."""
+    if grain == through or {grain, through} - {0, 1, 2}:
+        raise ValueError(f"Check the axes of {mesh.name}")
+    width = 3-grain-through
+    rng = Random("Stock " + key)
+    u, v = rng.uniform(.2, .8), rng.uniform(.2, .8)
+    layer = mesh.attributes.new(PLY, 'FLOAT_VECTOR', 'POINT')
+    coords = []
+    for vert in mesh.vertices:
+        p = vert.co
+        coords.extend((p[grain]+u, p[width]+v, p[through]))
+    layer.data.foreach_set("vector", coords)
+    mesh["core_m"] = CORE
+    mesh["thickness_axis"] = through
 
 
 def slide_uv(mesh, side):
@@ -158,13 +177,15 @@ def _scuffs(tree, uv, angle):
     return _range(tree, lines, (.675, .805), (0., 1.), -890, -1030)
 
 
-def _end_grain(tree, uv):
+def _end_grain(tree, uv, layered=False):
     """Bamboo bundles in transverse section, with a glue line between thin plies."""
     pores = _node(tree, "TexVoronoi", -1560, -662, "Exposed bundles")
     pores.voronoi_dimensions = '2D'
     pores.inputs["Scale"].default_value = 1210
     tree.links.new(uv, pores.inputs["Vector"])
     field = _range(tree, pores.outputs["Distance"], (.075, .246), (.10, .93), -1310, -669)
+    if layered:
+        return field
     xy = _node(tree, "SeparateXYZ", -1580, -1137)
     tree.links.new(uv, xy.inputs[0])
     cuts = _combine(tree, 'MULTIPLY', xy.outputs[0], 2/.0036, -1340, -1120)
@@ -173,7 +194,64 @@ def _end_grain(tree, uv):
     return _combine(tree, 'MULTIPLY', field, seam, -714, -715)
 
 
-def _veneer(images, name, tint, low, high, *, end=False):
+def _stock_field(tree, point, rates, x, y, label):
+    scale = _node(tree, "VectorMath", x, y, label)
+    scale.operation = 'MULTIPLY'
+    scale.inputs[1].default_value = rates
+    tree.links.new(point, scale.inputs[0])
+    return scale.outputs[0]
+
+
+def _cross_ply(tree, point, colour, gloss, fibre):
+    """Read the very same core through a nick, a bore or a straight edge."""
+    link = tree.links.new
+    coords = _node(tree, "SeparateXYZ", -2710, 1870, "Stock section")
+    link(point, coords.inputs[0])
+    depth = _node(tree, "Math", -2480, 1870, "Distance to midplane")
+    depth.operation = 'ABSOLUTE'
+    link(coords.outputs["Z"], depth.inputs[0])
+    half = CORE/2
+    core = _range(tree, depth.outputs[0], (half-.00007, half+.00007),
+                  (1., 0.), -2220, 1870, "Bond line", smooth=True)
+
+    # Unequal strips run across the panel. Keep their colour boundaries
+    # nearly square, with a little runout across the full width of a piece.
+    strips = _stock_field(tree, point, (1., .009, .021), -2710, 1470, "Cross strips")
+    joints = _node(tree, "TexVoronoi", -2450, 1470, "Strip ends")
+    joints.inputs["Scale"].default_value = 67.
+    joints.inputs["Detail"].default_value = 0.
+    joints.inputs["Randomness"].default_value = .73
+    link(strips, joints.inputs["Vector"])
+    split = _node(tree, "SeparateXYZ", -2190, 1440)
+    link(joints.outputs["Color"], split.inputs[0])
+    piece = _combine(tree, 'MULTIPLY', split.outputs["X"], .46, -1920, 1460)
+
+    # Exposed pores across the ends of the strips turn into strands on a
+    # lengthwise cut. Keep that relief independent of changes in strip tint.
+    cut = _stock_field(tree, point, (1640, 43, 1640), -2710, 880, "Cross-grain vessels")
+    pores = _node(tree, "TexVoronoi", -2450, 880, "Open ends")
+    pores.inputs["Scale"].default_value = 1.
+    pores.inputs["Detail"].default_value = 0.
+    link(cut, pores.inputs["Vector"])
+    grain = _range(tree, pores.outputs["Distance"], (.10, .49), (.02, .54),
+                   -2180, 850, "Exposed cells", smooth=True)
+    tone = _combine(tree, 'ADD', piece, grain, -1690, 1400)
+    cut_colour = _ramp(tree, tone, (.109, .066, .044), (.318, .235, .153), -1420, 1520)
+    cut_rough = _range(tree, grain, (.02, .54), (.716, .482), -1430, 1090, "Open pores")
+
+    def mix(skin, cross, y, label):
+        blend = _node(tree, "MixRGB", -105, y, label)
+        link(core, blend.inputs[0])
+        link(skin, blend.inputs[1])
+        link(cross, blend.inputs[2])
+        return blend.outputs[0]
+
+    return (mix(colour, cut_colour, 1440, "Face and core"),
+            mix(gloss, cut_rough, 1150, "Sanded edge"),
+            mix(fibre, grain, 860, "Through the ply"), core)
+
+
+def _veneer(images, name, tint, low, high, *, end=False, layered=False):
     mat, bsdf, _ = _surface(name, tint, low)
     tree = mat.node_tree
     link = tree.links.new
@@ -186,8 +264,12 @@ def _veneer(images, name, tint, low, high, *, end=False):
         link(uv.outputs[0], tex.inputs["Vector"])
         maps[key] = tex.outputs["Color"]
 
+    if layered:
+        stock = _node(tree, "Attribute", -3010, 1470, "Panel coordinates")
+        stock.attribute_name = PLY
+        point = stock.outputs["Vector"]
     if end:
-        fibre = _end_grain(tree, uv.outputs[0])
+        fibre = _end_grain(tree, uv.outputs[0], layered)
         # Retain low-contrast variation in the real stock, suppress long streaks.
         cross = _node(tree, "MixRGB", -802, 386, "Transverse cut")
         cross.inputs[0].default_value = .69
@@ -195,19 +277,24 @@ def _veneer(images, name, tint, low, high, *, end=False):
         cross.inputs[2].default_value = (.58, .376, .232, 1.)
         maps["diff"] = cross.outputs[0]
     else:
-        stretch = _node(tree, "VectorMath", -1280, -580, "Long fibres")
-        stretch.operation = 'MULTIPLY'
-        stretch.inputs[1].default_value = (86, 3150, 1)
-        link(uv.outputs[0], stretch.inputs[0])
-        fibre = _noise(tree, stretch.outputs[0], 1, -1010, -590)
-    tint_field = _ramp(tree, fibre, tuple(v * (.36 if end else .75) for v in tint),
-                       tint, -775, 710)
+        path = _stock_field(tree, uv.outputs[0], (86, 3150, 1), -1280, -580, "Long fibres")
+        fibre = _noise(tree, path, 1, -1010, -590)
+    if layered and not end:
+        # Groups of long fibres are visible at 64 mm. Keep the much finer
+        # original strands and registered scan for the close views.
+        path = _stock_field(tree, point, (21, 847, 941), -2650, 150, "Outer lamina")
+        bundles = _noise(tree, path, 1., -2400, 150)
+        groups = _range(tree, bundles, (.31, .70), (0., .62), -2120, 150, "Long bundles")
+        strands = _combine(tree, 'MULTIPLY', fibre, .38, -790, -450)
+        fibre = _combine(tree, 'ADD', groups, strands, -565, -440)
+    shade = .36 if end else .57 if layered else .75
+    tint_field = _ramp(tree, fibre, tuple(v*shade for v in tint), tint, -775, 710)
     colour = _node(tree, "MixRGB", -420, 400, "Sealed lamina")
     colour.blend_type = 'MULTIPLY'
     colour.inputs[0].default_value = 1
     link(maps["diff"], colour.inputs[1])
     link(tint_field, colour.inputs[2])
-    link(colour.outputs[0], bsdf.inputs["Base Color"])
+    albedo = colour.outputs[0]
 
     sheen = _node(tree, "MapRange", -445, 100, "Sealed finish")
     sheen.inputs["To Min"].default_value = low
@@ -215,16 +302,25 @@ def _veneer(images, name, tint, low, high, *, end=False):
     link(maps["rough"], sheen.inputs["Value"])
     gloss = sheen.outputs["Result"]
     if not end:
+        if layered:
+            scatter = _range(tree, fibre, (.2, .8), (.066, -.031), -760, -1400)
+            gloss = _combine(tree, 'ADD', gloss, scatter, -521, -1310)
         marks = _scuffs(tree, uv.outputs[0], .127)
         fibre = _combine(tree, 'SUBTRACT', fibre, marks, -610, -646)
         dull = _combine(tree, 'MULTIPLY', marks, .195, -542, -884)
         gloss = _combine(tree, 'ADD', gloss, dull, -224, 152)
+    if layered:
+        albedo, gloss, fibre, core = _cross_ply(tree, point, albedo, gloss, fibre)
+    link(albedo, bsdf.inputs["Base Color"])
     link(gloss, bsdf.inputs["Roughness"])
     bsdf.inputs["Coat Weight"].default_value = .025 if end else .095
     bsdf.inputs["Coat Roughness"].default_value = .42 if end else .30
     normal = _node(tree, "NormalMap", -710, -240, "OpenGL tangent space")
     normal.uv_map = UV
     normal.inputs["Strength"].default_value = .07 if end else .51
+    if layered and not end:
+        strength = _range(tree, core, (0., 1.), (.51, .07), -1800, 520, "Fade outer grain")
+        link(strength, normal.inputs["Strength"])
     link(maps["nor_gl"], normal.inputs["Color"])
     _relief(bsdf, fibre, .000084 if end else .000049, .28, normal.outputs[0])
     return mat
@@ -334,7 +430,7 @@ def _turned_grip(images):
     factor = _combine(tree, 'DIVIDE', depth, 1.72, -1120, -390)
     pigment = _node(tree, "MixRGB", -830, 1540, "Pale fibre to open vessel")
     link(factor, pigment.inputs[0])
-    pigment.inputs[1].default_value = (1.10, 1.04, .91, 1.)
+    pigment.inputs[1].default_value = (1.15, 1.11, 1.01, 1.)
     pigment.inputs[2].default_value = (.40, .29, .20, 1.)
     colour = _node(tree, "MixRGB", -490, 1380, "Sealed bamboo")
     colour.blend_type = 'MULTIPLY'
@@ -419,6 +515,10 @@ def materials(ctx):
     images = _maps(ctx)
     palette = {
         "board": _veneer(images, "Caramel face", (1, .84, .64), .31, .56),
+        "ply": _veneer(images, "Laminated bamboo", (1., .86, .67), .31, .56, layered=True),
+        "apron": _veneer(images, "Feed lip", (.83, .67, .49), .36, .59, layered=True),
+        "plycut": _veneer(images, "Sawn laminate", (.91, .75, .59), .45, .68,
+                          end=True, layered=True),
         "rail": _turned_grip(images),
         "cut": _veneer(images, "Cut ends", (.90, .70, .56), .44, .68, end=True),
         "blackwood": _veneer(images, "Black stain", (.042, .056, .076), .36, .58),

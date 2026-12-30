@@ -209,6 +209,78 @@ The original snow measured 8.957 mm high, 0.01267788 m² at the base with
 1.000 mm minimum setback and seven seated beads. Compare those values
 and the grain measurements below before accepting the change.
 
+## W05 exposed bamboo and perch
+
+The [installed front](https://www.birdfy.com/blogs/tutorial/how-to-mount-your-birdfy-feeder-bamboo-on-a-pole-birdfy-feeder-bamboo-tutorial)
+has one dowel. In the [field photographs and tray detail](https://www.techradar.com/cameras/netvue-birdfy-bamboo-review)
+the extra rails belong to the extension. Use those views for finish only.
+In the 1200 px lawn view the pale front edge at right is about 15 px wide
+near the top. A darker, irregularly divided strip occupies roughly half.
+It also shows along the tops of the cheeks. The camera cover has long
+upright strands. The paler bars sit in small, dull cut sockets in front
+of a striped lip. The project embeds none of these photographs.
+
+The [neutral W04 cabinet](PRODUCT-W04.md) already shows a rounded highlight
+on the dowel. In [W04 Pane](GARDEN-W04.md) at 243 it merges with the lip.
+Both wide weather views leave the cabinet shaded. Grasp at 683 resolves
+grain and ice under the near foot. Keep that fine scale and the 6 mm radius.
+
+### Reading a cut
+
+The following are modelling estimates. The right return and both cheeks
+have **3.1 / 4.8 / 3.1 mm** layers. The cover and lip have **2.6 / 4.8 / 2.6 mm**
+layers. Each remains one solid. In [bamboo.py](bamboo.py) the point attribute
+`Bamboo stock · metres` stores distance along and across the outer grain
+with a fixed offset per piece, then signed depth from its midplane. The
+core occupies the central ±2.4 mm, with a 0.14 mm transition at each bond.
+Check it on profiles, inside cuts and over the nicked lip.
+
+The middle strips run across the outer grain. Their nominal spacing is
+about 15 mm with unequal divisions. Their pores affect colour, roughness
+and bump together. Long groups in the skins span about 1.2 mm across the
+grain. The registered maps and the [fine dowel fibres](RAIL.md) retain
+their physical scales. The lip is darker and the turned bamboo a little
+paler. The bored walls use the transverse cut finish. Geometry and light
+provide the contact shadow. No material displaces the mesh.
+
+On reopen inspect the five `skin_m` readings on **Bamboo | Grip origin**.
+Both `socket_gap_m` values compare the 64 flats of each 6.04 mm bore with
+the full round dowel. Expected clearance at a flat is about **0.0327 mm**,
+increasing to 0.040 mm at a vertex. The construction checks precede bevels.
+Inspect the evaluated XZ sections at Y ±104.5 mm and the four bore mouths.
+Reject penetration, an unbroken dark ring painted over the rod, a core
+stripe on the broad face or a discontinuity through a bevel.
+
+### Matched views and held-out checks
+
+Use the O2 and T2 settings below in fresh **Product05** folders. Reuse O2
+from the hinge check. For daylight use the [two-process W04 settings](GARDEN-W04.md)
+at 1920 × 804 with 20 samples, zero shutter, `--maps 2048` on development,
+`--weather cloud` and the 0.465 m return. Keep at least 1024 MiB each of
+free RAM and commit and the 8100 MiB GPU guard. Record the actual revision,
+projects, images, receipts and peaks. Reuse the [lighting study](LIGHT.md)
+for the other skies. Compare like exposures and focus.
+
+Use native windows with upper-left origin and exclusive upper bounds.
+Inspect the W04 originals first. Reserve the controls for checking the
+proposed finish after the wood comparison.
+
+| Study | X × Y in pixels | Inspect |
+|---|---|---|
+| Product O2 243 | 1166–1185 × 175–578 | Darker segmented centre between two pale edges. Compare with the grain on the cover at 926–1006 × 201–403. |
+| Product O2 243 | 929–1156 × 648–722 | Read the roll of the rod against the lip. Follow it into the socket at 1214–1276 × 641–717. |
+| Garden Pane 243 | 1172–1194 × 160–395 | Check the same edge in diffuse light above the bright patch. Compare the rod at 951–1118 × 665–740. |
+| Control · Product T2 243 | 770–1607 × 202–231 | The slide edge remains continuous across individual grains. Check the original two pale accents below. |
+| Control · Product O2 243 | 924–1020 × 414–609 | The small lettering and silver rim remain readable against the stronger grain. |
+| Control · Garden Grasp 683, `--angle grasp` | 955–967 × 486–489 and 955–967 × 500–503 | Near heel shadow and wood. W04 median L was 31 and 117. Check the frost left of the heel and all toe tips. |
+| Control · Garden Day and SunDay 100 | 1084–1285 × 490–525 | Inspect the rod and both cheeks in cloud and break. Keep the two lower pane probes clear as in W04. |
+
+If the sockets remain unclear, reserve a new **Product E** angle for a
+first look at the outer right cheek. Use the same neutral product settings
+with `--sharp --camera -.140 -.284 .060 .017 -.105 -.004 0 -.110 -.006 88 16`.
+The 0.04 mm clearance is less than a pixel here. Use sections for fit.
+The new laminate and the matched daylight comparison await Windows review.
+
 ## W04 comparison settings and grain checks
 
 Use the [Windows stage recipe](STAGE.md) at the integrated revision. Match

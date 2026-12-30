@@ -273,6 +273,29 @@ def _check_fit(p):
     check("mesh_top_m", edge(p.deck, 2, max), cabinet.DECK)
     check("apron_front_m", edge(p.lip, 0, min), cabinet.LIP_X)
     check("apron_top_m", edge(p.lip, 2, max), cabinet.LIP_Z)
+    # Measure the stock attributes on both sides of each part before bevels.
+    # A missing layer would expose the dark core over the entire face.
+    stock = {obj.name: obj for obj in p.root.children if obj.type == 'MESH'
+             and bamboo.PLY in obj.data.attributes}
+    for label, axis, thickness in (
+            ("Right return", 1, .011), ("Left dowel cheek", 1, .011),
+            ("Right dowel cheek", 1, .011), ("Tray lip", 0, .010),
+            ("Pivoting camera cover", 0, .010)):
+        if label not in stock:
+            raise ValueError(f"Missing laminate coordinates on {label}")
+        board = stock[label].data
+        layers = board.attributes[bamboo.PLY].data
+        depths = [point.vector[2] for point in layers]
+        if (board["thickness_axis"] != axis or abs(max(depths)+min(depths)) > .000001
+                or any(abs(z-v.co[axis]) > .000001
+                       for v, z in zip(board.vertices, depths, strict=True))):
+            raise ValueError(f"Check the lamination axis on {label}")
+        skin = (max(depths)-min(depths)-board["core_m"])/2
+        check(label+" skin_m", skin, (thickness-bamboo.CORE)/2)
+    for side in ("Left", "Right"):
+        cheek = stock[side+" dowel cheek"]
+        check(side+" socket_gap_m", cheek["socket_clearance_m"],
+              (contract.RAIL_RADIUS+.00004)*cos(pi/cheek["socket_flats"])-contract.RAIL_RADIUS)
     check("lens_apex_x_m", edge(p.objective, 0, min), p.lens.x)
     check("lid_top_m", edge(p.roof, 2, max), cabinet.LID_Z)
     nearest = min(abs(v.co.y) for v in p.snow.data.vertices if v.co.z < .25)

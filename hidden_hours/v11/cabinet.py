@@ -1,5 +1,5 @@
 """Editable cut stock, joinery, feed deck and post for the standard Bamboo."""
-from math import cos, pi, sin, tau
+from math import cos, hypot, pi, sin, tau
 
 import bpy
 from mathutils import Vector
@@ -133,7 +133,7 @@ class Assembly:
         return obj
 
     def mesh(self, name, material, at, verts, faces, *, bevel=0, grain=None,
-             radius=None, smooth=False):
+             radius=None, smooth=False, through=None):
         mesh = bpy.data.meshes.new(name)
         mesh.from_pydata(verts, [], faces, shade_flat=not smooth)
         mesh.update()
@@ -141,8 +141,13 @@ class Assembly:
         for key in finishes:
             mesh.materials.append(self.palette[key])
         if grain is not None:
-            mesh.materials.append(self.palette["blackcut" if material == "blackwood" else "cut"])
-            bamboo.grain_uv(mesh, grain, f"{name} {at}", radius)
+            stock = f"{name} {at}"
+            end = "blackcut" if material == "blackwood" else "cut"
+            if through is not None:
+                bamboo.layup(mesh, grain, through, stock)
+                end = "plycut"
+            mesh.materials.append(self.palette[end])
+            bamboo.grain_uv(mesh, grain, stock, radius)
         obj = self.link(name, mesh, at)
         if bevel:
             fillet = obj.modifiers.new("Edge radius", 'BEVEL')
@@ -153,11 +158,11 @@ class Assembly:
         return obj
 
     def panel(self, name, mat, at, size, bevel=.0004, *, axis=0, radius=0,
-              holes=(), grain=None):
+              holes=(), grain=None, through=None):
         """Section outlines are local YZ for X, ZX for Y and XY for Z."""
         rect = rectangle(size[(axis+1) % 3], size[(axis+2) % 3], radius)
         v, f = _extrude(axis, size[axis], rect, holes)
-        return self.mesh(name, mat, at, v, f, bevel=bevel, grain=grain)
+        return self.mesh(name, mat, at, v, f, bevel=bevel, grain=grain, through=through)
 
     def turn(self, name, mat, at, axis, profile, n=48, *, closed=False, bevel=0,
              grain=None):
@@ -236,12 +241,35 @@ def _apron(a):
                 j = (i+1) % n
                 faces.append((p+i-n, p+j-n, p+j, p+i))
     faces.extend((tuple(reversed(range(n))), tuple(range(p, p+n))))
-    lip = a.mesh("Tray lip", "board", (LIP_X+.005, 0, (LIP_Z-.024)/2),
-                 verts, faces, grain=1, smooth=True)
+    lip = a.mesh("Tray lip", "apron", (LIP_X+.005, 0, (LIP_Z-.024)/2),
+                 verts, faces, grain=1, through=0, smooth=True)
     for face in lip.data.polygons:
         if face.index >= len(faces)-2 or face.index % (n//4) == n//4-1:
             face.use_smooth = False
     return lip
+
+
+def _socket(cheek, radius, sides):
+    """Keep the original through-bore. Only its drilled wall takes the cut finish."""
+    mesh = cheek.data
+    x, _, z = cheek.location
+
+    def radial(p):
+        return hypot(x+p.x, z+p.z+contract.RAIL_RADIUS)
+
+    walls = [f for f in mesh.polygons if abs(f.normal.y) < .001
+             and all(abs(radial(mesh.vertices[i].co)-radius) < 1e-7 for i in f.vertices)]
+    if len(walls) != sides:
+        raise ValueError(f"Check the drilled faces on {cheek.name}")
+    for wall in walls:
+        wall.material_index = 1
+        wall.use_smooth = True
+    # Compare against a full cylinder, including the flats between vertices.
+    clearance = min(radial(f.center) for f in walls)-contract.RAIL_RADIUS
+    if clearance <= 0:
+        raise ValueError(f"Socket on {cheek.name} intersects the perch")
+    cheek["socket_flats"] = len(walls)
+    cheek["socket_clearance_m"] = clearance
 
 
 def _landing(a):
@@ -253,12 +281,14 @@ def _landing(a):
     rail["useful_half_span_m"] = .095
     rail["contact_top"] = contract.RAIL_TOP
     lip = _apron(a)
+    bore, sides = r+.00004, 64
     for s, hand in ((1, "Left"), (-1, "Right")):
         # Local profile axes are Z and X. Keep a clean bore through each cheek.
-        holes = [circle(r+.00004, .0055-r, -.035, 64),
+        holes = [circle(bore, .0055-r, -.035, sides),
                  circle(.0019, -.0005, -.022), circle(.0030, -.0005, -.008)]
-        a.panel(hand + " dowel cheek", "board", (.035, s*.1045, -.0055),
-                (.098, .011, .037), .00044, axis=1, holes=holes, grain=0)
+        cheek = a.panel(hand + " dowel cheek", "ply", (.035, s*.1045, -.0055),
+                        (.098, .011, .037), .00044, axis=1, holes=holes, grain=0, through=1)
+        _socket(cheek, bore, sides)
         _screw(a, (.027, s*.10975, -.006), 1, s, finish="alloy", depth=.016)
     return rail, lip, _grate(a)
 
@@ -335,8 +365,8 @@ def casework(a):
             _hinge_stock(a, hand + " return", "blackwood", (.171, s*.1045, .1295),
                          (.174, .011, .307), .00052)
         else:
-            a.panel(hand + " return", "board", (.171, s*.1045, .1295),
-                    (.174, .011, .307), .00052, grain=2)
+            a.panel(hand + " return", "ply", (.171, s*.1045, .1295),
+                    (.174, .011, .307), .00052, grain=2, through=1)
         a.panel(hand + " camera partition", "board", (.1915, s*.038, .148),
                 (.133, .004, .270), .00029, grain=2)
         for y in (.0415, .0975):
@@ -353,8 +383,8 @@ def casework(a):
         bamboo.slide_uv(slide.data, s)
         panels.append(slide)
 
-    door = a.panel("Pivoting camera cover", "board", (.120, 0, .148),
-                   (.010, .080, .270), .00045, grain=2,
+    door = a.panel("Pivoting camera cover", "ply", (.120, 0, .148),
+                   (.010, .080, .270), .00045, grain=2, through=0,
                    holes=[rectangle(.0504, .0804, .0096, v=-.079, n=12)])
     a.panel("Camera well floor", "board", (.1915, 0, .0145),
             (.133, .072, .003), .00022, grain=0)
