@@ -1,0 +1,254 @@
+"""Editable sweeps in metres, shared by the launch willow and the garden."""
+from array import array
+from math import cos, exp, pi, sin, tau
+from random import Random
+
+import bpy
+from mathutils import Vector
+
+from .contract import LAUNCH, RAIL_RADIUS, TAKEOFF
+
+
+UP = Vector((0, 0, 1))
+
+
+class Batch:
+    """Keep small surfaces in one mesh per material, with real object origins."""
+
+    def __init__(self, uv=False):
+        self.verts = []
+        self.faces = []
+        self.uv = array("f") if uv else None
+
+    def emit(self, group, name, material, pivot=None):
+        mesh = bpy.data.meshes.new(name)
+        vertices = self.verts if pivot is None else [v - pivot for v in self.verts]
+        mesh.from_pydata(vertices, [], self.faces, shade_flat=False)
+        if self.uv is not None:
+            layer = mesh.uv_layers.new(name="Metres", do_init=False)
+            mesh.attributes[layer.name].data.foreach_set("vector", self.uv)
+        mesh.materials.append(material)
+        mesh.update()
+        obj = bpy.data.objects.new(name, mesh)
+        if pivot is not None:
+            obj.location = pivot
+        group.objects.link(obj)
+        return obj
+
+    def tube(self, points, radii, sides=8, *, grain=0., offset=(0., 0.)):
+        """Parallel-transport rings with the UV seam under horizontal limbs."""
+        phase = tau * offset[0]
+        distance = offset[1]
+        base = len(self.verts)
+        for i, (p, r) in enumerate(zip(points, radii, strict=True)):
+            tangent = (points[min(i+1, len(points)-1)] - points[max(i-1, 0)]).normalized()
+            if i:
+                distance += (p - points[i-1]).length
+                normal = previous.rotation_difference(tangent) @ normal
+            else:
+                ref = -UP if abs(tangent.z) < .92 else Vector((0, 1, 0))
+                normal = (ref - tangent * ref.dot(tangent)).normalized()
+            previous = tangent
+            across = tangent.cross(normal)
+            row = len(self.verts)
+            for j in range(sides):
+                a = tau*j/sides
+                ripple = .055*sin(3*a + phase + 2*distance) + .026*cos(7*a - 5*distance)
+                self.verts.append(p + (normal*cos(a) + across*sin(a))*r*(1 + grain*ripple))
+            if i:
+                for j in range(sides):
+                    a, b = row + j, row + (j+1) % sides
+                    self.faces.append((a-sides, b-sides, b, a))
+                    if self.uv is not None:
+                        u0, u1 = tau*(j/sides - .5), tau*((j+1)/sides - .5)
+                        u = offset[0]
+                        self.uv.extend((u + u0*last_r, last_v, u + u1*last_r, last_v,
+                                        u + u1*r, distance, u + u0*r, distance))
+            last_r, last_v = r, distance
+        self.faces.append(tuple(reversed(range(base, base+sides))))
+        self.faces.append(tuple(range(row, row+sides)))
+        if self.uv is not None:
+            for v, r, indices in ((offset[1], radii[0], reversed(range(sides))),
+                                  (distance, radii[-1], range(sides))):
+                for j in indices:
+                    a = tau*j/sides
+                    self.uv.extend((offset[0]+r*cos(a), v+r*sin(a)))
+
+    def oval(self, centre, radii, axis=UP, sides=8, rings=4, tip=0., rough=0.):
+        """Ellipsoid with polar vertices, optional taper and broken outline."""
+        z = axis.normalized()
+        x = (UP.cross(z) if abs(z.z) < .98 else Vector((0, 1, 0)).cross(z)).normalized()
+        y = z.cross(x)
+        x, y, z = (v*r for v, r in zip((x, y, z), radii))
+        south = len(self.verts)
+        self.verts.append(centre - z)
+        for i in range(1, rings+1):
+            phi = pi*(i/(rings+1)-.5)
+            h = sin(phi)
+            span = cos(phi)*(1-tip*h)
+            row = len(self.verts)
+            for j in range(sides):
+                a = tau*(j+.12*sin(phi))/sides
+                uneven = 1 + rough*(.6*cos(3*a+phi)+.4*sin(5*a-2*phi))
+                self.verts.append(centre + z*h + (x*cos(a) + y*sin(a))*span*uneven)
+            for j in range(sides):
+                a, b = row+j, row+(j+1) % sides
+                self.faces.append((south, b, a) if i == 1 else (a-sides, b-sides, b, a))
+        north = len(self.verts)
+        self.verts.append(centre + z)
+        for j in range(sides):
+            self.faces.append((row+j, row+(j+1) % sides, north))
+
+
+def smooth_path(controls, radii, steps):
+    """Cubic centre line. Keep each specified knot and blend the taper."""
+    points, widths = [], []
+    tangents = [(controls[min(i+1, len(controls)-1)] - controls[max(i-1, 0)]).normalized()
+                for i in range(len(controls))]
+    for i, (a, b) in enumerate(zip(controls, controls[1:])):
+        chord = (b-a).length
+        for j in range(steps):
+            t = j/steps
+            lift = (tangents[i]*(1-t) - tangents[i+1]*t) * (t*(1-t)*chord)
+            points.append(a.lerp(b, t*t*(3-2*t)) + lift)
+            widths.append(radii[i]*(1-t) + radii[i+1]*t)
+    return points + [controls[-1]], widths + [radii[-1]]
+
+
+def _lip(snow, grains, start, run, width, depth, rng):
+    """A slumped D-section, with individual crystals seated on its upper rim."""
+    axis = run.normalized()
+    lateral = UP.cross(axis).normalized()
+    above = axis.cross(lateral)
+    n = max(10, round(run.length/(width*.32)))
+    begin = len(snow.verts)
+    sides = 18
+    phase = tau*rng.random()
+    for i in range(n+1):
+        t = i/n
+        edge = .09+.91*sin(pi*t)**.33
+        load = edge*(.85 + .15*cos(t*11+phase) + rng.uniform(-.07, .07))
+        centre = start + run*t + lateral*(width*.11*sin(t*8+phase))
+        row = len(snow.verts)
+        for j in range(sides):
+            a = tau*j/sides
+            sz = sin(a)
+            bulge = 1+.106*cos(3*a+phase+t*8)+rng.uniform(-.067, .067)
+            side = lateral*width*cos(a)
+            lift = above*(depth*sz*(1 if sz > 0 else .52))
+            point = centre + (side+lift)*load*bulge
+            snow.verts.append(point)
+            if 0 < i < n and sz > -.1 and rng.random() < .37:
+                r = rng.uniform(.00018, .00056)
+                grains.oval(point, (r, .85*r, r*1.14), sides=6, rings=2, rough=.18)
+        if i:
+            for j in range(sides):
+                a, b = row+j, row+(j+1) % sides
+                snow.faces.append((a-sides, b-sides, b, a))
+    snow.faces.extend((tuple(reversed(range(begin, begin+sides))), tuple(range(row, row+sides))))
+
+
+def deposit(snow, start, end, width, depth, rng, grains=None):
+    """Interrupted ridges on horizontal spans, extra geometry at the launch grip."""
+    run = end - start
+    if grains is not None:
+        _lip(snow, grains, start, run, width, depth, rng)
+        return
+    axis = run.normalized()
+    lateral = UP.cross(axis).normalized()
+    n = max(2, round(run.length / (1.45*width)))
+    for i in range(n):
+        size = rng.uniform(.72, 1.15)
+        p = start + run*((i+.5)/n) + lateral*(width*rng.uniform(-.17, .17))
+        snow.oval(p, (width*size, depth*size, run.length*.79/n), axis,
+                  sides=8, rings=3, rough=.14)
+
+
+def _shoot(wood, buds, seams, root, delta, radius, rng):
+    """Young red stems with alternate nodes and overlapping bud scales."""
+    bend = Vector((rng.uniform(-1, 1), rng.uniform(-1, 1), .6))*delta.length*.085
+    path, widths = smooth_path([root, root+delta*.42+bend, root+delta*.72+bend, root+delta],
+                               [radius, radius*.77, radius*.57, radius*.30], 4)
+    wood.tube(path, widths, sides=10)
+    for j, k in enumerate((3, 6, 9, 12)):
+        axis = (path[k]-path[k-1]).normalized()
+        side = axis.cross(Vector((.4, .9, .1))).normalized() * (-1 if j % 2 else 1)
+        r = rng.uniform(.00068, .00120)
+        foot = path[k] + side*widths[k]*.56
+        lead = (axis + side*(.12 if k == 12 else .52)).normalized()
+        seams.oval(foot, (r, .9*r, .76*r), lead, 9, 4)
+        buds.oval(foot + lead*(r*1.45), (r, .87*r, 2.1*r), lead, 10, 5, tip=.42)
+        wood.oval(foot + lead*(r*.69) + side*(.33*r),
+                  (.84*r, .77*r, 1.26*r), lead, 9, 4, tip=.22)
+    return path, widths
+
+
+def build(g):
+    """Hold the entire swept contact patch straight through the launch."""
+    rng = Random(2471)
+    origin = Vector(TAKEOFF) - UP*RAIL_RADIUS
+    group = g.group("01  •  Launch willow")
+    trunk, grip = Batch(uv=True), Batch()
+    snow, grains, buds, seams = Batch(), Batch(), Batch(), Batch()
+    base = origin + Vector((-.46, .71, 0))
+    base.z = g.height(base.x, base.y) - .105
+    fork = origin + Vector((-.417, .618, -.38))
+    elbow = origin + Vector((-.116, .237, -.027))
+    main = [base, base+Vector((.058, -.036, .44)), fork+Vector((-.058, .08, -.36)),
+            fork, origin+Vector((-.286, .523, -.138)), origin+Vector((-.202, .392, -.068)),
+            elbow, origin+Vector((-.090, .183, -.017))]
+    trunk.tube(*smooth_path(main, [.142, .095, .081, .068, .045, .023, .013, .010], 6),
+               28, grain=1, offset=(.62, .17))
+    crown = [fork, fork+Vector((-.145, .034, .33)), fork+Vector((-.245, -.084, .73)),
+             fork+Vector((-.34, -.03, 1.37)), fork+Vector((-.59, .08, 2.09))]
+    trunk.tube(*smooth_path(crown, [.057, .044, .031, .021, .009], 6),
+               22, grain=1, offset=(.32, .25))
+    g.willow = crown
+    trunk.emit(group, "Willow  •  Fluted trunk and low fork", g.bark)
+    local = [(-.112, .23, -.026), (-.089, .183, -.017), (-.053, .13, -.008),
+             (-.012, .083, -.003), (0, .051, 0), (0, .04, 0), (0, .03, 0),
+             (0, -.03, 0), (0, -.04, 0), (0, -.051, 0), (-.009, -.078, -.005),
+             (-.032, -.112, -.018), (-.043, -.16, -.026), (-.082, -.208, -.04)]
+    arm = [origin + Vector(co) for co in local]
+    widths = [.010, .0106, .0083, .0071] + [RAIL_RADIUS]*6 + [.0056, .0045, .0036, .0022]
+    seat, radii = smooth_path(arm, widths, 5)
+    grip.tube(seat, radii, 36)
+    # Keep bark pores and bud scars off the exact pad and claw surface.
+    for i in (0, 1, 2, 3, 10, 11, 12):
+        for _ in range(16):
+            j = i*5 + rng.randrange(5)
+            axis = (seat[j+1]-seat[j]).normalized()
+            side = axis.cross(UP).normalized()
+            normal = side.cross(axis)
+            t, a = rng.random(), rng.uniform(-1.3, 1.3)
+            radius = radii[j]*(1-t) + radii[j+1]*t
+            centre = seat[j].lerp(seat[j+1], t) + (normal*cos(a) + side*sin(a))*radius*.99
+            seams.oval(centre, (.00014, .00013, rng.uniform(.00025, .00074)), axis, 6, 2)
+    for i, delta in ((1, (-.098, .024, .061)), (2, (-.077, -.044, .032)),
+                     (3, (.048, .032, -.025)), (10, (-.062, -.022, -.014)),
+                     (11, (.015, -.051, -.077)), (12, (-.072, .011, .016))):
+        _shoot(grip, buds, seams, arm[i], Vector(delta), rng.uniform(.0015, .0025), rng)
+    for i in (0, 1, 2, 10, 11):
+        deposit(snow, arm[i]+UP*widths[i], arm[i+1]+UP*widths[i+1],
+                widths[i]*.93, widths[i]*.59, rng, grains)
+    grip.emit(group, "Willow  •  Bare 12 mm seat and adventitious shoots", g.shoot)
+    buds.emit(group, "Willow  •  Russet bud scales", g.bud)
+    seams.emit(group, "Willow  •  Lenticels and leaf scars", g.scar)
+    snow.emit(group, "Willow  •  Broken crust", g.snow)
+    grains.emit(group, "Willow  •  Hoarfrost at the lip", g.ice)
+    tip = arm[-1]
+    axis = Vector((-.067, -.026, -.018))
+    loose = [Batch() for _ in range(5)]
+    path, radii = _shoot(*loose[:3], tip, axis, .0021, rng)
+    ledge = path[3] + UP*radii[3]
+    deposit(loose[3], path[1]+UP*radii[1], path[5]+UP*radii[5],
+            .0023, .0018, rng, loose[4])
+    for batch, mat in zip(loose, (g.shoot, g.bud, g.scar, g.snow, g.ice)):
+        obj = batch.emit(group, "Willow  •  Spring tip", mat, pivot=tip)
+        for frame in range(LAUNCH, LAUNCH+265):
+            t = g.seconds(frame)
+            obj.rotation_euler.x = -.089*exp(-11*t)*sin(41*t) if t < .55 else 0.
+            obj.keyframe_insert("rotation_euler", index=0, frame=frame)
+            if t >= .55:
+                break
+    return ledge
