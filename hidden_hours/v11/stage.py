@@ -38,6 +38,8 @@ def arguments():
     parser.add_argument("--light", choices=("day", "sky", "neutral", "rake"), default="day")
     parser.add_argument("--weather", choices=tuple(cinema.SKIES), default="cloud",
                         help="Outdoor daylight at the measured winter sun direction")
+    parser.add_argument("--sun-bearing", type=float,
+                        help="World azimuth of the winter light in degrees from +X toward +Y")
     parser.add_argument("--mist", type=float, default=.014, help="Outdoor day scattering per metre")
     parser.add_argument("--bounce", type=float, default=1., help="Outdoor day snow return multiplier")
     parser.add_argument("--bounce-drop", type=float, default=cinema.BOUNCE_DROP,
@@ -73,8 +75,10 @@ def arguments():
         parser.error("Check the winter mist density, snow return and sky opening strengths")
     if not (.15 <= args.bounce_drop <= .85 and 0. <= args.low_fill <= 3.):
         parser.error("Check the drop in metres and the low reflector multiplier")
+    if args.sun_bearing is not None and not -180. <= args.sun_bearing <= 180.:
+        parser.error("Choose a sun bearing between -180 and 180 degrees")
     if ((args.openings != 1. or args.low_fill != 1. or args.bounce_drop != cinema.BOUNCE_DROP
-         or args.weather != "cloud")
+         or args.weather != "cloud" or args.sun_bearing is not None)
             and (args.kind not in OUTDOOR or args.light != "day")):
         parser.error("Use opening, reflector and weather controls only for exterior daylight studies")
     if args.camera and (not all(map(isfinite, args.camera)) or min(args.camera[-2:]) < .1):
@@ -243,6 +247,8 @@ def populate(ctx, a):
         camera_override = cinema.fixed(v[:3], v[3:6], v[6:9], v[9], v[10])
     cinema.light(ctx, a.light, a.mist, a.bounce, a.openings, a.bounce_drop, a.low_fill,
                  a.room_return, a.weather)
+    if a.sun_bearing is not None:
+        ctx.garden.sun = cinema.aim_daylight(ctx.scene, a.sun_bearing)
     ctx.camera = cinema.camera(ctx, camera_override, a.sharp)
     if a.words:
         from v11 import lettering

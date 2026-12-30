@@ -319,6 +319,8 @@ def run():
                         help="Also print the same daylight result without added contrast")
     parser.add_argument("--plain-barbs", action="store_true",
                         help="Suppress only the extra directional return on dark contour tips")
+    parser.add_argument("--sun-bearing", type=float,
+                        help="Relight one unlettered exterior test around world Z, in degrees")
     parser.add_argument("--maps", type=int, default=0, choices=(0, 1024, 2048, 4096, 8192))
     args = parser.parse_args(sys.argv[sys.argv.index("--")+1:])
     if os.name != "nt" or not bpy.app.background or bpy.data.filepath:
@@ -342,11 +344,23 @@ def run():
                      or (src/"study.json").resolve() != src/"study.json"):
         parser.error("Pair only an original build-only study with one visible vocal page")
     scene = _scene(study, blend)
-    if args.compare_agx or args.plain_barbs:
+    relight = args.sun_bearing is not None
+    if args.compare_agx or args.plain_barbs or relight:
         if (lettered or not src.is_relative_to(root/"Tests")
                 or not dest.is_relative_to(root/"Tests") or "winter_sky" not in study):
             parser.error("Use unlettered outdoor Tests for the daylight comparison")
         _day_comparison(scene, study, args.plain_barbs)
+    if relight:
+        from v11 import cinema
+        if args.plain_barbs:
+            parser.error("Compare the winter bearing and feather response separately")
+        cinema.aim_daylight(scene, args.sun_bearing)
+        study["control"] = "Winter light from another direction"
+        study["original_sky"] = study["winter_sky"]
+        study["winter_sky"] = cinema.sun_in(scene)
+        if (study["winter_sky"] == study["original_sky"]
+                or study["daylight"] != cinema.openings_in(scene)):
+            raise ValueError("Change only the bearing of the sky and its sun")
     study["devices"] = render.optix()
     study["texture_limit"] = args.maps
     study["assembled_in"] = src.relative_to(root).as_posix()
@@ -375,6 +389,8 @@ def run():
     elapsed = round(perf_counter()-start, 3)
     if render.signature(blend) != study["project"]:
         raise RuntimeError("The assembly changed during rendering")
+    if relight and cinema.sun_in(scene) != study["winter_sky"]:
+        raise RuntimeError("The control sunlight shifted during rendering")
     if "pair" in record and _identity(home, root, src, lettered or dest, study) != record["pair"]:
         raise RuntimeError("The study inputs changed during rendering")
     if lettered:
@@ -386,6 +402,8 @@ def run():
         # A control cannot supply 001068.png to a desk study.
         photo = dest/"Plain.png"
         record["control"] = "Black feather reflections at zero"
+    elif relight:
+        photo = dest/"Bearing.png"
     else:
         photo = dest/f"{study['frame']:06d}.png"
     tmp.rename(photo)
