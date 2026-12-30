@@ -521,6 +521,16 @@ def _winter_sources(scene):
             or transform.invert or transform.inputs["Angle"].is_linked
             or transform.inputs["Center"].is_linked or any(transform.inputs["Center"].default_value)):
         raise ValueError("Check the measured equirectangular sky and its Z rotation")
+    if world["Weather"] == "ridge":
+        outputs = [node for node in world.node_tree.nodes
+                   if node.bl_idname == "ShaderNodeOutputWorld" and node.is_active_output]
+        source = transform.inputs["Vector"]
+        if (len(outputs) != 1 or not outputs[0].inputs["Surface"].is_linked
+                or outputs[0].inputs["Surface"].links[0].from_node != sky
+                or sky.mute or transform.mute or not source.is_linked
+                or source.links[0].from_node.bl_idname != "ShaderNodeTexCoord"
+                or source.links[0].from_socket.name != "Generated"):
+            raise ValueError("Keep the measured panorama on the active world output")
     lamps = [o for o in scene.objects if o.type == 'LIGHT' and o.data.type == 'SUN']
     if len(lamps) != 1 or lamps[0].hide_render:
         raise ValueError("Expected one visible winter sun")
