@@ -91,6 +91,7 @@ def _plates(root, src):
                 or study["kind"] != cut.kind or study["clock"] != CLOCK or not study["words"]
                 or study["component"] != "all" or study["sharp"] or not study["shutter"] > 0
                 or study["shutter"] != camera["shutter"] or study["daylight"] != recipe["daylight"]
+                or study["winter_sky"] != recipe["winter_sky"]
                 or study["take"] != dict(first=cut.first, stop=cut.stop)
                 or study["settings"] != camera["settings"] or study["code"] != recipe["code"]
                 or any(camera["settings"][k] != v for k, v in gate.items())):

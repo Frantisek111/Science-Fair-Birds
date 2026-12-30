@@ -117,6 +117,7 @@ def _preflight(args, home, src):
             or not isclose(r.motion_blur_shutter, study["shutter"], abs_tol=1.e-6)
             or not scene.camera.data.dof.use_dof
             or study["linked"] != stage.outside_inputs(home)
+            or study["winter_sky"] != cinema.sun_in(scene)
             or study["daylight"] != cinema.openings_in(scene)):
         raise ValueError("Inspect the take, shutter, camera or linked files")
     cards = render.optix()
@@ -129,7 +130,7 @@ def _prepare(root, src, dest, study, cut, cards, args):
     # A single series can use different per-camera samples and apertures.
     shared = {k: study[k] for k in ("clock", "code", "version", "exposure", "detail",
                                      "light", "mist_per_m", "bounce_scale", "opening_scale",
-                                     "bounce_drop_m", "low_fill_scale", "daylight")}
+                                     "bounce_drop_m", "low_fill_scale", "daylight", "winter_sky")}
     shared.update(first=PROOF[0], stop=PROOF[1]+1, fps=FPS, devices=cards,
                   gate={k: study["settings"][k] for k in ("width", "height", "depth")},
                   media=[row for row in study["linked"] if row[0] != "font"])
