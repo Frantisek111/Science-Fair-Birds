@@ -386,10 +386,20 @@ class Vane:
         points = self.xyz
         if lift:
             points = []
+            intervals = {"Greater": 8, "Median": 10, "Lesser": 13}.get(self.kind)
+            outer = smooth(.79, .13, (self.i-1)/intervals) if intervals else None
             for x, y, z in self.xyz:
                 t = min(1., max(0., x*1000./self.length))
                 bend = smooth(0., .31, t)*(.86+.14*sin(pi*t))
-                points.append((x, y, z+.001*lift*bend))
+                height = lift*bend
+                if outer is not None:
+                    # The 19.76 mm station of Greater 02 crossed the convex
+                    # S02 web at both edges. Climb with the underlying fan
+                    # over a common physical distance across all three rows.
+                    # Rachis, web and fringe use the same local coordinates.
+                    rim = min(1., (2000.*y/self.width)**2)
+                    height += smooth(2.42, 19.65, 1000.*x)*(.96+.62*outer+.185*rim)
+                points.append((x, y, z+.001*height))
         mesh.from_pydata(points, [], self.faces)
         mesh.update()
         mesh.polygons.foreach_set("use_smooth", [True]*len(mesh.polygons))

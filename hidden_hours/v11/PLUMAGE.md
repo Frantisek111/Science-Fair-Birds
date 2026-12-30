@@ -133,6 +133,18 @@ In [leading.py](leading.py) the two joints share one curved profile in folded bo
 
 Repeat the 411 Head traces with the [diagnostic cameras](VIEWS.md). Check x 914 through 941 on all four rows for a gradual change of the boundary and individual yellow tips. Compare the same corner at 393 and 719. Reject a replacement bare patch, an isolated step below the shoulder or yellow tips suspended off the breast in Flight. Check the three-quarter closing view at 701 for a passing edge in front of the short blue coverts. The open wing at 574 has its own separate junction between elbow and hand.
 
+## Covering the open wrist
+
+The [574 measurements](FLIGHT-W07.md#under) locate three different features in the [raised wing](review/bird-w07-under.jpg). A near wrist skin patch interrupts the surrounding feathers at x 800–805, y 195. The upright edge at x 833, y 56 and 107 belongs to the alula. Two pale slivers at x 550, y 142 and 187 are opposite sides of Greater 02, about 19.76 mm along that feather. The rays describe the photographed surface. Recheck the underlying webs separately for physical overlap.
+
+Compare Holger Uwe Schmitt's [backlit view](https://commons.wikimedia.org/wiki/File:13_bis_15_Zentimeter_wird_eine_Kohlmeise_lang._01.jpg) and [side view](https://commons.wikimedia.org/wiki/File:13_bis_15_Zentimeter_wird_eine_Kohlmeise_lang._03.jpg) for the soft grey curve below the shafts and the dark thumb against the sky. Both images are CC BY-SA 4.0, used as visual references only. The [study of the alula in slow flight](https://pmc.ncbi.nlm.nih.gov/articles/PMC4423427/) informed the motion. The opening angles here are animation choices.
+
+The additional **Carpal tips** in leading.py have 384 short groups per wing on the hero model. Their roots stay with the forearm, the tips rest over the hand and the narrow middle shares both movements. The joint at the wrist is the common origin. Nine editable shape keys apply the relative rotation to the forearm share. As the wing closes the layer rolls beneath the seated palm. In wing.py the alula shows a closer grouping during the stroke and retains its full opening at the brake.
+
+The three rows of dorsal coverts in vane.py rise over the convex secondaries on opening. The correction grows with distance along the wing chord, reaching an extra 1.58 mm on the outer greater shafts with up to 0.185 mm more towards their edges. The closed white bar still follows its independent flank key. The long feathers keep their original surfaces and poses.
+
+Repeat [the registered views](VIEWS.md) at 574, 701 and 719. Require continuous fine cover across the central wrist samples, a narrow alula, a clean line along S02 and no new separation of the upper rows in the opposite camera. Check the folded bar and flank at 411, then follow both wrists through the filmed approach before acceptance. The measurements and photographs in this section describe W07. The new surfaces await the Windows comparison.
+
 ## Alternatives if the groom falls short
 
 No paid asset has been bought or downloaded. [Triduza's animated rig](https://www.turbosquid.com/3d-models/great-tit-animated-1385915) lists FBX and Maya versions. If considering it, ask the artist for a Cycles close-up showing the eye, toes and unfolding wing and confirm the licence permits the intended project handoff. [Yuriy Dulich's groom](https://www.artstation.com/marketplace/p/63qK/great-tit) specifies Maya, Yeti and Arnold. A Blender production would need an artist-supplied export of the groom with its animation and new shaders. These are possible references for a buying decision. Neither listing establishes a working replacement for this production.

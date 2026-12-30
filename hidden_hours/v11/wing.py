@@ -201,8 +201,11 @@ def _air(kind, index, u, f):
         if kind == "Alula":
             # Keep the thumb feathers on the leading surface in cruise.
             # A small slot opens above the palm as the bird brakes.
-            base = f.wrist+X*(.8+.95*u+1.3*f.brake)+normal*(.36+.45*u+.7*f.brake)
-            theta = 95.+10.*u+(12.+5.*u)*f.brake
+            # Keep the three vanes close together along the moving ridge
+            # in cruise. Retain the fully separated braking position.
+            base = f.wrist+X*(.48+.65*u+(1.62+.30*u)*f.brake)
+            base += normal*(.36+.45*u+.7*f.brake)
+            theta = 95.+6.2*u+(12.+8.8*u)*f.brake
             rise = .047+.12*f.brake
         elif kind == "Palm lining":
             # The first vane crosses behind the last forearm covert.
@@ -397,6 +400,9 @@ class Wing:
                 basis = _rotation(_mirror(b-a, side), _mirror(normal, side))
                 self.wrist_fit.extend(leading.tuck(layer, a, basis, side)
                                       for layer in layers)
+                if j == 2:
+                    self.carpus = leading.Carpal(bird, obj, self.label, side, brush,
+                                                  detailed, a, basis)
             base = obj
         self.fold = leading.Propatagium(bird, self.parts[0], side, self.label,
                                        lining_mat, brush, detailed)
@@ -453,6 +459,7 @@ class Wing:
             _key(obj, frame, inv@((pos-last_p)*.001), inv@rot)
             last_p, last_q = pos, rot
             pivots.append((pos, rot.inverted()))
+        self.carpus.pose(frame, f.spread, pivots[2][1] @ pivots[1][1].inverted())
         # The fold is a child of the shoulder like the other flight
         # surfaces. Its two hinge displacements follow the real joints.
         upper = _mirror(f.elbow-f.shoulder, sign)

@@ -106,7 +106,7 @@ def wrist_line(z, side):
             +.087*sin(1.72*z+.49*side)+.057*cos(3.43*z))
 
 
-def tuck(obj, origin, rotation, side):
+def tuck(obj, origin, rotation, side, *, under_palm=False):
     """Seat the elbow and palm together at rest, leaving the long shafts free."""
     obj.shape_key_add(name="Basis", from_mix=False)
     closed = obj.shape_key_add(name="Seated wrist", from_mix=False)
@@ -121,6 +121,11 @@ def tuck(obj, origin, rotation, side):
     dx, dy, dz = rotation.inverted() @ V((0., -side*.001, 0.))
     for k in range(0, len(points), 3):
         u, v, w = points[k], points[k+1], points[k+2]
+        if under_palm:
+            # Closed elbow and palm point in nearly opposite directions.
+            # The bridging tips roll under the palm, within its soft core.
+            u, v, w = .00105+.16*u, .21*v, .21*w
+            points[k], points[k+1], points[k+2] = u, v, w
         z = origin.z + zx*u + zy*v + zz*w
         x = origin.x + xx*u + xy*v + xz*w
         if z >= 2.7 or x < -5.:
@@ -133,6 +138,80 @@ def tuck(obj, origin, rotation, side):
         points[k+2] += shift*dz
     closed.data.foreach_set("co", points)
     return closed
+
+
+def _carpus(side, detailed):
+    """Short feathers crossing the joint. Local X is zero at the carpus."""
+    rng = Random(28501+side)
+    field = groom.Fibres()
+
+    def surface(x, angle):
+        j = 1 if x < 0. else 2
+        length = _ARMS[j][0]
+        station = x+length if j == 1 else x
+        p, n = _position(j, (station+.77)/(length+1.54),
+                         angle if side < 0 else .5*tau-angle)
+        p.x = x
+        return p, n
+
+    count = 384 if detailed else 152
+    for i in range(count):
+        # Cover the full arc including the ventral edge of the thumb.
+        # Stagger the roots on the forearm and fan over the palm.
+        a = tau*(i+rng.random())/count
+        arc = -.48*cos(a)+rng.uniform(-.29, .28)
+        b, nb = surface(rng.uniform(-2.51, -.91), a)
+        m, nm = surface(rng.uniform(.09, .66), a+.57*arc)
+        p, nt = surface(rng.uniform(1.38, 3.65), a+arc)
+        tangent = (p-b).cross(nm).normalized()
+        light = groom.smooth(.12, -.86, sin(a))
+        pigment = vane.SLATE.lerp(vane.ASH, .105+.64*light)
+        pigment = pigment.lerp(vane.SILVER, light*(.15+.09*sin(5.*a)))
+        # The dark edge continues onto the separate alula. Several fine
+        # tips interrupt each wider vane and soften the carpal outline.
+        pigment *= rng.uniform(.72, 1.14)*(1.-.26*groom.smooth(.53, .95, cos(a)))
+        width = rng.uniform(.13, .29)
+        loft = rng.uniform(.37, .82)
+        for k in range(5 if detailed else 3):
+            v = tangent*(rng.uniform(-width, width) if k else 0.)
+            h = loft*(rng.uniform(.83, 1.23) if k else .86)
+            end = p+(p-m)*rng.uniform(-.19, .23)+.53*h*nt+v
+            field.tuft((b-.096*nb+.17*v)*.001, (m+h*nm+.69*v)*.001, end*.001,
+                       nm, tangent, (.78*width if not k else rng.uniform(.017, .042))*.001,
+                       pigment, rng.uniform(.52, .69), (1., .42, 0.), rng.uniform(.88, 1.14),
+                       root_width=.58)
+    return field
+
+
+class Carpal:
+    """Two moving bases share one pivot. Roots on forearm, tips on hand."""
+
+    def __init__(self, bird, parent, label, side, brush, detailed, origin, rotation):
+        field = _carpus(side, detailed)
+        obj = field.publish(bird, label+" | Carpal tips", brush, joint=parent)
+        self.closed = tuck(obj, origin, rotation, side, under_palm=True)
+        self.keys = []
+        # In palm coordinates, the elbow end rotates about the very same
+        # wrist. Blend each point p as p + weight*(R-I)p. R varies per pose.
+        # Each fixed displacement below is one coefficient of that matrix.
+        for i in range(3):
+            for j in range(3):
+                shape = obj.shape_key_add(name=f"Forearm {i+1}.{j+1}", from_mix=False)
+                shape.slider_min, shape.slider_max = -2., 1.
+                coords = field.xyz[:]
+                coords[i::3] = array("f", (p+w*q for p, q, w in
+                                           zip(field.xyz[i::3], field.xyz[j::3], field.weights)))
+                shape.data.foreach_set("co", coords)
+                self.keys.append((i, j, shape))
+
+    def pose(self, frame, spread, forearm_in_palm):
+        opened = groom.smooth(.096, .72, spread)
+        self.closed.value = 1.-opened
+        self.closed.keyframe_insert(data_path="value", frame=frame)
+        transform = forearm_in_palm.to_matrix()
+        for i, j, key in self.keys:
+            key.value = opened*(transform[i][j]-float(i == j))
+            key.keyframe_insert(data_path="value", frame=frame)
 
 
 # Local dimensions of the unfolded template, in mm. X climbs from the
