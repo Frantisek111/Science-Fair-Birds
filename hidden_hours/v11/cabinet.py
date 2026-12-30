@@ -263,29 +263,80 @@ def _landing(a):
     return rail, lip, _grate(a)
 
 
+_HINGE_Y = .1084
+_HINGE_Z = .2835
+_BARREL = .00159
+
+
+def _hinge_stock(a, name, material, at, size, bevel, *, lid=False, holes=()):
+    """Cut the same open seat along X in the lid, return and rear wall."""
+    # Keep the original local centres. The grain registration uses the name
+    # and centre, and the lid also carries its own snow and meltwater.
+    depth, width, height = size
+    section = rectangle(width, height)
+    sign = 1 if lid else -1
+    z = _HINGE_Z+sign*_BARREL-at[2]
+    # The slope leaves room for both fillets. The flat beyond it bears on
+    # the barrel crown at Y 108.4 mm, well inside the outside roundover.
+    seat = [(.1059-at[1], -sign*height/2), (.1071-at[1], z), (width/2, z)]
+    if lid:
+        section[-1:] = seat                 # Lower +Y corner
+    else:
+        section[:1] = reversed(seat)        # Upper +Y corner
+    verts, faces = _extrude(0, depth, section, holes)
+    return a.mesh(name, material, at, verts, faces, bevel=bevel, grain=0 if lid else 2)
+
+
+def _hinge(a):
+    """Closed joint. The two outer knuckles locate the pin in its bore."""
+    half, bore, pin = .01855/2, .00075, .00069
+    # Matching facet angles keep the contact rings concentric with the pin.
+    sides = 64
+    for i in range(9):
+        profile = [(-half, _BARREL-.00012), (-half+.000035, _BARREL-.000035),
+                   (-half+.00012, _BARREL), (half-.00012, _BARREL),
+                   (half-.000035, _BARREL-.000035), (half, _BARREL-.00012),
+                   (half, bore+.00006), (half-.00006, bore)]
+        if i in (0, 8):
+            # A narrow swage seats the shaft without coincident tube walls.
+            profile.extend(((.00028, bore), (0., pin), (-.00028, bore)))
+        profile.extend(((-half+.00006, bore), (-half, bore+.00006)))
+        part = a.turn("Lid knuckle", "alloy", (.100+i*.019, _HINGE_Y, _HINGE_Z),
+                      0, profile, sides, closed=True)
+        # Keep the two annular end faces planar up to the eased rims.
+        for row in (5, len(profile)-1):
+            for j in range(sides):
+                part.data.polygons[row*sides+j].use_smooth = False
+    a.rod("Hinge pin", "steel", (.176, _HINGE_Y, _HINGE_Z), 0, .174, pin, .00008, n=sides)
+
+    # Pull in only the +Y edge, from 107 to 105 mm. The centre opening and
+    # the other three edges stay fixed. A continuous 7 mm strip remains.
+    verts, faces = _extrude(2, .001, rectangle(.152, .212, v=-.001),
+                            [rectangle(.136, .196, .003)])
+    a.mesh("Weather seal", "rubber", (.190, 0, _HINGE_Z), verts, faces, bevel=.00012)
+
+
 def casework(a):
     rail, lip, deck = _landing(a)
     a.section("02 · Bins and side-opening roof")
     port = circle(.005, .026, .112)
-    a.panel("Rear wall · cable access", "board", (.2635, 0, .1295),
-            (.011, .220, .307), .00045, holes=[port], grain=2)
+    _hinge_stock(a, "Rear wall · cable access", "board", (.2635, 0, .1295),
+                 (.011, .220, .307), .00045, holes=[port])
     a.turn("Cable grommet", "rubber", (.269, .026, .2415), 0,
            ((-.002, .00495), (0, .0062), (.0008, .0062),
             (.0008, .0037), (-.002, .0037)), closed=True)
-    roof = a.panel("Side-opening rain lid", "blackwood", (.1765, -.030, LID_Z-.006),
-                   (.185, .280, .012), .00072, grain=0)
-    # Individual hinge knuckles leave a fine alternating reveal below the lid.
-    for i in range(9):
-        a.rod("Lid knuckle", "alloy", (.100+i*.019, .1084, .2835),
-              0, .01855, .00159, .00012)
-    a.rod("Hinge pin", "steel", (.176, .1084, .2835), 0, .174, .00069)
-    a.panel("Weather seal", "rubber", (.190, 0, .2835), (.152, .214, .001),
-            .00012, axis=2, holes=[rectangle(.136, .196, .003)])
+    roof = _hinge_stock(a, "Side-opening rain lid", "blackwood", (.1765, -.030, LID_Z-.006),
+                        (.185, .280, .012), .00072, lid=True)
+    _hinge(a)
 
     panels = []
     for s, hand in ((1, "Left"), (-1, "Right")):
-        a.panel(hand + " return", "blackwood" if s > 0 else "board",
-                (.171, s*.1045, .1295), (.174, .011, .307), .00052, grain=2)
+        if s > 0:
+            _hinge_stock(a, hand + " return", "blackwood", (.171, s*.1045, .1295),
+                         (.174, .011, .307), .00052)
+        else:
+            a.panel(hand + " return", "board", (.171, s*.1045, .1295),
+                    (.174, .011, .307), .00052, grain=2)
         a.panel(hand + " camera partition", "board", (.1915, s*.038, .148),
                 (.133, .004, .270), .00029, grain=2)
         for y in (.0415, .0975):
