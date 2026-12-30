@@ -21,21 +21,50 @@ The review is one third of the width and height of delivery. Use the actual voic
 
 ## Final images
 
-Proceed only after reviewing the complete movie and representative high-resolution frames. The review audit verifies that the whole edit was encoded and decoded. It cannot certify the artistic decisions. The following cap is an example. Use the values selected from the actual stills and review timings. The adaptive sampler may finish quiet areas before the cap.
+For V8, the [complete preview](ANIMATIC-REVIEW.md), [native stills](NATIVE-CHECK.md) and [moving lens tests](CODEC-CHECK.md) were checked before the [full run](MASTER-FRAMES.md). Repeat that review for a new edit. Inspect wing clearance, foot contact, moving reflections and lettering alongside the encode and decode checks.
+
+The Windows machine rendered 2,862 new images and reused 18 verified test images. The 2,880 RGB16 PNGs at 3840 × 1608 total 57,227,742,224 bytes. The queue took 7 h 11 min 13 s on the RTX 4060 Laptop GPU. Allow additional space and time for the master, viewing copy and checks. The adaptive threshold is 0.035. Cycles can finish quiet areas before reaching these limits.
+
+| Cameras | Maximum samples |
+|---|---:|
+| 01, 08, 09, 10b, 10d, 10f, 12 | 48 |
+| 02, 03, 04, 05, 06, 10a, 10c, 10e | 64 |
+| 07, including the moving lens reflection | 384 |
+| 11, hourly chart | 32 |
 
 Every master plan and run requires the full animatic audit for this edit map. Before offering a plan or opening Blender, the script checks each selected camera's ID, first global picture, frame count and SHA-256 hashes of its `.blend`, `render.py` and `edit.py` against the reviewed receipts. A mismatch stops the entire selection. Restore the reviewed files or refresh the affected review images, assemble the complete animatic again and review it before proceeding.
 
+### Inspect the selected version
+
+Set `$root` to the absolute path of **Film → V8**, `$map` to **Private → MapV2 → edit.json** and `$blender` to the verified Blender executable. Run from the matching source folder. The following plan only reads the selection. Expect 17 cameras, 2,880 pictures and zero remaining on the finished V8 selection. Its numbered files start at `Frames\Final\01\000000.png` and finish at `Frames\Final\12\002879.png`.
+
 ```powershell
-$final = @('--out',"$root\Frames\Final",'--stage','master','--samples','24','--review',"$root\Review\Animatic\audit.json")
-py -3.11 hidden_hours/roll.py @common @final --plan
+$common = @('--blender',$blender,'--map',$map,'--shots',"$root\Shots")
+$final = @('--out',"$root\Frames\Final",'--stage','master','--samples','48','--review',"$root\Review\Animatic\audit.json")
+$caps = @('--quality','02=64','03=64','04=64','05=64','06=64','07=384','10a=64','10c=64','10e=64','11=32')
+py -3.11 hidden_hours/roll.py @common @final @caps --plan
 if ($LASTEXITCODE) {throw 'Check the approved review and master selection'}
-py -3.11 hidden_hours/roll.py @common @final
+```
+
+### Start a new version or resume an interrupted one
+
+Keep the finished V8 tree intact. For a new version, set `$root` to the new reviewed version, update `$map` if needed and run the entire planning block above again. An empty destination should report 2,880 pictures remaining. For a partial run, first verify that the previous process has stopped. Use the same selection and settings to resume. When the plan matches the work left, run the following command.
+
+```powershell
+py -3.11 hidden_hours/roll.py @common @final @caps
 if ($LASTEXITCODE) {throw 'Inspect the last camera and its log'}
 ```
 
-Use `--ids 06 07` to process just those chapters. Omit it for all 17. To set a different maximum on a chosen camera add `--quality 05=32 06=32` when those two are in the selection. Resume with the same quality settings. Native pictures are 3840 × 1608 RGB16, with OptiX, AgX, denoising and the shot-specific shutter. See [ASSEMBLY.md](ASSEMBLY.md) for the separate MP4 and ProRes encodes and [TIMELINE.md](TIMELINE.md) for the independent, editable Blender timeline.
+For just the feeding and capture chapters, include only their two caps. A quality entry for a camera outside `--ids` stops the command. The pair contains 339 pictures. Remove `--plan` only to start or resume an incomplete pair with the selected settings.
 
-**Windows check without rendering.** With a fresh output path, add `--ids 06 07 --quality 07=32 --plan` to the master command. Expect both cameras and the new sample cap for 07. Keep the original audit unchanged. In one private copy, alter only `recipes["07"]["source"]`. In another, increase only `recipes["07"]["first"]` by one. Point `--review` at each copy in turn and repeat with `--plan`. Both should stop before printing a plan and name 07 and the changed field.
+```powershell
+py -3.11 hidden_hours/roll.py @common @final --ids '06' '07' --quality '06=64' '07=384' --plan
+if ($LASTEXITCODE) {throw 'Check the feeding and capture cameras'}
+```
+
+Native pictures use OptiX, AgX, denoising and the shot-specific shutter. See [assembly](ASSEMBLY.md) for the separate MP4 and ProRes encodes, [timeline](TIMELINE.md) for the editable Blender sequence and [projection](PROJECTION.md) for an extra half-size copy.
+
+**Check the camera guard without rendering.** Use the two-camera plan above. Keep the original audit unchanged. In one private copy, alter only `recipes["07"]["source"]`. In another, increase only `recipes["07"]["first"]` by one. Point `--review` in `$final` at each copy in turn and repeat with `--plan`. Both should stop before printing a plan and name 07 and the changed field. Restore the original planning variables afterwards.
 
 ## If a render stops
 
