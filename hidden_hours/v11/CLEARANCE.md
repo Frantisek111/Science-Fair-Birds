@@ -49,3 +49,51 @@ Each study builds the [product](PRODUCT.md), [bird](BIRD.md), [plumage](PLUMAGE.
 For each source vertex the [Blender BVH](https://docs.blender.org/api/main/mathutils.bvhtree.html) locates the nearest target triangle. The closest sampled point supplies an upper bound and its object, local triangle and source vertex. On each source triangle, subtract each corner's longer incident edge from its measured distance. Distance can fall by at most that length anywhere on the face. Keep the largest of the three lower bounds and take the minimum across faces. Both ends include 0.0005 mm of numerical allowance. The interval can be wide on long faces.
 
 Where separation is unresolved, `hits` gives the overlapping triangle count by target and part. The zero-based witness pairs refer to source and target loop triangles in that pose. `across` counts pairs straddling both planes by more than 0.0001 mm. `crossing` and `touch` show examples. Grazing and nearly coplanar faces are sensitive to precision. Entirely enclosed pieces may have no surface crossing. Use the saved file to check suspect pairs. No sampled pose can exclude an event between pictures. Repeat the lean sweep and inspect the [matched stills](BIRD-W02.md) under the scheduled W03 light before approving motion.
+
+## Following the five moving cameras
+
+Use [gate.py](gate.py) for framing after the original controls above. Mark schedules each Windows process separately. Keep the memory monitor on through construction, save, reopen and sampling. Record the revision, elapsed time, private path, minimum free commit and available RAM, peak GPU use and a copy of the console. Stop at the existing guard. Keep partial evidence and report the last completed sample if memory runs short. Release always builds the [full garden](GARDEN.md) with its moving stem and airborne snow.
+
+Every audit uses the actual [camera](ANGLES.md), bird, ice and product. Each private `gate.blend` holds a complete track plus one picture of motion on each side, even for a single control. Pass, reach, grasp and rest omit the garden. All five omit the lighting rig, mist, lettering, audio and rendering. Leave contact and triangle intersections to `check_clearance.py`. Use the [photographs](STAGE.md) and [take checks](TAKES.md) for contrast, motion blur, text and depth of field.
+
+### Controls and order
+
+1. Read the original landing 683 and flight 574 measurements with their matching stills. Retain the old view names. Use the Windows variables at the top of this page for the new controls.
+2. Run grasp 683 below. Compare grasp 689 with the [two W03 views](BIRD-W03.md#rail-at-683-and-689). The lower angle hides most forward digits. The sharp reverse reveals them and hides the rear points. The new camera should let the viewer distinguish both feet through contact. Compare the [grain and ice](RAIL.md) in the corresponding new photographs.
+3. Inspect pass 574, release 489, reach 640 and rest 701 separately with `--window N N --shutter 0`. Compare the keyed camera, the worst edges and the first surface in front of the near eye or toes. At release, check the willow against the tail. Confirm the full garden was present. Check memory and time on each control before committing to a longer run.
+4. For one approved full interval, omit `--window`, set `--shutter 0.22` and choose a new output directory. Review each receipt before starting another. Use the following order to check the contacts first.
+
+```powershell
+$gateTool = (Resolve-Path 'hidden_hours\v11\gate.py').Path
+$gateArgs = @('--background','--factory-startup','--disable-autoexec',
+              '--python-exit-code','1','--python',$gateTool,'--','--home',$homeFilm)
+& $blender @gateArgs --angle grasp --window 683 683 --shutter 0 --out Tests/GateGrasp683A
+if ($LASTEXITCODE) {throw 'Inspect the gate console and failure phase'}
+$run = Join-Path $homeFilm 'Film\V11\Tests\GateGrasp683A'
+$r = Get-Content (Join-Path $run 'summary.json') -Raw | ConvertFrom-Json
+if (!$r.complete -or $r.samples -ne 1 -or $r.measured[0] -ne 683) {throw 'Incomplete control'}
+$r.limits.All
+$r.clipped
+$r.sight.'Near | I | Hallux'
+Get-Content (Join-Path $run 'gate.jsonl') | ForEach-Object {
+    $row = $_ | ConvertFrom-Json
+    $row.rays.'Near | I | Hallux'.cap
+}
+```
+
+| `--angle` | Lens | Pictures inclusive | Pictures | Default samples | Main comparison |
+|---|---:|---|---:|---:|---|
+| grasp | 100 mm | 668–692 | 25 | 75 | Near load at 682, far load at 684 and six forward talons at 689 |
+| reach | 100 mm | 609–667 | 59 | 177 | Both plantar pads, extending digits and opposing points as the rail enters |
+| rest | 132 mm | 693–719 | 27 | 81 | Low wing, folded fan, eye and blink around 717 |
+| pass | 128 mm | 538–608 | 71 | 213 | Both wing extremes, beak lead and near pupil |
+| release | 98 mm | 480–537 | 58 | 174 | Feet leaving the stem and the first complete extension |
+
+A full set covers **240 pictures and 720 samples** at the default shutter. `--window FIRST LAST` selects consecutive integers inside one angle. The default `--steps 2` samples opening, centre and close at offsets −0.11, 0 and +0.11 picture. `--steps 4` adds both midpoints for a suspect interval. `--shutter` accepts 0 through 1 picture. Zero measures only the centre. The lens at 537.11 is still release. The lens at 537.89 is already pass. There is no interpolation across an edit.
+
+### Deciding what to inspect
+
+* **Coverage.** Check the exit status, `complete`, `selected`, `measured`, `samples`, offsets and camera against the table or requested subset. Compare the source and edit hashes across the set. Each `gate.jsonl` row gives the integer picture, requested time, actual evaluated time, camera, edge measurements, ray observations and elapsed seconds. Source, project and trace digests identify that run. Completion reports coverage only.
+* **Edges.** Read `limits.All` and each group in `limits`. Each edge names the mesh, zero-based evaluated vertex, signed distance in native pixels, picture and fractional time. Half those distances apply at 1920 × 804. Inspect every negative margin and depth clip in `clipped`. The trace gives the per-object measurements for the affected sample. A fully depth-clipped object has no projected edges. The flight views measure the body, face, eyes, bill, coverts, both sets of ten primaries and nine secondaries, twelve tail feathers and both feet. The separate fine contour fields remain available to sight rays. The macros measure each complete digit and the pad through 3.18 mm of rest height. All views isolate each terminal claw as well.
+* **Sight lines.** [Blender scene rays](https://docs.blender.org/api/5.1/bpy.types.Scene.html#bpy.types.Scene.ray_cast) start at the near plane and test the segment to a mesh landmark. Look in `sight` for `exceptions` by probe, outcome and first object. Inspect the first and last times in the trace and check intervening samples for gaps. In flight, check `Near | Iris and cornea` for a wing crossing its centre or pupil. Expect the far cheek to hide much of the opposite eye. Check the bill and the web just inside every flight feather tip. For both feet inspect each `cap`, the cushion and the extra integer probes along the nail. A `covered` hit names the intervening mesh. A `proximal` hit reached the same toe before its terminal rings. Read `cap_rings` from 0 at the last scute to 44 at the point. A low ring can mask the point even when the ray reaches the same claw.
+* **Limits of the evidence.** `same_region` counts hits on the requested mesh or terminal section. `ahead_mm` gives the distance along the ray from first hit to landmark. Review misses, unknown faces and out-of-frame probes. A mesh can project outside the gate while hidden by another surface. Rays also intersect transparent geometry. Neither result alone describes the visible silhouette. Check the clean frame, especially the pupil during a blink, the folded wing and the far talons behind wood. No finite sample grid rules out motion between samples.
