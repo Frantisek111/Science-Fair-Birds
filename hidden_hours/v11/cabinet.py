@@ -79,7 +79,11 @@ def _cut(outer, holes):
 
 
 def _extrude(axis, depth, outer, holes):
-    points, caps = _cut(outer, holes)
+    return _solid(axis, depth, *_cut(outer, holes))
+
+
+def _solid(axis, depth, points, caps):
+    """Mirror an oriented cap and close only its unmatched boundary edges."""
     count = len(points)
     verts = [_xyz(axis, t, u, v) for t in (-depth/2, depth/2) for u, v in points]
     faces, rim = [], set()
@@ -249,10 +253,60 @@ def _apron(a):
     return lip
 
 
+def _cheek_stock(bore, sides):
+    """Keep the triangulation on the flat, behind the moving bevel edges."""
+    # Local ZX. Expand each cut and inset the rectangle for the triangulation
+    # only. The actual outline and each drilled wall keep their original size.
+    def profile(margin):
+        return (rectangle(.037-2*margin, .098-2*margin),
+                circle(bore+margin, .0055-contract.RAIL_RADIUS, -.035, sides),
+                circle(.0019+margin, -.0005, -.022),
+                circle(.0030+margin, -.0005, -.008))
+
+    guides = profile(.0012)
+    points, caps = _cut(guides[0], guides[1:])
+    count = len(points)
+
+    def index(p):
+        # The triangulator may reorder vertices. No constraints should split.
+        xy = Vector(p)
+        i = min(range(count), key=lambda k: (points[k]-xy).length_squared)
+        if (points[i]-xy).length > 1e-7:
+            raise ValueError("Missing support vertex on a dowel cheek")
+        return i
+
+    for outline, (guide, rim) in enumerate(zip(guides, profile(0), strict=True)):
+        inner = [index(p) for p in guide]
+        start = len(points)
+        points.extend(rim)
+        for i, current in enumerate(inner):
+            j = (i+1) % len(inner)
+            # Outside runs counterclockwise, holes clockwise. Both share
+            # their guide edge in reverse with the fixed field triangles.
+            quad = [start+i, start+j, inner[j], current]
+            caps.append(quad[::-1] if outline else quad)
+    if len(points) != 2*count or any(_area([points[i] for i in f]) <= 0 for f in caps):
+        raise ValueError("Check cheek support rings and cap winding")
+    return _solid(1, .011, points, caps)
+
+
 def _socket(cheek, radius, sides):
     """Keep the original through-bore. Only its drilled wall takes the cut finish."""
     mesh = cheek.data
     x, _, z = cheek.location
+
+    # Inspect the actual stock before beveling, including both Y faces.
+    for axis, half in enumerate((.049, .0055, .0185)):
+        coords = [v.co[axis] for v in mesh.vertices]
+        if abs(min(coords)+half) > 1e-7 or abs(max(coords)-half) > 1e-7:
+            raise ValueError(f"Check stock dimensions on {cheek.name}")
+    edges = {(i, j) for f in mesh.polygons for i, j in _edges(tuple(f.vertices))}
+    if len(edges) != len(mesh.loops) or any((j, i) not in edges for i, j in edges):
+        raise ValueError(f"Open or overlapping stock on {cheek.name}")
+    for sign in (-1, 1):
+        cap = [f for f in mesh.polygons if abs(f.center.y-sign*.0055) < 1e-7]
+        if not cap or any(sign*f.normal.y < .99999 or f.material_index != 0 for f in cap):
+            raise ValueError(f"Check grain and winding on {cheek.name} face {sign:+d}")
 
     def radial(p):
         return hypot(x+p.x, z+p.z+contract.RAIL_RADIUS)
@@ -282,12 +336,10 @@ def _landing(a):
     rail["contact_top"] = contract.RAIL_TOP
     lip = _apron(a)
     bore, sides = r+.00004, 64
+    verts, faces = _cheek_stock(bore, sides)
     for s, hand in ((1, "Left"), (-1, "Right")):
-        # Local profile axes are Z and X. Keep a clean bore through each cheek.
-        holes = [circle(bore, .0055-r, -.035, sides),
-                 circle(.0019, -.0005, -.022), circle(.0030, -.0005, -.008)]
-        cheek = a.panel(hand + " dowel cheek", "ply", (.035, s*.1045, -.0055),
-                        (.098, .011, .037), .00044, axis=1, holes=holes, grain=0, through=1)
+        cheek = a.mesh(hand + " dowel cheek", "ply", (.035, s*.1045, -.0055),
+                       verts, faces, bevel=.00044, grain=0, through=1)
         _socket(cheek, bore, sides)
         _screw(a, (.027, s*.10975, -.006), 1, s, finish="alloy", depth=.016)
     return rail, lip, _grate(a)
