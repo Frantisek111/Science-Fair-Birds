@@ -11,6 +11,7 @@ from .motion import ease
 
 _PIVOT = Vector((0., 0., .00132))
 _TARSUS = .0184
+_HOCK = _TARSUS-.00075  # joint centre along the tarsus from the ankle pivot
 _BLUE, _SCALE, _FOLD = rgb("495664"), rgb("909fae"), rgb("413e44")
 _SOLE, _DUST = rgb("987c6d"), rgb("765d4a")
 _HORN, _EDGE, _QUICK = rgb("353437"), rgb("838077"), rgb("927b71")
@@ -23,8 +24,11 @@ _PAD = (
     (2.18, 1.15, 1.48, -.08), (2.94, .988, 1.12, -.046),
     (4.38, .824, .86, -.039), (7.5, .732, .742, -.073),
     (10.4, .715, .701, -.042), (14.2, .765, .79, .017),
-    (16.88, .884, .915, -.026), (18.41, 1.077, 1.015, -.088),
-    (19.16, 1.203, 1.112, -.105), (19.72, 1.14, 1.011, -.08),
+    (16.88, .884, .915, -.026), (18.31, .986, .948, -.082),
+    # Roll the tendon over the joint and bury the closing face inside
+    # the tibial cuff. Its former full-width end protruded in Grasp.
+    (18.94, 1.023, .997, -.102), (19.24, .931, .897, -.083),
+    (19.54, .613, .584, -.034), (19.72, .138, .128, 0.),
 )
 
 
@@ -127,7 +131,15 @@ def _shank(bird, parent, side, label, mat):
             pigment, surface = _skin(plate, .61+(tone-.61)*wear*contrast, cell, soft, stain, mottling)
             pigment = pigment.lerp(_FOLD, .37*shaft*trough+.28*valley+.32*webs)
             pigment = pigment.lerp(_SCALE, .52*shaft*tendon)
-            p = .001*Vector((offset+x*(width+relief), y*(depth+relief), level+exposed*shift))
+            # Keep the relieved cushion, both pivots and the loading keys.
+            # The slender unfeathered shaft bows inward under the tendon.
+            free = bow*ease(3.38, 6.8, level)
+            inward = free*(.263-.056*side+.042*cos(.33*z))
+            p = .001*Vector((offset+x*(width+relief)-.152*free,
+                             y*(depth+relief)-side*inward, level+exposed*shift))
+            if z > 16.:
+                root = ease(16.74, 19.44, z+.28*sin(3.*a+side)-.21*x)
+                pigment = pigment.lerp(_FOLD, .76*root)
             row.append((p, pigment))
             weights.append(ease(.00132, .00318, p.z))
             finish.append(surface)
@@ -140,6 +152,15 @@ def _shank(bird, parent, side, label, mat):
     return obj, pivot
 
 
+def _cuff_surface(t, a):
+    """Local tibia from hock to knee. The rear opens out first."""
+    plume = sin(17.*a+3.*t)+.44*sin(11.*a-5.3*t)
+    fan = ease(.039*cos(a), .69+.076*sin(a), t)
+    radius = (.00072+.00282*fan)*(1.+.037*plume)
+    z = .012*t+.00012*plume*(1.-t)
+    return Vector((radius*cos(a), .92*radius*sin(a), z)), plume
+
+
 def _cuff(bird, parent, label, mat):
     """Overlap the hock and disappear under the feathered thigh."""
     shell, rows = Shell(), []
@@ -148,55 +169,56 @@ def _cuff(bird, parent, label, mat):
         t, row = i/22., []
         for j in range(44):
             a = tau*j/44.
-            plume = sin(17.*a+3.*t)+.44*sin(11.*a-5.3*t)
-            # Start inside the hinge and rise sooner over the rear tendon.
-            fan = ease(.059*cos(a), .73+.076*sin(a), t)
-            r = (.00081+.00273*fan)*(1.+.056*plume)
-            z = .012*t+.00022*plume*(1.-t)
+            p, plume = _cuff_surface(t, a)
             ink = low.lerp(high, ease(.016, .39, t))*(.944+.054*plume)
-            row.append((Vector((r*cos(a), .92*r*sin(a), z)), ink))
+            row.append((p, ink))
         rows.append(row)
     shell.strip(rows, caps=True)
     return bird.mesh(label+" | Tibial cuff", shell, mat, parent)
 
 
-def _fringe(bird, pivot, label, side, mat):
-    """Short loose down at the feather line, in the unscaled tarsal frame."""
-    rng, shell = Random(55642+side), Shell()
+def _fringe(bird, cover, pivot, label, side, mat):
+    """Grow from the tibial surface and comb the ends over the turning joint."""
+    rng, shell, weights = Random(55642+side), Shell(), []
     shadow, straw, cream = rgb("716b5c"), rgb("b5ae8a"), rgb("dfdcc9")
-    for i in range(48):
-        a = tau*(i+rng.random())/48.
+    for i in range(88):
+        a = tau*(i+rng.random())/88.
         n = Vector((cos(a), sin(a), 0.))
         along = Vector((-sin(a), cos(a), 0.))
         rear = .5*(1.-n.x)
         outside = .5*(1.+side*n.y)
-        # Leave a bare leading edge. Loose strands sweep backwards over
-        # the moving hinge instead of forming a ring around the leg.
-        if rng.random() > .24+.71*rear:
-            continue
-        height = _TARSUS-rng.uniform(.00017, .00138)
-        root = n*rng.uniform(.00068, .00081)+Vector((-.00008, 0., height))
-        reach = rng.uniform(.00084, .00196)+rear*.00071+.00036*outside
-        outward = rng.uniform(.00029, .00089)+.00021*outside
-        twist = rng.uniform(-.00029, .00029)+.00077*n.y
-        colour = straw.lerp(cream, rng.uniform(.08, .51)).lerp(shadow, .16+.25*rear)
+        p, _ = _cuff_surface(rng.uniform(.18, .38), a)
+        root = p-.00021*n
+        # A short layer lies over the bend. An irregular longer row turns
+        # back onto the shank, with more cover on the outside of each leg.
+        reach = .00043+.00104*rear+.00074*outside+.00034*sin(3.*a+side)
+        reach *= rng.uniform(.29, 1.31)
+        radius = rng.uniform(.00101, .00139)+.00015*outside
+        twist = .00045*n.y+rng.uniform(-.00023, .00023)
+        colour = straw.lerp(cream, rng.uniform(.08, .51)).lerp(shadow, .12+.21*rear)
         for strand in range(5):
-            lean = twist+.00012*(strand-2)+rng.uniform(-.00008, .00008)
-            length = reach*rng.uniform(.91, 1.11)
-            width = rng.uniform(.000017, .000041)*(.95 if strand else 1.65)
+            spread = rng.uniform(-.00018, .00018) if strand else 0.
+            tip = n*radius + along*(twist+spread)
+            tip.x -= .00023*rear
+            tip.z -= reach*rng.uniform(.78, 1.19)
+            width = rng.uniform(.000017, .000042) if strand else .000107
+            tint = colour*rng.uniform(.83, 1.08)
             rows = []
-            for j in range(6):
-                t = j/5.
-                spine = root + n*(t*outward+.00037*sin(pi*t))
-                spine += along*(lean*t+.000065*sin(5.*t+a))
-                spine.x -= (.00017+.00036*outside)*rear*t*t
-                spine.z -= t*length
-                ink = shadow.lerp(colour, ease(0., .65, t))*(.96+.07*sin(a*3.+t))
-                r = width*(1.015-t)**.74
-                rows.append([(spine+r*(cos(b)*along+sin(b)*n), ink)
-                             for b in (0., tau/3., 2.*tau/3.)])
-            shell.strip(rows)
-    return bird.mesh(label+" | Hock fringe", shell, mat, pivot)
+            for j in range(7):
+                t = j/6.
+                spine = root.lerp(tip, t)+sin(pi*t)*(.00039*n+.61*spread*along)
+                ink = shadow.lerp(tint, ease(.02, .76, t))
+                r = width*(.36+.64*ease(0., .31, t))*(1.-.98*ease(.32, 1., t))
+                rows.append([(spine-r*along, ink*.88), (spine+.37*r*n, ink),
+                             (spine+r*along, ink*.94)])
+                weights.extend([ease(.16, .87, t)]*3)
+            shell.strip(rows, loop=False, reverse=True)
+    obj = bird.mesh(label+" | Hock fringe", shell, mat, cover)
+    # In the aligned cuff frame the ankle lies below the hock. A full
+    # hook weight maps each tip into the rigid tarsus, cancelling the
+    # cuff's changing Z scale. The buried roots follow the cuff exactly.
+    hook(obj, pivot, Vector((0., 0., -_HOCK)), weights, "Hock overlap")
+    return obj
 
 
 def _thigh(bird, side, label, mat):
@@ -210,7 +232,7 @@ def _thigh(bird, side, label, mat):
     rng.shuffle(roots)
     if not roots:
         raise ValueError("Check the feather tract over the tarsus")
-    for i in roots[:126]:
+    for i in roots[:164]:
         j = i-stride*rng.randint(4, 9)+side*rng.choice((-1, 0, 0, 1, 1, 2))
         p, q = skin[i], skin[j]
         tangent = (skin[i+1].co-skin[i-1].co).normalized()
@@ -221,22 +243,25 @@ def _thigh(bird, side, label, mat):
         # among the surrounding breast feathers, breaking up the silhouette.
         reach = rng.uniform(.00052, .00146)
         curl = rng.uniform(-.00024, .00024)
-        # A local hem over the outside of the joint. Bias the existing
-        # tufts whose tips cross the hock, leaving the central keel clear.
-        hem = exp(-((q.co.x+.0076)/.0031)**2-((side*q.co.y-.0098)/.0021)**2)
+        # A separate, pointed drape at either side of the keel. The
+        # leading strands fan out first, then gather towards the shank.
+        hem = exp(-((q.co.x+.0068)/.0036)**2-((side*q.co.y-.0092)/.0028)**2)
+        drop = hem*(.00397-.00046*side)*rng.uniform(.68, 1.16)
         for strand in range(rng.randint(4, 7)):
             spread = rng.uniform(-.00029, .00029)
-            lift = reach*rng.uniform(.79, 1.22)
+            length = rng.uniform(.79, 1.22)
+            lift = reach*length
             tip = q.co+tip_normal*lift+spread*tangent
-            tip.z -= lift*(.36+.54*hem)
-            width = rng.uniform(.000021, .000053) if strand else .000127
+            tip.y += .44*hem*(side*.0094-tip.y)
+            tip.z -= lift*(.36+.44*hem)+length*drop
+            width = rng.uniform(.000021, .000053) if strand else .000127+.000064*hem
             tone = ink*rng.uniform(.89, 1.13)
             rows = []
             for step in range(5):
                 t = step*.25
                 normal = root_normal.lerp(tip_normal, t).normalized()
                 centre = start.lerp(tip, t)+tangent*(curl*sin(pi*t)+spread*.19*(1.-t))
-                centre += normal*(.00026*sin(pi*t)-.00012*sin(tau*t))
+                centre += normal*((.00026+.00039*hem)*sin(pi*t)-.00012*sin(tau*t))
                 radius = width*(1.008-t)**.72
                 rows.append([(centre-tangent*radius, tone*.88),
                              (centre+normal*(.42*radius), tone*1.065),
@@ -397,7 +422,7 @@ class Legs:
         for side, label, parent in zip((-1, 1), ("Near", "Far"), bird.feet):
             pad, pivot = _shank(bird, parent, side, label, skin)
             cover = _cuff(bird, parent, label, cuff)
-            _fringe(bird, pivot, label, side, cuff)
+            _fringe(bird, cover, pivot, label, side, cuff)
             _thigh(bird, side, label, cuff)
             digits = [_digit(bird, parent, side, j, label, skin) for j in range(4)]
             bird.contact_surfaces.append((pad, *(obj for obj, _ in digits)))
@@ -413,7 +438,7 @@ class Legs:
             guide = p.body_world(Vector((-.009, side*.0085, -.008)))
             axis = (inverse @ (guide-foot.position)-_PIVOT).normalized()
             animate(pivot, "rotation_euler", _aim(axis), frame)
-            hock = _PIVOT+axis*(_TARSUS-.00075)
+            hock = _PIVOT+axis*_HOCK
             bridge = inverse @ (knee-foot.position)-hock
             animate(cover, "location", hock, frame)
             animate(cover, "rotation_euler", _aim(bridge), frame)

@@ -10,6 +10,7 @@ from .motion import BILL, EYES, MOUTH, NECK, TIP, ease
 
 _PUPIL, _IRIS, _LIMBUS = rgb("040608"), rgb("251f1e"), rgb("101118")
 _MARGIN, _LID = rgb("48423e"), rgb("151b22")
+_FOLD_GRAIN = "Palpebral grain"
 _APEX = .00190
 _SAG = .001025
 
@@ -32,40 +33,47 @@ def _overlap(c, s, side, w):
     return s*(1.-w)**2*hood*(.105+.009*sin(13.*c+side))
 
 
-def _brow_down(bird, target, side, label, skin, at):
-    """Short flat tips from the cap lie over the sliding upper fold."""
+def _brow_down(bird, target, side, label, down, at):
+    """Short curved barbs from the cap lie over the sliding upper fold."""
     rng, shell = Random(4581+side), Shell()
     blue = rgb("293849")
-    for i in range(22):
-        # Sweep from the rear corner to just beyond the crown of the eye.
-        # Each small group rises from a narrow base and lies along the fold.
-        a = .29+1.48*(i+rng.random())/22.
-        lean = rng.uniform(.048, .146)
-        end = rng.uniform(-.027, .015)
-        hue = _LID.lerp(blue, rng.uniform(.13, .57))
+    for i in range(27):
+        a = .24+1.62*(i+rng.random())/27.
+        lean = rng.uniform(.065, .192)
+        end = rng.uniform(-.024, .053)
+        origin = rng.uniform(.58, .83)
+        emerge = rng.uniform(.16, .44)
+        hue = _LID.lerp(blue, rng.uniform(.12, .48))
         for strand in range(4):
-            drift = .015*(strand-1.5)+rng.uniform(-.007, .007)
-            reach = end+rng.uniform(-.013, .013)
-            breadth = rng.uniform(.009, .015) if strand else .026
+            drift = .018*(strand-1.5)+rng.uniform(-.009, .009)
+            reach = end+rng.uniform(-.018, .018)
+            breadth = rng.uniform(.004, .009) if strand else .013
+            start = emerge+rng.uniform(-.06, .06)
+            curl = rng.uniform(-.025, .038)
             rows = []
-            for step in range(6):
-                t, row = step/5., []
-                w = .71*(1.-t)
-                mid = a+lean*(1.-t)+drift*(.18+.82*t)
-                lift = -.000061+.000129*ease(0., .41, t)+.000025*sin(pi*t)
+            for step in range(10):
+                t, row = step/9., []
+                w = origin*(1.-t)
+                mid = a+lean*(1.-t)+drift*(.14+.86*t)+curl*sin(pi*t)
+                # First expose the narrow rachis. The sides spread over
+                # the surface only after the root has crossed the fold.
+                width = breadth*(.08+.92*ease(start, start+.23, t))
+                width *= 1.-.984*ease(start+.15, 1., t)
+                lift = -.000083+.000114*ease(0., start, t)-.00084*ease(.75, 1., w)
+                lift += .000038*ease(start, start+.28, t)+.000013*sin(pi*t)
                 for d in (-1, 0, 1):
-                    angle = mid+d*breadth*(1.02-t*t)
+                    angle = mid+d*width
                     c, s = -cos(angle), sin(angle)
                     x, z = _rim(c, s, side, w)
                     z += reach*t*t-_overlap(c, s, side, w)
-                    point = at(x, z, lift-.000009*abs(d)*(1.-t))
+                    point = at(x, z, lift-.000018*abs(d)*(1.-t))
                     row.append((point, hue*(1.-.19*abs(d))))
                 rows.append(row)
             shell.strip(rows, loop=False, reverse=side < 0)
-    bird.mesh(label+" | Upper fold down", shell, skin, target)
+    bird.mesh(label+" | Upper fold down", shell, down, target)
 
 
-def _eye(bird, target, side, label, glass, skin):
+def _eye(bird, target, side, label, glass, skin, down):
     normal = Vector((.388, .921*side, -.044)).normalized()
     right = Vector((.921, -.388*side, 0.)).normalized()
     up = right.cross(normal)*side
@@ -104,38 +112,45 @@ def _eye(bird, target, side, label, glass, skin):
     lids, closed, arch = Shell(), [], []
     for sign in (1, -1):
         rows = []
-        for i in range(18):
-            w, row = i/17., []
+        for i in range(29):
+            # Resolve the turned edge at the moving end of each lid.
+            f = i/28.
+            w, row = f*(.14+.86*f), []
             for j in range(145):
                 a = pi*j/144.
                 c, s = -cos(a), sign*sin(a)
                 x, z = _rim(c, s, side, w)
                 edge_x, edge_z = _rim(c, s, side)
-                join = .036*edge_x+(.165-.014*sign)*sin(a)
+                bow = .222+.041*c-.059*c*c+.009*sin(5.*a+side)
+                join = .036*edge_x+(bow-.014*sign)*sin(a)
                 shut = z+(join-edge_z)*(1.-w)**2
-                # Preserve the closed seam and every iris vertex. Only the
-                # starting height of the sliding roof changes. Recompute the
-                # arc from that height so the fold still rides the dome.
                 if sign > 0:
                     z -= _overlap(c, s, side, w)
-                # The seam lifts over the dome as the lower lid rises.
-                scale = .5+.5*cos(68*a+2.7*sin(7.*a+side)+2.25*w)
-                broken = (.48+.23*sin(9*a+sign)+.16*cos(17*a+side)+.13*scale)
-                ridge = exp(-((w-.061)/(.045+.049*broken))**2)
-                # The inner margin travels furthest. Keep the outer fold
-                # proud of the cornea until the closing arc has died away.
-                offset = .000031+.000022*broken*ridge-.00084*ease(.75, 1., w)
-                ink = _LID.lerp(_MARGIN, (.093+.65*broken*broken)*ridge)
-                ink *= .9+.18*scale+.092*sin(11*a-4*w)
+                # The upper lip rolls over the lower one. Equal depth at
+                # the overlap made the old centre seam change sides.
+                corner = sin(a)
+                roll = exp(-((w-.037-.004*sin(6.*a+side))/.024)**2)
+                crease = ease(.019, .003, w)
+                offset = .000031+.000009*roll*corner-.00084*ease(.75, 1., w)
+                closed_lift = .000018*roll
+                if sign > 0:
+                    closed_lift += .000033*ease(.088, .015, w)
+                ink = _LID.lerp(_MARGIN, .082+.161*roll*corner)
+                ink = ink.lerp(_PUPIL, .78*crease)
+                ink *= .96+.04*sin(5.*a+side+13.*w)+.026*sin(8.*a-17.*w+sign)
                 point = at(x, z, offset)
                 row.append((point, ink))
-                closed.append(at(x, shut, offset))
+                closed.append(at(x, shut, offset+corner*closed_lift))
                 # A linear chord would disappear through the convex cornea.
                 arch.append(point + normal*(.25*_SAG*(shut-z)**2))
             rows.append(row)
         lids.strip(rows, loop=False, reverse=side*sign > 0)
     lid = bird.mesh(label+" | Palpebral folds", lids, skin, target)
-    _brow_down(bird, target, side, label, skin, at)
+    # The open fold is a narrow strip. Sample grain on the unfurled
+    # surface so its pores cannot stretch into bars during closure.
+    field = lid.data.attributes.new(_FOLD_GRAIN, 'FLOAT_VECTOR', 'POINT')
+    field.data.foreach_set("vector", [v for p in closed for v in p])
+    _brow_down(bird, target, side, label, down, at)
     return shape(lid, "Blink", closed), shape(lid, "Corneal arc", arch)
 
 
@@ -250,12 +265,14 @@ def _bristles(bird):
 class Face:
     def __init__(self, ctx, bird):
         glass = material("Iris | Reflected sky", .36, coat=.76)
-        skin = material("Lids | Bare margin", .66, grain=8640., bump=.000015)
+        skin = material("Lids | Bare margin", .66, grain=8640., bump=.000010,
+                        grain_attribute=_FOLD_GRAIN)
+        down = material("Cap | Lid fringe", .72, grain=8640., bump=.000012)
         horn = material("Bill | Dark keratin", .578, grain=7170., bump=.000024,
                         grain_axes=(.137, 1.33, 1.), keratin=True)
         bird.eye_targets = tuple(bird.empty(label+" | Eye", bird.head, eye-NECK)
                                  for label, eye in zip(("Near", "Far"), EYES))
-        self.lids = [_eye(bird, obj, s, label, glass, skin)
+        self.lids = [_eye(bird, obj, s, label, glass, skin, down)
                      for obj, s, label in zip(bird.eye_targets, (-1, 1), ("Near", "Far"))]
         bird.tip = bird.empty("Culmen tip", bird.head, TIP-NECK)
         _mandible(bird, True, horn)
