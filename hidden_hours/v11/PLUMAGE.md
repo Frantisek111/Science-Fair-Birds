@@ -1,0 +1,25 @@
+# Great tit plumage
+
+The references, authors and published measurements are in [the feather survey](refs/FEATHERS.md) and [the wildlife survey](refs/WILDLIFE.md). The geometry and material fields are original. No image cutout, previous robin mesh or third-party feather texture is used here.
+
+## Coat
+
+The character builder supplies the world thorax, its head pivot and the undeformed surface rings. [groom.py](groom.py) interpolates positions and pigmentation on those rings, derives a normal and tangent from each patch and samples the original neck weights at three different points along the tuft. The resulting mesh shares the same head hook as the skin. Edit its atlas weight group together with the underlying skin when making a large change to the head.
+
+Six layers cover mantle, breast, head, two ear patches and thighs. At hero density the code attempts 25,780 tuft locations. It excludes the eyelids and tips that leave the intended range. Each tuft includes a ridged central taper and four to eight finer curved barbs. The exposed tips follow the local surface, while irregular strands stand a little above their neighbours. Lift and reach vary between crown, breast, belly and thigh. The **Fibre tint** attribute stores linear colour with roughness in its fourth channel. The mixed translucent lobe is restrained so the crown remains dark. The random seeds stay fixed on a given detail setting across all cameras.
+
+## Wing and tail
+
+The authored landmark tables in [wing.py](wing.py) use millimetres. They are converted to metres for geometry and scene transforms. The 16.65 mm shoulder segment, 19.42 mm forearm and 15.88 mm hand are working rig dimensions. They are not measurements of a skeleton. The three controls on each side form an editable chain. At each pose the forearm and hand reverse a little later than the shoulder. The forearm turns the inner group, the hand carries the primaries and the small leading feathers lift during braking.
+
+The two wings each contain ten numbered primaries, nine secondaries including tertials, eight carpal coverts, nine greater coverts, eleven median and fourteen lesser coverts, twelve underwing feathers, three alula feathers and twelve scapulars. The shorter rows are modelling choices. The long shafts start from the specimen lengths less a buried portion. A single light bar is formed by the greater-covert tips. The six pairs of rectrices spread from the tail root and carry lighter outer webs. Upper and lower surfaces have distinct pigmentation, with geometric shafts, asymmetric webs, narrow breaks, separated barbs and a rest-space field that follows the sweep. The long feathers have an editable **Load at tip** shape driven by the stroke.
+
+The bird clock supplies continuous elapsed seconds, phase, extension, fan, braking and load at every absolute frame. The rig bakes native transform and shape keys during construction. All hooks, shapes and animation remain available with automatic project scripts disabled. The driver keys the selected study and its adjacent pictures. A longer motion pass requires the full requested range. Never stretch a three-frame study to generate the landing.
+
+## Where to inspect
+
+Use the [Windows study procedure](STAGE.md) and the original MapV2. Compare `--kind portrait --component body --light neutral` with `--kind portrait --component bird --light neutral`. The latter should show the eye aperture clear of stray barbs, a shallow directional change under the cheek and a softer edge around its white border. For a profile including the entire folded wing, use the bird component and `--camera -1.546 -.511 .148 -1.546 .12 .123 -1.52 .105 .124 110 16`. Keep settings and camera fixed while varying just the light. Check both shoulders, tail roots, elbow silhouette and feet against the fitted branch in the integrated study.
+
+Inspect 489 during release, 574 in flight, 608 and 609 on either side of the edit, 682 through 684 at contact, and 710 during the return to a wider camera. For a side-on view of the fan choose a framing that shows both tips in their highest and lowest positions. Scrub forwards and backwards across the same keys after reopening the file. Check for holes at the wrist, a second bright bar, vane intersections, bright edges at the throat, a bare ring around the eye, inconsistent shaft lengths, kinked down near the hocks and detached tips on the near wing. Compare the same face and plumage on the clean photograph at 1068 before allowing that photograph onto either indoor display.
+
+The geometry counts and anatomical targets above describe construction. Acceptance requires actual Windows Cycles inspections and an owner-reviewed moving test.
