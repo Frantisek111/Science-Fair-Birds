@@ -100,3 +100,22 @@ Whenever the study contains a dressed bird and installed feeder, even in the iso
 Use `--frame` to check the neighbouring pose. The project keeps one handle on either side of the chosen picture. Keep the initial shutter at zero for still texture and contact checks. Compare physical motion with a short exposure such as `--shutter 0.18`. Camera f-numbers are on the real metre scale. The full gate is 3840 × 1608. Measure true costs before setting a presentation sample count. Use `--build-only` for a save and reload check without the still.
 
 Each study directory contains a project and study.json with the actual Cycles device, settings, source hashes, MapV2 digest, object and mesh counts, local map sizes, camera, timing, project digest and image digest when rendered. Retain the console log and GPU memory observations beside the study. A receipt proves file and recipe identity. Compare rendered details against the photographs in [refs](refs) before judging quality. These are clean studies. Compare matching spatial words privately on the PC. The film, original music, cue text and source assets stay local. Keep the full sequence paused through the six stills, the ten-second proof and the owner's review.
+
+
+## When the garden leaves too little committed memory
+
+Separate the save and reopen checks from the OptiX process. A change to the Windows commit limit or page file is unnecessary for this test. Leave a failed study in its own folder. The PowerShell example uses the variables above. Check available memory before each command and keep the external memory guard active.
+
+```powershell
+& $blender @base --kind garden --component all --light day --width 1920 --samples 20 --build-only --out Tests/Garden02/DayBuild
+if ($LASTEXITCODE) {throw 'Inspect the saved assembly before proceeding'}
+$develop = @('--background','--factory-startup','--disable-autoexec',
+             '--python-exit-code','1','--python','hidden_hours/v11/develop.py',
+             '--','--home',$homeFilm,'--input','Tests/Garden02/DayBuild')
+& $blender @develop --out Tests/Garden02/Day2048 --maps 2048
+if ($LASTEXITCODE) {throw 'Inspect the memory log and the original assembly receipt'}
+```
+
+The second process accepts only a complete build-only receipt from the same source, Blender version and clock. It verifies the project digest, loaded study, maps, camera and Cycles configuration. Keep the two directories together. The output receipt refers back to the original project in `assembled_in` and reports the actual `texture_limit`. An unmodified input receipt may support multiple comparisons, each in a different new output directory. The clean 1068 still with a verified receipt can be passed through `--capture` as usual.
+
+The Cycles [render texture limit](https://github.com/blender/blender/blob/v5.1.2/intern/cycles/blender/addon/properties.py#L939-L944) applies in memory during this comparison. Use `--maps 0` for native resolution when there is measured headroom. A square RGBA8 map at 2048 needs 16 MiB for one copy, or 64 MiB at 4096. Float buffers, decoding, acceleration structures, denoising and temporary uploads can use more. The file size on disk cannot predict peak memory. Record Windows free commit, available RAM and GPU use throughout both commands. The saved project and original maps stay unchanged. Compare the nearest visible texture at native zoom before choosing a limit for any approval frame.
