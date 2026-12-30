@@ -64,12 +64,47 @@ def _fields(tab, n):
     return {key: tab["rows"][n][key] for key in ("date", "time", "species")}
 
 
-def moments(ctx):
+@dataclass(frozen=True)
+class Hours:
+    """All marks are absolute V11 pictures. Only stop is exclusive."""
+    first: int
+    cut: int
+    sheet: int
+    dates: int
+    lift: int
+    last: int
+    hold: int
+    stop: int
+
+
+def hours(ctx):
+    """Apply the original hours.py fractions after the single MapV2 cut."""
+    if ctx.kind != "desk":
+        return None
+    scene = next(row for row in ctx.timeline["scenes"] if row["id"] == "11")
+    first = scene["start"]
+    stop = first + scene["n"]
+    if ctx.last < first or ctx.first >= stop:
+        return None
+    offset, = scene["cuts"]
+    cut = first + offset
+
+    def at(fraction):
+        return cut + round((stop-1-cut)*fraction)
+
+    return Hours(first, cut, at(.015), at(.11), at(.27), at(.54), at(.58), stop)
+
+
+def moments(ctx, tab=None):
     """Emit contiguous intervals only when one piece of displayed content changes."""
-    tab = example()
+    if tab is None:
+        tab = example()
+    chapter = hours(ctx)
     last = None
     for frame in ctx.frames:
-        state = (sample(ctx, frame).display, sheet(ctx, tab, frame))
+        page = (chapter if chapter and chapter.first <= frame < chapter.stop
+                else sheet(ctx, tab, frame))
+        state = (sample(ctx, frame).display, page)
         if last != state:
             if last:
                 yield start, frame, last
