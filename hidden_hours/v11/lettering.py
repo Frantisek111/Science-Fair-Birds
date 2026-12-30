@@ -89,6 +89,14 @@ _LAYOUTS = {
     "ice": Placement((.062, .594, .357, .875), .018, -4., "LEFT", 1, "semi", False, 2.25),
     "grip": Placement((.679, .526, .934, .839), .015, 3., "RIGHT", -1, "semi", True, 2.4),
     "lip": Placement((.062, .517, .381, .801), .017, -4., "RIGHT", 1, "semi"),
+    # Landing proof. The first power stroke crosses a broad page, a shorter
+    # reply sits ahead of the beak, then the phrase follows the rear toes.
+    "launch": Placement((.072, .482, .560, .851), .155, -7., "LEFT", 1, "semi", False, 2.92),
+    "lead": Placement((.539, .477, .914, .856), .162, 5., "RIGHT", -1, "semi", True, 2.78),
+    "fan": Placement((.089, .582, .551, .901), .152, -3., "LEFT", 1, "regular", False, 3.),
+    "reach": Placement((.067, .459, .428, .815), .016, -4., "LEFT", 1, "semi", False, 2.48),
+    "grasp": Placement((.065, .541, .415, .811), .012, -5., "LEFT", 1, "semi", False, 2.48),
+    "fold": Placement((.067, .564, .471, .898), .080, 4., "LEFT", 1, "regular", True, 2.76),
     # The observer's hand defines a negative space beside the phone.
     "pick": Placement((.069, .523, .405, .819), .112, -5., "LEFT", 1, "regular", True, 1.94),
     "tap": Placement((.077, .609, .450, .901), .121, 3., "RIGHT", -1, "semi", True, 2.02),
@@ -124,7 +132,21 @@ _MARKS = {
 }
 
 
-def placement(kind, page):
+_ANGLE_MARKS = {
+    "release": {(6, 2): "launch"},
+    "pass": {(7, 1): "lead", (7, 2): "fan", (8, 1): "wing", (8, 2): "brake"},
+    "reach": {(8, 2): "reach"},
+    "grasp": {(9, 1): "grasp"},
+    "rest": {(9, 2): "fold"},
+}
+
+
+def placement(kind, page, angle=None):
+    if angle:
+        key = _ANGLE_MARKS[angle].get((page.line, page.part))
+        if key:
+            return key, _LAYOUTS[key]
+        # A handle at a shot boundary can contain its neighbour's page.
     authored = _MARKS[kind].get(page.line)
     variants = _SHOTS[kind]
     key = (authored[page.part-1] if authored else
@@ -319,11 +341,16 @@ def bake(ctx, home, override=None):
     def setup(f):
         return override or shot(ctx, f)
 
-    pages = [p for p in read(ctx, home) if p.first <= ctx.last and p.stop > ctx.first]
+    source = read(ctx, home)
+    angle = ctx.scene.get("Angle")
+    if angle:
+        from . import angles
+        angles.check_pages(source)
+    pages = [p for p in source if p.first <= ctx.last and p.stop > ctx.first]
     collection = bpy.data.collections.new("Voice | In the scene")
     ctx.scene.collection.children.link(collection)
     for page in pages:
-        key, style = placement(ctx.kind, page)
+        key, style = placement(ctx.kind, page, angle)
         frames = range(max(page.first, ctx.first), min(page.stop, ctx.last+1))
         _animate(collection, page, style, key, setup, frames)
     return pages
@@ -381,7 +408,7 @@ def inspect(scene, pages):
         raise ValueError("Check vocal page count after reload")
     for p in pages:
         obj = indexed[p.line, p.part]
-        key, style = placement(scene["Study"], p)
+        key, style = placement(scene["Study"], p, scene.get("Angle"))
         visible = p.first <= scene.frame_current < p.stop
         if (obj.hide_render == visible or obj.hide_viewport == visible
                 or (obj["First"], obj["Stop"], obj["Layout"]) != (p.first, p.stop, key)

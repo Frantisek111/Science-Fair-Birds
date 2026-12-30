@@ -13,7 +13,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 import edit
 import render
-from v11 import cinema
+from v11 import angles, cinema
 from v11.contract import OUTDOOR, STUDIES, WILDLIFE, Study
 
 
@@ -23,6 +23,8 @@ def arguments():
     parser.add_argument("--out", required=True, type=Path, help="New folder inside Film/V11")
     parser.add_argument("--kind", choices=list(STUDIES), required=True)
     parser.add_argument("--frame", type=int)
+    parser.add_argument("--angle", choices=tuple(angles.BY_NAME),
+                        help="Use one of the five landing lenses at this still")
     parser.add_argument("--detail", choices=("hero", "draft"), default="hero")
     parser.add_argument("--component", choices=("all", "land", "product", "bird",
                                                "body", "grip", "desk", "hands"), default="all")
@@ -59,7 +61,16 @@ def arguments():
         parser.error("Use --openings only for exterior daylight studies")
     if args.camera and (not all(map(isfinite, args.camera)) or min(args.camera[-2:]) < .1):
         parser.error("Check the physical camera values")
-    if args.frame is None:
+    if args.angle:
+        if args.camera or args.component == "land":
+            parser.error("Use a landing angle only with a bird and no camera override")
+        if args.frame is None:
+            args.frame = angles.BY_NAME[args.angle].sample
+        try:
+            angles.choose(args.angle, args.kind, args.frame)
+        except ValueError as exc:
+            parser.error(str(exc))
+    elif args.frame is None:
         args.frame = STUDIES[args.kind][1]
     if not 0 <= args.frame < 2880:
         parser.error("Choose an absolute MapV2 picture in the edit")
@@ -156,6 +167,8 @@ def configure(ctx, a):
 
 
 def populate(ctx, a):
+    if a.angle:
+        ctx.scene["Angle"] = a.angle
     if ctx.kind in OUTDOOR:
         if a.component in ("all", "product", "grip"):
             from v11 import product
@@ -265,6 +278,8 @@ def run():
             raise ValueError("Check the number of outdoor lights in this comparison")
     if args.camera:
         recipe["camera_override"] = args.camera
+    if args.angle:
+        recipe["angle"] = args.angle
     if hasattr(ctx, "frost"):
         recipe["dry_half_width_m"] = ctx.frost.collection["dry_half_width_m"]
     if args.component == "hands":
@@ -284,6 +299,7 @@ def run():
     if "daylight" in recipe and recipe["daylight"] != cinema.openings_in(scene):
         raise ValueError("The fixed daylight rig changed on reopening")
     if (scene.get("MapV2") != recipe["clock"] or scene.get("Picture") != args.frame
+            or scene.get("Angle") != args.angle
             or validate(scene, args.frame) != maps or len(scene.objects) != recipe["objects"]):
         raise RuntimeError("The study changed across save and reopen")
     if ("hand_surfaces" in recipe
