@@ -1,5 +1,6 @@
 """Metric skin detail and knitted sleeves for the two Studio hands."""
-from math import cos, exp, pi, sin, tau
+from hashlib import sha256
+from math import cos, exp, isclose, pi, sin, tau
 from types import SimpleNamespace
 
 import bpy
@@ -7,23 +8,48 @@ from mathutils import Vector as V
 from mathutils.bvhtree import BVHTree
 
 
-class _Surface:
-    def __init__(self, title, tint, roughness):
-        mat = self.mat = bpy.data.materials.new(title)
-        mat.use_nodes = True
-        mat.diffuse_color = (*tint, 1.)
-        self.tree = mat.node_tree
-        self.tree.nodes.clear()
+MACRO = "skin/Image_skin_texture.jpg"
+MACRO_SHA = "03947d566743beed2fe2357be32a1c3d195ab293d000c910d351e436daa17733"
+FIELD = (.090, .060)  # Estimated full photograph in metres. See HUMAN.md.
+WINDOW = (.49, .775, .245, .635)  # Left, right, top, bottom from the upper left.
+RADIUS = .00024
+
+
+def _photograph(ctx):
+    path = ctx.asset(MACRO)
+    if path.stat().st_size != 1040257 or sha256(path.read_bytes()).hexdigest() != MACRO_SHA:
+        raise ValueError("Check the private skin photograph against SKIN-INTAKE.md")
+    image = bpy.data.images.load(str(path), check_existing=False)
+    if tuple(image.size) != (3693, 2462) or image.source != 'FILE' or image.packed_file:
+        raise ValueError("Expected the linked 3693 by 2462 skin photograph")
+    w, h = FIELD
+    if (ctx.scene.unit_settings.scale_length != 1. or min(w, h, RADIUS) <= 0.
+            or not isclose(w/h, image.size[0]/image.size[1])):
+        raise ValueError("Skin projection requires metres and square source pixels")
+    left, right, top, bottom = WINDOW
+    # Keep the entire sampling footprint inside the inspected clean region.
+    if not (.42 + RADIUS/w <= left < right <= .79 - RADIUS/w
+            and .22 + RADIUS/h <= top < bottom <= .66 - RADIUS/h):
+        raise ValueError("Skin samples would leave the inspected region")
+    image.colorspace_settings.name = "sRGB"
+    image["Credit"] = "Anonymous via Pixnio | Wikimedia Commons | CC0 1.0"
+    image["Source"] = "https://commons.wikimedia.org/wiki/File:Image_skin_texture.jpg"
+    image["SHA256"] = MACRO_SHA
+    image["Estimated field in metres"] = list(FIELD)
+    return image
+
+
+class _Nodes:
+    def __init__(self, tree):
+        self.tree = tree
         self.rows = {}
-        self.bsdf = self.node("BsdfPrincipled", 0)
-        self.feed(self.bsdf, "Base Color", mat.diffuse_color)
-        self.feed(self.bsdf, "Roughness", roughness)
-        self.feed(self.node("OutputMaterial", 1), "Surface", self.bsdf.outputs[0])
 
     def node(self, kind, column):
-        n = self.tree.nodes.new("ShaderNode" + kind)
-        n.location = (column*245, self.rows.get(column, 0))
-        self.rows[column] = n.location.y - (510 if kind == "TexNoise" else 260)
+        prefix = "Node" if kind in ("GroupInput", "GroupOutput") else "ShaderNode"
+        n = self.tree.nodes.new(prefix + kind)
+        n.location = (column*290, self.rows.get(column, 0))
+        tall = kind in ("TexNoise", "TexImage", "Mapping")
+        self.rows[column] = n.location.y - (530 if tall else 270)
         return n
 
     def feed(self, node, key, value):
@@ -32,15 +58,21 @@ class _Surface:
         else:
             node.inputs[key].default_value = value
 
-    def attr(self, name, output="Vector"):
-        n = self.node("Attribute", -10)
+    def attr(self, name, output="Vector", column=-10):
+        n = self.node("Attribute", column)
         n.attribute_name = name
         return n.outputs[output]
 
-    def components(self, source):
-        n = self.node("SeparateXYZ", -9)
+    def components(self, source, column=-9):
+        n = self.node("SeparateXYZ", column)
         self.feed(n, 0, source)
         return tuple(n.outputs)
+
+    def uv(self, u, v, column):
+        n = self.node("CombineXYZ", column)
+        self.feed(n, 0, u)
+        self.feed(n, 1, v)
+        return n.outputs[0]
 
     def noise(self, coord, frequency, column=-8):
         n = self.node("TexNoise", column)
@@ -74,10 +106,99 @@ class _Surface:
         return n.outputs["Normal"]
 
 
-def complexion(side):
+class _Surface(_Nodes):
+    def __init__(self, title, tint, roughness):
+        mat = self.mat = bpy.data.materials.new(title)
+        mat.use_nodes = True
+        mat.diffuse_color = (*tint, 1.)
+        super().__init__(mat.node_tree)
+        self.tree.nodes.clear()
+        self.bsdf = self.node("BsdfPrincipled", 0)
+        self.feed(self.bsdf, "Base Color", mat.diffuse_color)
+        self.feed(self.bsdf, "Roughness", roughness)
+        self.feed(self.node("OutputMaterial", 1), "Surface", self.bsdf.outputs[0])
+
+
+def _detail_group(image):
+    """Five linear-light samples remove the mean and local linear gradients."""
+    tree = bpy.data.node_groups.new("Skin | Local contrast in metres", 'ShaderNodeTree')
+    tree.interface.new_socket(name="Metres", in_out='INPUT', socket_type='NodeSocketVector')
+    tree.interface.new_socket(name="Signed detail", in_out='OUTPUT', socket_type='NodeSocketFloat')
+    s = _Nodes(tree)
+    m = s.math
+    x, y, _ = s.components(s.node("GroupInput", -15).outputs["Metres"], -14)
+    w, h = FIELD
+    left, right, top, bottom = WINDOW
+    u = m("PINGPONG", m("DIVIDE", x, w, -13), right-left, -12)
+    v = m("PINGPONG", m("DIVIDE", y, h, -13), bottom-top, -12)
+    uv = s.uv(m("ADD", u, left, -11), m("ADD", v, 1-bottom, -11), -10)
+
+    def sample(du, dv):
+        offset = s.node("VectorMath", -9)
+        offset.operation = 'ADD'
+        s.feed(offset, 0, uv)
+        s.feed(offset, 1, (du/w, dv/h, 0.))
+        tex = s.node("TexImage", -8)
+        tex.image = image
+        tex.extension = 'EXTEND'
+        s.feed(tex, "Vector", offset.outputs[0])
+        grey = s.node("RGBToBW", -7)
+        s.feed(grey, 0, tex.outputs["Color"])
+        return grey.outputs[0]
+
+    centre = sample(0., 0.)
+    across = m("ADD", sample(-RADIUS, 0.), sample(RADIUS, 0.), -6)
+    along = m("ADD", sample(0., -RADIUS), sample(0., RADIUS), -6)
+    average = m("MULTIPLY", m("ADD", across, along, -5), .25, -5)
+    delta = m("SUBTRACT", centre, average, -4)
+    local = m("DIVIDE", delta, m("ADD", average, .035, -4), -3)
+    # Bound the signed response to +/-0.5 and attenuate high-contrast outliers.
+    t = m("MULTIPLY", local, 6., -3)
+    detail = m("DIVIDE", t, m("ADD", 1., m("MULTIPLY", t, t, -2), -2), -1)
+    s.feed(s.node("GroupOutput", 0), "Signed detail", detail)
+    return tree
+
+
+def _project(s, side, rest, group):
+    """Blend three planes using undeformed normals so flexion cannot move the map."""
+    # Break up straight mirror boundaries with a low-frequency variation in
+    # the projection only. The hand, anatomical creases and pad remain intact.
+    warp = s.node("TexNoise", -17)
+    s.feed(warp, "Vector", rest)
+    s.feed(warp, "Scale", 34.)
+    s.feed(warp, "Detail", 1.)
+    shift = s.node("VectorMath", -16)
+    shift.operation = 'MULTIPLY'
+    s.feed(shift, 0, warp.outputs["Color"])
+    s.feed(shift, 1, (.0026, .0026, .0026))
+    coord = s.node("VectorMath", -15)
+    coord.operation = 'ADD'
+    s.feed(coord, 0, rest)
+    s.feed(coord, 1, shift.outputs[0])
+    x, y, z = s.components(coord.outputs[0], -14)
+    weights = s.components(s.attr("Dermal planes", column=-14), -13)
+    sign = 1. if side == "Left" else -1.
+    planes = ((x, y, .21, "Palm and back"), (z, y, -.42, "Sides"), (x, z, .61, "Ends"))
+    layers = []
+    for i, (a, b, angle, label) in enumerate(planes):
+        mapping = s.node("Mapping", -12)
+        mapping.vector_type = 'POINT'
+        s.feed(mapping, "Vector", s.uv(a, b, -13))
+        s.feed(mapping, "Rotation", (0., 0., angle*sign))
+        s.feed(mapping, "Location", (.008*sign + .011*i, .017*i + .005*sign, 0.))
+        patch = s.node("Group", -11)
+        patch.node_tree = group
+        patch.label = label
+        s.feed(patch, "Metres", mapping.outputs[0])
+        layers.append(s.math("MULTIPLY", patch.outputs[0], weights[i], -10))
+    return s.math("ADD", layers[0], s.math("ADD", layers[1], layers[2], -9), -8)
+
+
+def complexion(side, group):
     s = _Surface(side + " | Capillaries and keratin", (.47, .223, .14), .49)
     m = s.math
-    rest = s.attr("Dermal position")
+    rest = s.attr("Dermal position", column=-18)
+    detail = _project(s, side, rest, group)
     tone = s.attr("Circulation", "Color")
     phase, fold_mask, whorl = s.components(s.attr("Flexion"))
     mottling = s.noise(rest, 91)
@@ -102,15 +223,17 @@ def complexion(side):
     folds = m("MULTIPLY", folds, fold_mask, -2)
     tone = s.mix(tone, (.195, .064, .044, 1.), m("MULTIPLY", folds, .43, -2), -2)
     ridges = m("SINE", m("MULTIPLY", whorl, tau/.00048, -6), None, -5)
-    relief = m("ADD", pores, m("MULTIPLY", ridges, .085, -4), -3)
-    micro = s.bump(relief, .000064, .48, -2)
+    relief = m("ADD", detail, m("MULTIPLY", pores, .44, -5), -4)
+    relief = m("ADD", relief, m("MULTIPLY", ridges, .085, -4), -3)
+    micro = s.bump(relief, .000085, .62, -2)
     normal = s.bump(m("SUBTRACT", 1., folds, -2), .00028, .68, -1, micro)
     pressure = s.node("Value", -4)
     pressure.label = "Pad compression"
     pressure.outputs[0].default_value = 0.
     blanch = m("MULTIPLY", pressure.outputs[0], s.attr("Pressure area", "Fac"), -3)
     tone = s.mix(tone, (.64, .36, .235, 1.), m("MULTIPLY", blanch, .33, -2), -1)
-    rough = m("ADD", .34, m("MULTIPLY", dry, .30, -3), -1)
+    rough = m("ADD", .34, m("MULTIPLY", dry, .30, -3), -2)
+    rough = m("SUBTRACT", rough, m("MULTIPLY", detail, .10, -2), -1)
     s.bsdf.subsurface_method = 'RANDOM_WALK_SKIN'
     for key, value in (("Base Color", tone), ("Normal", normal), ("Roughness", rough),
                        ("IOR", 1.4), ("Subsurface Weight", .32),
@@ -119,7 +242,8 @@ def complexion(side):
     return s.mat, pressure.outputs[0]
 
 
-def finishes():
+def finishes(ctx):
+    detail = _detail_group(_photograph(ctx))
     nail = _Surface("Observer | Rose nail bed", (.45, .208, .177), .325)
     grain = nail.noise(nail.attr("Nail grain"), 1.)
     nail.feed(nail.bsdf, "Base Color", nail.attr("Nail bed", "Color"))
@@ -148,7 +272,8 @@ def finishes():
                                                (.114, .14, .118, 1.), dye, -1))
     wool.feed(wool.bsdf, "Sheen Weight", .31)
     wool.feed(wool.bsdf, "Sheen Roughness", .81)
-    return SimpleNamespace(nail=nail.mat, edge=edge.mat, cuticle=fold.mat, wool=wool.mat)
+    return SimpleNamespace(nail=nail.mat, edge=edge.mat, cuticle=fold.mat, wool=wool.mat,
+                           detail=detail)
 
 
 def _mesh(name, points, faces):

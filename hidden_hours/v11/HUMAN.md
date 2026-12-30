@@ -2,7 +2,7 @@
 
 ## What goes into the file
 
-[The Windows intake](HAND-INTAKE.md) identifies the original right hand. The only appended object is `Hand  - Realistic`, with **two spaces** before the hyphen, from `Library/human_base_meshes/human_base_meshes_bundle.blend`. The Creative Commons Zero dedication covers this Blender Studio and community mesh. The scan with conflicting licence notices is excluded. No body, face, third-party skin image or rig is imported.
+[The Windows intake](HAND-INTAKE.md) identifies the original right hand. The only appended object is `Hand  - Realistic`, with **two spaces** before the hyphen, from `Library/human_base_meshes/human_base_meshes_bundle.blend`. The Creative Commons Zero dedication covers this Blender Studio and community mesh. The scan with conflicting licence notices is excluded. No body, face or rig is imported. Both hands now share one linked photograph for fine surface detail.
 
 [hand.build(ctx)](hand.py) makes both hands from the same source. The 831-vertex cage with its original multiresolution modifier remains hidden in the study. A copy of the evaluated level-one surface supplies 3,300 vertices and UVs for deformation. A change to this input stops the build. The working surface adds sculpted relief, skin weights and shape keys, then evaluates the armature and a further one or two subdivision levels for draft or hero.
 
@@ -19,6 +19,20 @@ The two **Wrist** empties carry position and orientation. Each native armature c
 [skin.py](skin.py) fits curved nail plates to the actual neutral surface with ray casts. A cuticle, darker fold, pale free edge and thin wall travel with each distal bone. The skin uses anatomical colour and pore coordinates fixed in the undeformed mesh. The flexion phase bends the main crease and a softer companion line with each joint. Inspect the response of the knuckle pads, dorsal tendons and fingertip ridges at the native crop. The revised Random Walk Skin scale is 0.00105 m with red scattering farthest. This is a lighting trial.
 
 The sleeve turns inward over the forearm. Its rolled edge, ribs and longer folds have real geometry. The yarn coordinates follow the rest length over the folds. Inspect the cuff at its shortest wrist angle for an exposed cut end, excessive compression or contact with the worktop.
+
+## Private skin photograph
+
+Credit the anonymous photographer via [Pixnio](https://pixnio.com/textures-and-patterns/human-skin) and [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Image_skin_texture.jpg). The [CC0 1.0 dedication](https://creativecommons.org/publicdomain/zero/1.0/) allows modification without requiring attribution. Keep the credit and the [Windows intake record](SKIN-INTAKE.md) for provenance. The source and its derivatives stay on the private workstation.
+
+Every hand study requires `Film/V11/Library/skin/Image_skin_texture.jpg`. The loader checks 1,040,257 bytes, SHA-256 `03947d566743beed2fe2357be32a1c3d195ab293d000c910d351e436daa17733`, 3693 × 2462 pixels and the metre scale. The JPEG remains external. Interpret it as sRGB and take luminance after conversion to linear light. Its colour never drives skin pigment.
+
+The source has no ruler. **90 × 60 mm is an estimated full field** at the original 3:2 aspect, about 24.4 micrometres per source pixel. This gives roughly ten source pixels per 0.24 mm sampling radius and about three screen pixels per radius in the 1920-wide 100 mm profile. The EXIF print resolution does not establish a physical scale.
+
+Mark’s 960-pixel preview inspection located hairs toward the left and softer lower corners. Sample the cleaner region between 49 and 77.5 percent across and 24.5 and 63.5 percent down from the top left. The central patch spans an estimated 25.65 × 23.40 mm. Four neighbouring samples stay inside the inspected margin. The **Skin | Local contrast in metres** group subtracts their mean, divides by local brightness with a shadow floor and attenuates extreme contrast. The signed result perturbs the bump and adjusts roughness by at most 0.05 in either direction. This is a relief estimate from a photograph.
+
+The original wrist-space position and the fourth powers of the rest normal components control three projections. They follow the surface through joint bends. A small variation of the coordinates breaks up straight mirror boundaries. Subdivision, pressure keys, pigment, tendon relief, nail geometry and contact calibration stay unchanged.
+
+Compare against the [W01 commands](HAND-W01.md#reproduction-and-integrity) in new folders. Match 1600 × 670, 16 samples, sharp neutral light, 1212 and 1214 at 75 mm, 1382 and 1396 at 60 mm, plus the same open pair. Reopen with scripts disabled and confirm one linked JPEG with the expected size in the receipt. For a close check repeat the [100 mm profiles](STAGE.md#inspecting-the-hands-alone) at 1920 with neutral and raking light, then inspect an undenoised crop. Follow the same knuckle at 1212–1215 for texture drift. Look for directional glints, stray hair marks, a repeating fold, a mirrored join or a flat pore pattern. Check the saved contact measurements independently. The new material awaits Windows inspection.
 
 ## Windows inspection
 

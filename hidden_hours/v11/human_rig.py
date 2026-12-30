@@ -187,7 +187,8 @@ def _anatomy(rig):
     obj = rig.body
     data = obj.data
     attributes = data.attributes
-    for name, kind in (("Dermal position", "FLOAT_VECTOR"), ("Circulation", "FLOAT_COLOR"),
+    for name, kind in (("Dermal position", "FLOAT_VECTOR"), ("Dermal planes", "FLOAT_VECTOR"),
+                       ("Circulation", "FLOAT_COLOR"),
                        ("Flexion", "FLOAT_VECTOR"), ("Pressure area", "FLOAT")):
         attributes.new(name, kind, "POINT")
     groups = {b.name: obj.vertex_groups.new(name=b.name) for b in rig.arm.data.bones}
@@ -231,6 +232,11 @@ def _anatomy(rig):
                  .202 + .034*palm - .134*warmth - .014*vein,
                  .143 + .025*palm - .058*warmth + .009*vein, 1.)
         attributes["Dermal position"].data[v.index].vector = p
+        planes = (normal.z**4, normal.x**4, normal.y**4)
+        total = sum(planes)
+        if total < 1e-8:
+            raise ValueError(f"Missing rest normal on {rig.side} skin vertex {v.index}")
+        attributes["Dermal planes"].data[v.index].vector = tuple(a/total for a in planes)
         attributes["Circulation"].data[v.index].color = color
         attributes["Flexion"].data[v.index].vector = (phase, fold, whorl*pad)
         attributes["Pressure area"].data[v.index].value = pad if digit.name in rig.contacts else 0.
@@ -288,7 +294,7 @@ class Hand:
         for polygon in data.polygons:
             polygon.use_smooth = True
         data.update()
-        material, self.pressure = skin.complexion(self.side)
+        material, self.pressure = skin.complexion(self.side, materials.detail)
         self.body = self.attach(data, None, (material,), 2 if hero else 1)
         _anatomy(self)
         self.body.shape_key_add(name="Studio with tendons")
