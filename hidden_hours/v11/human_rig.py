@@ -28,6 +28,10 @@ NAIL_NORMALS = {
     "Middle": (-.093, -.903, -.420), "Ring": (-.132, -.882, -.452),
     "Little": (-.286, -.902, -.322),
 }
+WEBS = {
+    "Thumb/Index": (49.8, 12.4, -72), "Index/Middle": (21.2, 5.5, -120.4),
+    "Middle/Ring": (-1.9, -.4, -122.6), "Ring/Little": (-26.9, 7.2, -111.4),
+}
 
 
 def ease(t, a, b):
@@ -145,6 +149,39 @@ def _profile(digits, point):
     return digit, phase, center, distance, weight
 
 
+def _blend_webs(rig, profiles):
+    """Share motion through connected palm skin without bridging separate digits."""
+    data = rig.body.data
+    links = [[] for _ in data.vertices]
+    for edge in data.edges:
+        i, j = edge.vertices
+        links[i].append(j)
+        links[j].append(i)
+    blend = {}
+    for v, profile in zip(data.vertices, profiles):
+        # Pin the calibrated distal patches and preserve the wrist transition.
+        if any(name.endswith(" 3") and strength > 0. for name, strength in profile.items()):
+            continue
+        p = v.co
+        distance = min((p-centre).length for centre in rig.webs.values())
+        web = 1 - ease(distance, .008, .034)
+        palm = ease(p.y, .023, .054)*(1 - ease(p.y, .074, .109))
+        amount = max(.81*web, .52*palm)
+        if amount > 0.:
+            blend[v.index] = amount
+    # Diffuse on the sculpt's own edges. Close opposing surfaces have no
+    # influence unless they are connected through the fold of the web.
+    for _ in range(10):
+        previous = profiles.copy()
+        for i, t in blend.items():
+            weights = {k: (1-t)*w for k, w in previous[i].items()}
+            for j in links[i]:
+                for k, w in previous[j].items():
+                    if w:
+                        weights[k] = weights.get(k, 0.) + t*w/len(links[i])
+            profiles[i] = weights
+
+
 def _anatomy(rig):
     """Sculpt restrained form on the Studio relief and paint in its rest space."""
     obj = rig.body
@@ -160,20 +197,24 @@ def _anatomy(rig):
         p = v.co.copy()
         digit, phase, center, distance, weights = _profile(rig.digits, p)
         profiles.append(weights)
-        dorsal = ease(normal.z, -.12, .72)
         finger = (1 - ease(distance, .012, .023))*ease(phase, -.40, .16)
+        dorsal = ease(normal.z*(1-finger) + normal.dot(digit.up)*finger, -.12, .72)
         fold = finger*(1 - ease(phase, 2.26, 2.60))
         joint = exp(-((phase - round(phase))/.19)**2)*fold
-        knuckle = exp(-(phase/.21)**2)*(1 - ease(distance, .008, .022))
+        across = digit.axes[0].cross(digit.up).normalized()
+        lateral = (p-digit.joints[0]).dot(across)
+        knuckle = exp(-(phase/.18)**2 - (lateral/.0072)**2)*(1 - ease(distance, .012, .026))
         # Extensor ridges fan out from the wrist toward the knuckles.
         blend = ease(p.y, -.012, .080)
         paths = (d.joints[0].x*(.46 + .54*blend) for d in rig.digits[1:])
         tendon = sum(exp(-((p.x-line)/.0031)**2) for line in paths)
         tendon *= dorsal*ease(p.y, -.021, .015)*(1 - ease(p.y, .066, .091))
         vein = exp(-((p.x + rig.sign*.006 + .008*sin(58*p.y + rig.sign))/.0022)**2)
+        branch = p.x - rig.sign*(.43*p.y - .019) + .002*sin(155*p.y + rig.sign)
+        vein += .62*exp(-(branch/.0018)**2)*ease(p.y, .009, .032)
         vein *= dorsal*ease(p.y, -.04, 0.)*(1 - ease(p.y, .035, .068))
-        delta = normal*(.00068*tendon + .00019*vein + .00082*knuckle*dorsal
-                        + .00035*joint*(2*dorsal - 1))
+        delta = normal*(.00093*tendon + .00024*vein + .00142*knuckle*dorsal
+                        + .00051*joint*(2*dorsal - 1))
         pad = ease(phase, 2.3, 2.78) * (1 - ease(normal.dot(digit.up), -.32, .23))
         nail_axis = digit.axes[-1].cross(digit.up).normalized()
         whorl = ((p-center).dot(nail_axis)**2 + ((phase - 2.69)*.014)**2)**.5
@@ -184,16 +225,17 @@ def _anatomy(rig):
             # The transverse palmar creases rise towards the outer knuckles.
             phase = (p.y + .009*rig.sign*sin(p.x*45) - .042)/.021
             fold = .59*ease(p.y, .025, .038)*(1 - ease(p.y, .061, .071))
-        warmth = .18*joint + .21*knuckle + .15*pad
+        warmth = .32*joint + .22*knuckle + .19*pad
         palm = (1 - dorsal)*ease(p.y, -.02, .014)
-        color = (.46 + .06*palm + .036*warmth - .07*vein,
-                 .221 + .037*palm - .15*warmth - .012*vein,
-                 .142 + .030*palm - .072*warmth + .006*vein, 1.)
+        color = (.416 + .064*palm + .055*warmth - .085*vein,
+                 .202 + .034*palm - .134*warmth - .014*vein,
+                 .143 + .025*palm - .058*warmth + .009*vein, 1.)
         attributes["Dermal position"].data[v.index].vector = p
         attributes["Circulation"].data[v.index].color = color
         attributes["Flexion"].data[v.index].vector = (phase, fold, whorl*pad)
         attributes["Pressure area"].data[v.index].value = pad if digit.name in rig.contacts else 0.
         v.co = p + delta
+    _blend_webs(rig, profiles)
     for index, weights in enumerate(profiles):
         for name, strength in weights.items():
             if strength > 0.:
@@ -220,6 +262,7 @@ class Hand:
         self.sign = 1 if left else -1
         self.contacts = ("Thumb", "Index", "Middle") if left else ("Index",)
         self.forearm = _neutral(self.sign, (4.65, -10.71, 75.96))
+        self.webs = {name: _neutral(self.sign, point) for name, point in WEBS.items()}
         self.digits = []
         for name in DIGITS:
             path = tuple(_neutral(self.sign, xyz) for xyz in LANDMARKS[name])
