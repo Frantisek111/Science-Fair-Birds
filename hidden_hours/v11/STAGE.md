@@ -20,6 +20,8 @@ Look at the generated 000243.png, then change just the light to `rake` in a fres
 
 ## Building the six studies
 
+When checking a complete outdoor camera under Tests, add **--bank-needles** for the [individual silver fir shoots](FIR-BANK.md). Without it, the old silhouette can still be reproduced there for a comparison. Outdoor garden projects under Stills and all five landing takes always include the new shoots. For two cameras on the same set, compare the reopened fir_bank layout and counts as well as the winter sky and side lighting. A matching layout alone does not establish a successful photograph.
+
 | Kind | Component | Required work |
 |---|---|---|
 | garden, product | all | New feeder and environment. Use land alone to inspect planting. |

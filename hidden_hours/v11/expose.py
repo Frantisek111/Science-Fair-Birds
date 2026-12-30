@@ -126,11 +126,20 @@ def _preflight(args, home, src):
     return study, project, cut, frames, scene, cards
 
 
+def continuity(study):
+    """The camera may change. The tree placements, sun, lettering mode and edit may not."""
+    if (study.get("word_motion") != "scene"
+            or not study.get("fir_bank", {}).get("layout_sha256")):
+        raise ValueError("Rebuild the landing source with spatial words and the needled fir bank")
+    return {k: study[k] for k in ("clock", "code", "version", "exposure", "detail",
+                                  "light", "mist_per_m", "bounce_scale", "opening_scale",
+                                  "bounce_drop_m", "low_fill_scale", "tray_return_scale",
+                                  "daylight", "winter_sky", "word_motion", "fir_bank")}
+
+
 def _prepare(root, src, dest, study, cut, cards, args):
     # A single series can use different per-camera samples and apertures.
-    shared = {k: study[k] for k in ("clock", "code", "version", "exposure", "detail",
-                                     "light", "mist_per_m", "bounce_scale", "opening_scale",
-                                     "bounce_drop_m", "low_fill_scale", "daylight", "winter_sky")}
+    shared = continuity(study)
     shared.update(first=PROOF[0], stop=PROOF[1]+1, fps=FPS, devices=cards,
                   gate={k: study["settings"][k] for k in ("width", "height", "depth")},
                   media=[row for row in study["linked"] if row[0] != "font"])

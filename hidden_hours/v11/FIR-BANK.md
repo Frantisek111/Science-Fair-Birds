@@ -21,4 +21,12 @@ Use the [Windows still procedure](STAGE.md) and the [Ridge W01](RIDGE-W01.md) ma
 * Start with `--kind garden --frame 100 --component all --light day --weather ridge --sun-bearing 86 --mist 0.006 --width 1920 --samples 20 --build-only`. Develop at `--maps 2048` with `-t 3` before `--python`. Compare this numbered print against the [original](review/ridge-w01-cross.jpg) which rotated the same sky in memory.
 * Make a fresh matched build with **--bank-needles** and develop with the same settings. Compare light through the high right boughs against the tree trunks, snowy bank, feeder and rail. Keep an eye on changes to cast shadows and glazing through the side of the tree.
 * Pair two additional builds with `--camera -2.62 -.87 .11 16.72 3.17 3.114 16.72 3.17 3.114 145 11 --sharp`. This diagnostic looks into the upper right firs from the original entrance pupil. Inspect the contact between snow and twig, dark clumps, disconnected tips and the amount of visible sky. Return to the 35 mm before deciding.
-* Record free RAM and commit, GPU memory, load and render time. Any missing instances, exposed former fan, ungrounded snow or memory interruption needs review. The option remains limited to stills during comparison. The separately inspected [low branch](SPRAY.md) is independent.
+* Record free RAM and commit, GPU memory, load and render time. Any missing instances, exposed former fan, ungrounded snow or memory interruption needs review. The separately inspected [low branch](SPRAY.md) is independent.
+
+## Following the same tree between shots
+
+The [first comparison](FIR-BANK-W01.md) found a more open silhouette with the new shoots. At 35 mm the extra cost was 64 MiB of peak GPU memory between paired views. The diagnostic 145 mm view also exposed angular snow edges and wood junctions. Inspect those two views together after changes to the crown.
+
+Keep the original comparison under Tests. Use **--bank-needles** for every new candidate there. A landing take or an exterior with the full garden under Stills enables the new shoots automatically. The reopened study records the evaluated number of instances for each original. The **layout_sha256** field also compares the positions of the original shoot vertices, the crown points, variant assignments, angles, scales and the evaluated world matrix of each placed tree. The first comparison predates that field. Use two new camera studies on the same checkout to verify the layout.
+
+This catches movement of a placed crown even when the instance count remains unchanged. It does not evaluate mesh contacts, occlusion, snow shape or every material. Compare the full image and the enlarged branch detail separately. The [landing edit](TAKES.md) requires the same layout for all five cameras.

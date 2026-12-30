@@ -24,11 +24,13 @@ $camera = 'grasp'
 $kind = 'feet'
 $project = "$version/Build/$camera"
 $series = "$version/Exposure"
-& $blender @base --take --build-only --kind $kind --angle $camera --out $project --words --shutter 0.22 --width 1920 --samples 32 --threshold 0.018
+& $blender @base --take --build-only --bank-needles --kind $kind --angle $camera --out $project --words --shutter 0.22 --width 1920 --samples 32 --threshold 0.018
 if ($LASTEXITCODE) {throw 'Inspect the build log'}
 ```
 
 The build produces `feet.blend` and `study.json`. The latter contains the measured camera at the sample picture and a geometric survey of any visible page there. Review that geometry in the actual photograph. The receipt also identifies the project, complete source checkout, linked textures, local fonts and cue files. Use the same version of Blender to make an exposure.
+
+A take always has [individual fir shoots](FIR-BANK.md). Copy the accepted study's sky, sun bearing, mist and lights to each build. Compare the **layout_sha256** field and the instance totals across the five reopened projects before exposing any sequence. The series receipt requires the same layout, spatial lettering mode, tray return and remaining daylight controls on every camera. Screening checks those fields again before making the edit. The focal lengths, shutter and sample count may vary by shot.
 
 ```powershell
 $exposer = (Resolve-Path 'hidden_hours\v11\expose.py').Path

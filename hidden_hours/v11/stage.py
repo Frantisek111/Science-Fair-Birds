@@ -98,9 +98,8 @@ def arguments():
     if args.fir_spray and (args.kind not in OUTDOOR or args.component != "all"
                            or args.light != "day" or args.take):
         parser.error("Use a complete outdoor daylight study for the reflected fir")
-    if args.bank_needles and (args.kind not in OUTDOOR or args.component not in ("land", "all")
-                              or args.light != "day" or args.take):
-        parser.error("Inspect the conifer crowns in an outdoor daylight still with the garden")
+    if args.bank_needles and (args.kind not in OUTDOOR or args.component not in ("land", "all")):
+        parser.error("Use a scene with the outdoor garden for the conifer crowns")
     if ((args.openings != 1. or args.low_fill != 1. or args.bounce_drop != cinema.BOUNCE_DROP
          or args.tray_return or args.weather != "cloud" or args.sun_bearing is not None)
             and (args.kind not in OUTDOOR or args.light != "day")):
@@ -230,6 +229,11 @@ def arguments():
         parser.error("Use an unused V11 Tests or Stills study folder")
     if args.take and not dest.is_relative_to(root/"Tests"):
         parser.error("Keep proof sources in the Windows Tests directory")
+    # Keep the older silhouette available only as a comparison under Tests.
+    # Any outdoor presentation with the bank uses instanced individual needles.
+    if args.take or (dest.is_relative_to(root/"Stills") and args.kind in OUTDOOR
+                     and args.component in ("land", "all")):
+        args.bank_needles = True
     if args.kind not in OUTDOOR and args.component != "hands":
         if args.capture is None:
             parser.error("Supply the clean V11 1068 photograph")
