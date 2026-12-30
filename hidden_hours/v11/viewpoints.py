@@ -1,5 +1,6 @@
-"""Print a few alternate optical views of one isolated bird from its editable Windows study."""
+"""Print isolated bird views or measure the registered W07 cameras without rendering."""
 import argparse
+from hashlib import sha256
 import json
 import os
 from pathlib import Path
@@ -22,6 +23,14 @@ POSES = {
     393: ("portrait", "Blink"), 411: ("portrait", "Head"),
     574: ("flight", "Flight"), 701: ("flight", "Fold"),
     719: ("flight", "Rest"), 1068: ("capture", "Sensor"),
+}
+FLIGHT = {574: ("Under", 100, 19), 701: ("Side701", 90, 16), 719: ("Side719", 90, 16)}
+# BIRD-W07.md, Windows receipt. SHA-256 prefixes of views.json, Views.blend,
+# the original flight.blend and the selected print, in that order.
+W07 = {
+    574: ("e1ce0b9e6c82", "380d09e7c310", "170b51ad21fa", "8b5a2cf84fbc"),
+    701: ("4036424ad016", "9e4cce7edc59", "4c20d846a272", "e5d956c5b6e6"),
+    719: ("f15fad660a3e", "616fa9c3b378", "85a198ba5270", "a2d69a76ed6c"),
 }
 
 
@@ -93,6 +102,14 @@ def _optics(scene, views, study):
     return result
 
 
+def _grid(xs, ys):
+    return [(x, y) for y in ys for x in xs]
+
+
+def _mm(point):
+    return [round(v*1000., 4) for v in point]
+
+
 def _transects(scene, label):
     """Which evaluated feathers face the camera at these positions on the print?"""
     paths = {
@@ -102,6 +119,19 @@ def _transects(scene, label):
                    for x in (933, 943, 960, 977, 987)],
         "Axis": [(x, y) for y in (450, 480, 497, 505, 514, 520, 525, 530, 540, 550)
                  for x in (935, 946, 960, 974, 985)],
+        # Pinch, upright edge, then the two slivers across the dark fan.
+        "Under": _grid((745, 760, 775, 788, 795, 800, 805, 812, 818, 822, 828, 835, 845, 855, 865),
+                       (118, 140, 160, 176, 185, 192, 195, 198, 202, 206, 211, 220, 240, 264))
+                 + _grid((795, 807, 815, 821, 828, 833, 839, 845, 852, 860, 870), (20, 56, 86, 107))
+                 + _grid((526, 535, 540, 545, 550, 555, 562, 570, 580, 590),
+                         (115, 131, 136, 142, 147, 153, 159, 177, 183, 187, 190, 194, 200, 215)),
+        "Side701": _grid((868, 895, 914, 931, 946, 958, 964, 970, 976, 982, 990, 1004),
+                         (337, 350, 358, 364, 368, 372, 378, 384, 390, 395, 400, 407, 419, 435)),
+        # Include background immediately beside the point and under the tips.
+        "Side719": _grid((474, 480, 484, 490, 503, 517, 536, 550, 564, 575),
+                         (346, 354, 361, 366, 369, 370, 371, 372, 374, 378, 383, 388))
+                   + _grid((557, 569, 580, 600, 620, 640, 660, 680, 695, 705, 718, 730, 745),
+                           (382, 388, 394, 399, 402, 405, 409, 413, 418, 424)),
     }
     if label not in paths:
         return []
@@ -109,9 +139,19 @@ def _transects(scene, label):
     w, h = rend.resolution_x, rend.resolution_y
     graph = bpy.context.evaluated_depsgraph_get()
     cam = scene.camera.evaluated_get(graph)
-    if ((w, h) != (1920, 804) or rend.resolution_percentage != 100
+    flight = label in {spec[0] for spec in FLIGHT.values()}
+    gate = (1600, 670) if flight else (1920, 804)
+    if ((w, h) != gate or rend.resolution_percentage != 100
             or rend.use_border or cam.data.type != "PERSP"):
-        raise ValueError("The reference transects need a full 1920 × 804 perspective gate")
+        raise ValueError(f"{label} needs the full {gate} perspective gate")
+    if flight:
+        lens = cam.data
+        if (FLIGHT.get(scene.frame_current) != (label, lens.lens, lens.dof.aperture_fstop)
+                or scene.frame_subframe or cam.name != "Inspection | "+label or cam.parent
+                or lens.dof.use_dof or lens.sensor_fit != "HORIZONTAL" or lens.sensor_width != 36.
+                or lens.shift_x or lens.shift_y or abs(lens.clip_start-.00045) > 1.e-9
+                or lens.clip_end != 180. or (rend.pixel_aspect_x, rend.pixel_aspect_y) != (1., 1.)):
+            raise ValueError(f"Check the sharp 36 mm inspection gate at {label}")
     projection = cam.calc_matrix_camera(graph, x=w, y=h, scale_x=rend.pixel_aspect_x,
                                         scale_y=rend.pixel_aspect_y)
     inverse = projection.inverted()
@@ -126,7 +166,7 @@ def _transects(scene, label):
         line = point.to_3d()/(-point.z)
         start = camera @ (line*near)
         direction = camera.to_3x3() @ line
-        hit, p, _, polygon, obj, _ = scene.ray_cast(
+        hit, p, _, polygon, obj, matrix = scene.ray_cast(
             graph, start, direction.normalized(), distance=(far-near)*line.length)
         row = dict(pixel=[x, y], object=None)
         if hit:
@@ -139,19 +179,130 @@ def _transects(scene, label):
             if not error < .1:
                 raise ValueError(f"Check ray projection at {label} {x} {y}")
             row.update(object=obj.name, polygon=polygon, error_px=round(error, 5),
-                       body_mm=[round(v*1000., 4) for v in body @ p])
+                       body_mm=_mm(body @ p))
+            if flight:
+                if obj.type != "MESH" or obj.hide_render or not obj.visible_camera or polygon < 0:
+                    raise ValueError(f"Ambiguous first surface at {label} {x} {y}")
+                # Shafts have their own rotation. Skin and marginal tufts
+                # belong to a segment. A weighted rump mesh spans the tail root.
+                local = obj if "Vane length mm" in obj else obj.parent
+                if obj.name.startswith("Rump | "):
+                    local = scene.objects["Pygostyle | Fan"]
+                space = matrix if local == obj else local.evaluated_get(graph).matrix_world
+                row.update(mesh=obj.data.name, local_frame=local.name,
+                           local_mm=_mm(space.inverted() @ p))
         rows.append(row)
     if not any(row["object"] for row in rows):
         raise ValueError(f"All reference rays missed the bird at {label}")
     return rows
 
 
+def _trace(scene, label, view):
+    view["surfaces"] = _transects(scene, label)
+    if view["frame"] in FLIGHT:
+        graph = bpy.context.evaluated_depsgraph_get()
+        thorax = scene.objects["Thorax | Flight"]
+        body = thorax.evaluated_get(graph).matrix_world.inverted()
+        view["sensor_width_mm"] = scene.camera.data.sensor_width
+        tail = scene.objects["Pygostyle | Fan"]
+        joints = {tail.name: _mm(body @ tail.evaluated_get(graph).matrix_world.translation)}
+        for side in ("Near", "Far"):
+            parent = thorax
+            for name in ("Shoulder", "Elbow", "Wrist"):
+                node = scene.objects[side+" | "+name]
+                if node.parent != parent:
+                    raise ValueError("Check the isolated bird's wing hierarchy")
+                joints[node.name] = _mm(body @ node.evaluated_get(graph).matrix_world.translation)
+                parent = node
+        view["joints_body_mm"] = joints
+
+
+def _check_pose(study):
+    frame = study["frame"]
+    if (frame not in POSES or POSES[frame][0] != study["kind"] or study["clock"] != CLOCK
+            or study["component"] != "bird" or study["detail"] != "hero" or study["words"]
+            or study["light"] != "neutral" or study["shutter"]
+            or any(k in study for k in ("angle", "take", "camera_override"))):
+        raise ValueError("Select an isolated, unlettered neutral hero pose with its original camera")
+
+
+def _measure_only(home, root, src, dest):
+    """Open just the registered W07 camera copy. Its source predates this probe."""
+    archive = root/"Tests"/"Bird07"
+    f = next((f for f in W07 if src == archive/f"Check{f}"), None)
+    if f is None or dest.is_relative_to(archive):
+        raise ValueError("Measure Check574, Check701 or Check719 into a new folder outside Bird07")
+    label = FLIGHT[f][0]
+    pose = archive/f"Pose{f}"
+    receipt, project, photo = src/"views.json", src/"Views.blend", src/(label+".png")
+    original, recipe = pose/"flight.blend", pose/"study.json"
+    clock = home/"Private"/"MapV2"/"edit.json"
+    if any(p.resolve(strict=True) != p for p in (receipt, project, photo, original, recipe, clock)):
+        raise ValueError("Keep the registered projects and receipts in place")
+    raw = receipt.read_bytes()
+    digest = sha256(raw).hexdigest()
+    if not digest.startswith(W07[f][0]):
+        raise ValueError("The camera receipt does not match BIRD-W07")
+    saved = json.loads(raw)
+    study = json.loads(recipe.read_bytes())
+    _check_pose(study)
+    settings = dict(stage="still", width=1600, height=670, samples=16, depth=16, threshold=.023)
+    if (study["frame"] != f or "picture" in study or study["version"] != bpy.app.version_string
+            or study["maps"] or study["sharp"] is not True or study["denoise"] is not True
+            or saved["build"] != pose.relative_to(root).as_posix()
+            or saved["original"] != study["project"] or render.signature(clock) != CLOCK
+            or saved["clock"] != CLOCK or saved["settings"] != settings or study["settings"] != settings
+            or saved["exposure"] != -.36 or study["exposure"] != -.36
+            or not render.complete(photo, settings)):
+        raise ValueError("Expected the original neutral W07 flight pose, edit and RGB16 print")
+    records = saved["views"]
+    files = ((project, saved["project"]), (original, saved["original"]),
+             (photo, records[label]["picture"]))
+    for (path, expected), prefix in zip(files, W07[f][1:], strict=True):
+        if not expected.startswith(prefix) or render.signature(path) != expected:
+            raise ValueError(f"W07 signature mismatch for {path.name}")
+
+    # Each inspection lens added one camera and one focus marker. Verify the
+    # saved copy against that inventory and the original active flight lens.
+    views = {POSES[f][1]: ("Camera | Flight", f), label: ("Inspection | "+label, f)}
+    if f == 719:
+        views["Back719"] = ("Inspection | Back719", f)
+    scene = develop._scene(dict(study, objects=study["objects"]+2*(len(views)-1)), project)
+    develop._check_camera(scene, study)
+    rig = scene.collection.children.get("Parus major | Male")
+    if (not _isolated(scene) or not rig or len(bpy.data.scenes) != 1 or len(scene.view_layers) != 1
+            or scene.camera.name != "Camera | Flight" or set(records) != set(views)
+            or scene.unit_settings.scale_length != 1. or scene.get("Production") != "The Hidden Hours / V11"
+            or any(o.type == "MESH" and o.name not in rig.objects for o in scene.objects)):
+        raise ValueError("Require the isolated W07 rig and its original lenses")
+    measured = _optics(scene, views, study)
+    for name, optics in measured.items():
+        if any(records[name][key] != value for key, value in optics.items()):
+            raise ValueError(f"W07 camera changed at {name}")
+    view = measured[label]
+    scene.camera = scene.objects[view["camera"]]
+    scene.frame_set(f)
+    _trace(scene, label, view)
+    view["picture"] = records[label]["picture"]
+    result = dict(mode="measure-only", w07_source="0efcdb3283f6f69d727a4f7f8f8d3d7c84e4f8cb",
+                  probe=render.signature(HERE/"viewpoints.py"), receipt=digest, clock=CLOCK,
+                  original=saved["original"], project=saved["project"], settings=settings,
+                  views={label: view})
+    dest.mkdir(parents=True, exist_ok=False)
+    with (dest/"trace.json").open("x", encoding="utf-8") as file:
+        json.dump(result, file, indent=2, allow_nan=False)
+    print("Measured W07", label, len(view["surfaces"]), "rays", flush=True)
+
+
 def run():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("home", "input", "out"):
         parser.add_argument("--"+name, type=Path, required=True)
-    parser.add_argument("--trace", action="store_true",
-                        help="Measure the shoulder at 411 or the stripe at 1068")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--trace", action="store_true",
+                      help="Trace the shoulder, stripe or flight grids while printing current studies")
+    mode.add_argument("--measure-only", action="store_true",
+                      help="Read a registered Bird07 Check folder and write only trace.json")
     flags = set(sys.argv[:sys.argv.index("--")])
     args = parser.parse_args(sys.argv[sys.argv.index("--")+1:])
     if (os.name != "nt" or bpy.app.version[:3] != (5, 1, 2) or not bpy.app.background
@@ -166,15 +317,20 @@ def run():
             or dest.is_relative_to(src) or os.path.lexists(dest)):
         parser.error("Choose a private V11 test and a fresh sibling directory")
 
+    if args.measure_only:
+        if (not args.home.is_absolute() or root.drive.startswith(chr(92))
+                or root/args.input != src or root/args.out != dest):
+            parser.error("Use a local absolute home and direct W07 test folders")
+        return _measure_only(home, root, src, dest)
+
     study, project = develop._project(home, src)
+    _check_pose(study)
     frame, kind = study["frame"], study["kind"]
-    if args.trace and (frame not in (411, 1068) or study["settings"]["width"] != 1920):
-        parser.error("--trace requires a 1920-wide 411 or 1068 study")
-    if (frame not in POSES or POSES[frame][0] != kind or study["clock"] != CLOCK
-            or study["component"] != "bird" or study["detail"] != "hero" or study["words"]
-            or study["light"] != "neutral" or study["shutter"]
-            or any(k in study for k in ("angle", "take", "camera_override"))):
-        parser.error("Select an isolated, unlettered neutral hero pose with its original camera")
+    if args.trace:
+        width = study["settings"]["width"]
+        if not ((frame in (411, 1068) and width == 1920)
+                or (frame in FLIGHT and width == 1600 and study["sharp"] is True)):
+            parser.error("--trace needs 1920-wide 411/1068 or sharp 1600-wide 574/701/719")
     scene = develop._scene(study, project)
     develop._check_camera(scene, study)
     if study["maps"] or not _isolated(scene):
@@ -201,8 +357,9 @@ def run():
     for label, view in record.items():
         scene.camera = scene.objects[view["camera"]]
         scene.frame_set(view["frame"])
-        if args.trace and label in ("Head", "Sensor", "Axis"):
-            view["surfaces"] = _transects(scene, label)
+        if args.trace and (label in ("Head", "Sensor", "Axis")
+                           or frame in FLIGHT and label == FLIGHT[frame][0]):
+            _trace(scene, label, view)
         final = dest/(label+".png")
         pending = dest/"printing.png"
         scene.render.filepath = str(pending)
