@@ -43,16 +43,18 @@ def _trace(ctx, frame):
 def exterior(ctx, frame):
     kind = ctx.kind
     if kind == "garden":
-        t = _smooth(-32, 235, frame) - .5
-        target = V((.06, .23-.14*t, .065+.09*t))
-        return fixed((-2.44+.88*t, -1.03+.49*t, .27-.18*t),
-                     target, (.08, 0, .13), 32, 5.6)
+        t = _smooth(-35, 235, frame) - .5
+        # Look across the clearing at feeder height. The branch crosses
+        # one side of the frame faster than the distant planting.
+        target = V((.07, .36-.11*t, .158+.026*t))
+        return fixed((-2.62+.96*t, -.87+.52*t, .11+.063*t),
+                     target, (.08, 0, .13), 35, 6.3)
     if kind == "product":
-        u = _smooth(193, 296, frame)
-        phi = radians(16+21*u)
-        aim = V((.105, -.018, .135))
-        delta = V((-cos(phi), -sin(phi), .106-.047*u))
-        pos = aim + delta*(1.809-.09*u)
+        u = _smooth(184, 302, frame)-.5
+        phi = radians(17.3-19.*u)
+        aim = V((.13, .004+.069*u, .137-.019*u))
+        delta = V((-cos(phi), sin(phi), .0517-.045*u))
+        pos = aim + delta*(1.80-.165*u)
         return Setup(pos, aim, V(LENS_TIP), 64, 13)
     if kind == "portrait":
         u = _smooth(338, 472, frame)
@@ -60,30 +62,30 @@ def exterior(ctx, frame):
         rest = V(TAKEOFF) + V((.021, -.009, .050))
         # A controlled drift across the bird's profile. Focus can move
         # independently with the eye while the head turns in the frame.
-        aim = rest + V((-.010, 0., -.003)) + .29*(face-rest)
+        aim = rest + V((-.014, 0., -.0006)) + .29*(face-rest)
         direction = V((.305-.18*u, -1., .068)).normalized()
-        return Setup(aim + direction*(.427-.055*u), aim, face, 148, 13)
+        return Setup(aim + direction*(.464-.052*u), aim, face, 148, 14)
     if kind == "flight":
         center = _trace(ctx, frame)
         u = _smooth(478, 619, frame)
         brake = _smooth(558, 628, frame)
-        offset = V((.36-.61*brake, -1., .14-.07*u)).normalized()
-        aim = center + V((.015-.027*u, 0., .008+.005*u))
+        offset = V((.665-.54*brake, -1., .31-.17*u)).normalized()
+        aim = center + V((.025-.057*u, 0., .013+.005*u))
         # Include the fan in the vertical gate, with lead room at release.
-        return Setup(aim + offset*(1.73-.14*u), aim, _eye(ctx, frame), 94, 8)
+        return Setup(aim + offset*(1.94-.12*u), aim, _eye(ctx, frame), 108, 11)
     if kind == "feet":
         pad = V(ctx.bird.foot_world(frame, 0))
         v = _smooth(610, 700, frame)
         lock = _smooth(659, CONTACT-2, frame)
         travel = V((pad.x, 0., pad.z))
-        centre = travel.lerp(V((0., 0., .002)), lock)
-        centre += V((.002, -.003, .001))
+        centre = travel.lerp(V((0., 0., -.0006)), lock)
+        centre += V((.001, -.0017, .0017))
         hit = max(0, frame-CONTACT)
         if hit:
             centre.z += .00022*exp(-.56*hit)*sin(2.46*hit)
-        direction = V((-.75+.16*v, -1., .24-.14*v)).normalized()
+        direction = V((-.73-.14*v, -1., .23-.152*v)).normalized()
         focal_plane = pad.lerp(V((-.0006, -.0099, 0.)), .76*lock)
-        return Setup(centre + direction*(.227-.069*v), centre, focal_plane, 100, 19)
+        return Setup(centre + direction*(.239-.056*v), centre, focal_plane, 100, 19)
     if kind == "capture":
         camera = V(LENS_TIP) - V((.001, 0, 0))
         # Wide real viewpoint, no additional flash or artificial overlay.
@@ -162,7 +164,36 @@ def _surround(ctx, strength):
     ctx.scene.world = sky
 
 
-def light(ctx, look):
+def _mist(ctx, extinction):
+    """Finite damp air inside the clearing. No surface or image-space haze."""
+    if extinction <= 0.:
+        return
+    shader = bpy.data.materials.new("Winter air | Homogeneous scattering")
+    shader.use_nodes = True
+    tree = shader.node_tree
+    tree.nodes.clear()
+    scatter = tree.nodes.new("ShaderNodeVolumeScatter")
+    scatter.inputs["Color"].default_value = (.86, .932, 1., 1.)
+    scatter.inputs["Density"].default_value = extinction
+    scatter.inputs["Anisotropy"].default_value = .23
+    end = tree.nodes.new("ShaderNodeOutputMaterial")
+    end.location.x = 320
+    tree.links.new(scatter.outputs["Volume"], end.inputs["Volume"])
+    points = [(x, y, z) for z in (-3.4, 17.)
+              for x, y in ((-31., -31.), (31., -31.), (31., 31.), (-31., 31.))]
+    faces = [(3, 2, 1, 0), (4, 5, 6, 7)]
+    faces.extend((i, (i+1)%4, 4+(i+1)%4, 4+i) for i in range(4))
+    data = bpy.data.meshes.new("Winter air | Volume boundary")
+    data.from_pydata(points, [], faces)
+    data.materials.append(shader)
+    data.update()
+    layer = bpy.data.objects.new("Winter air | Clearing", data)
+    layer.display_type = 'BOUNDS'
+    ctx.scene.collection.objects.link(layer)
+    ctx.scene.cycles.volume_bounces = 1
+
+
+def light(ctx, look, mist=.014, bounce=1.):
     """The winter key must agree with the bright area of the actual HDRI."""
     if ctx.kind in OUTDOOR:
         if ctx.kind == "portrait":
@@ -192,14 +223,22 @@ def light(ctx, look):
         raise ValueError("Use the winter HDRI or select neutral/rake for an isolated study")
     if look == "sky":
         return
+    _mist(ctx, mist)
     source = V(ctx.garden.sun).normalized()
     if source.z <= 0:
         raise ValueError("Check sky orientation against the ground plane")
     key = bpy.data.lights.new("Soft break in the cloud", 'SUN')
-    key.angle, key.energy, key.color = radians(4.6), 1.35, (1., .922, .806)
+    key.angle, key.energy, key.color = radians(3.2), 1.56, (1., .914, .808)
     sun = bpy.data.objects.new(key.name, key)
     ctx.scene.collection.objects.link(sun)
     sun.rotation_euler = (-source).to_track_quat('-Z', 'Y').to_euler()
     # Broad negative-Y bounce preserves the second reflection in the glass.
     _area(ctx, "Skylight off snow", (-.53, 0., .07), (-.34, -1.03, .32),
           (2.43, .64), 5.8, (.848, .932, 1.))
+    if bounce > 0.:
+        # A patch of illuminated snow below the feeder opens the recessed
+        # bins without aiming a rectangular source into their reflection.
+        snow = _area(ctx, "White return | Below the lip", (.083, 0., .105),
+                     (-.869, .499, -.314), (.926, .44), 11.6*bounce,
+                     (.922, .962, 1.))
+        snow.data.shape = 'ELLIPSE'
