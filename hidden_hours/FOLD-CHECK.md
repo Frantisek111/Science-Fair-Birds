@@ -1,6 +1,6 @@
 # Lower shank finish comparison
 
-**Recommend V10.** The ankle keeps its rounded crease and mottled skin. The glint on the defocused far leg draws less attention, and the near pad stays seated with a consistent contact shadow. A faint edge remains along the fold. Hold for selection. No complete sequence or delivery change.
+**V10 selected for the next preview.** The ankle keeps its rounded crease and mottled skin. The glint on the defocused far leg draws less attention, and the near pad stays seated with a consistent contact shadow. A faint edge remains along the fold. No complete sequence or delivery change.
 
 ## What changed
 
