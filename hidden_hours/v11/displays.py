@@ -220,11 +220,16 @@ def _phone(p, state, tab):
     _status(p)
     row = tab["rows"][tab["focus"]["later" if state == "reminder" else "first"]]
     say = p.label_at
+    # One curve across both sides of the tap. W02 loses the lower screen
+    # to the supporting hand on both the way up and the way down.
+    # The notice ends at +38 mm and the clock starts at +45.5.
+    say("Disclosure", "Demonstration data", 0., 41.75, 54., 4.2,
+        "ink", True, "CENTER")
     if state == "photo":
         say("Phone time", row["time"], -26.6, 66.9, 20., 2.92, bold=True)
         say("Back", "‹", -27.8, 55, 5, 5.2, "teal", True)
-        say("Event source", "Birdfy", 0, 55, 29, 4.5, bold=True, align="CENTER")
-        say("Section", "Moments", -28.2, 41, 55, 6, bold=True)
+        say("Event source", "Birdfy", -20., 55., 18., 4.5, bold=True)
+        say("Section", "Moments", 27.8, 55., 27.8, 5.4, bold=True, align="RIGHT")
         say("Station", "Garden feeder", -28.2, 30.4, 42., 3.7, "muted")
         # Keep the date, time and identification below the fingertip.
         p.box("Event", 0., -3.2, 61.6, 52.3, 1, "event", 3.1)
@@ -246,24 +251,33 @@ def _phone(p, state, tab):
         say("Alert title", "Bird detected", -26., 23.2, 34., 4.4, bold=True)
         if state == "alert":
             p.box("Thumbnail", -16.7, 7.6, 18.6, 18.6, 2, "camera", 2.)
-            left, space = -4.1, 18.8
+            left = -4.5
         else:
-            left, space = -26., 52.
-        say("Device", "Garden feeder", left, 10.9, space, 3.25, "muted")
-        say("Date", row["date"], left, 4.2, space, 3., "muted")
-    say("Disclosure", "Demonstration data", 0., -57., 56., 3.45, "muted", align="CENTER")
+            left = -26.
+        # Reserve the approach to (+16,+13). The date ends by X +9 mm
+        # and the longer station name stays below Y +4.15 mm.
+        say("Date", row["date"], left, 11.4, 13.5, 3.45, "muted")
+        say("Device", "Garden feeder", left, 2.4, 25.5, 3.5, "muted")
     p.box("Home", 0., -68., 22., .98, 1, "ink", .48)
 
 
 def _laptop(p, edit, tab):
+    from . import hourly
+
     say = p.label_at
     p.box("Matrix", 0., 0., p.width, p.height, 0, "base", 3.)
     if isinstance(edit, logbook.Sheet):
         say("Workbook", "Garden visits", -139, 78., 146., 9., bold=True)
-    disclosure = say("Disclosure", "Demonstration data", 139., 78., 124., 7.3,
+    disclosure = say("Disclosure", "Demonstration data", 139., 78., 99., 7.3,
                      "active", True, "RIGHT")
+    # The top of the lid leaves the frame during setdown. Keep this one
+    # right-aligned object between the tabs and count until Enter stores
+    # A017. The chart adds its own later step keys on the same object.
+    if p.interval[0] == p.ctx.first:
+        enter = interaction.cues(p.ctx).enter
+        if p.ctx.first < enter:
+            hourly._move(disclosure, (enter-1, 49., -82.), (enter, 139., 78.), step=True)
     if isinstance(edit, logbook.Hours):
-        from . import hourly
         hourly.build(p, tab, edit, disclosure)
         return
     columns = (-134., -80., -19., 41., 140.)
@@ -310,7 +324,7 @@ def _laptop(p, edit, tab):
         p.box("Handle", -80., y1-pitch*1.5, 2., 2., 5, "active")
     p.box("Tab underline", -118., -90., 42., .8, 1, "active")
     say("Tab", "Visits", -118., -82., 42., 5.3, "ink", True, "CENTER")
-    say("Adjacent sheet", "By hour", -84., -82., 64., 5.3, "muted")
+    say("Adjacent sheet", "By hour", -84., -82., 30., 5.3, "muted")
     count = edit.number + int(edit.stored)
     say("Sheet size", str(count)+" visits", 139., -82., 76., 5.3, "muted", align="RIGHT")
 
