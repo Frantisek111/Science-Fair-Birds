@@ -1,5 +1,5 @@
 """Sparse frost on the dowel. Geometry and animation are local to the rail."""
-from math import cos, exp, pi, sin, tau
+from math import cos, exp, hypot, sin, tau
 from random import Random
 from types import SimpleNamespace
 
@@ -19,25 +19,26 @@ _Y = Vector((0, 1, 0))
 
 
 def _finish(clear):
-    """Keep the product's cool whites. The broken faces transmit more light."""
+    """Air-filled granules and denser clear ice. Surface relief is geometry."""
     name = "Fracture faces" if clear else "Settled rime"
-    s = Surface("Rail  •  "+name, (.81, .85, .89), .22 if clear else .66)
-    xyz = s.node("TexCoord", -1050, 100).outputs["Object"]
-    packing = s.noise(xyz, 2180., 2.4, -750, 280)
-    tooth = s.noise(xyz, 11800., 1.6, -750, -80)
-    pale = s.mix(packing, (.72, .77, .81, 1), (.91, .94, .96, 1), -295, 280)
-    s.put(s.inputs["Base Color"], pale)
-    s.put(s.inputs["Normal"], s.bump(tooth, .000013 if clear else .000026, .32, -295, -80))
+    tint = (.79, .87, .92) if clear else (.67, .73, .78)
+    s = Surface("Rail  •  "+name, tint, .174 if clear else .46)
     s.inputs["IOR"].default_value = 1.31
-    s.inputs["Transmission Weight"].default_value = .24 if clear else .025
-    s.inputs["Subsurface Weight"].default_value = .015 if clear else .075
-    s.inputs["Subsurface Scale"].default_value = .00012
+    s.inputs["Transmission Weight"].default_value = .54 if clear else .115
+    s.inputs["Subsurface Weight"].default_value = .012 if clear else .055
+    s.inputs["Subsurface Scale"].default_value = .000057
     return s.mat
 
 
 def _radial(angle):
     # Zero is the top of the rail. Increasing angle descends toward the lens.
     return Vector((-sin(angle), 0., cos(angle)))
+
+
+def _seat(y, arc, rise=0.):
+    """Unroll the grip in mm. Positive arc goes from the crown toward −X."""
+    angle = arc*_MM/RAIL_RADIUS
+    return _Y*(y*_MM) + _radial(angle)*(RAIL_RADIUS+rise*_MM)
 
 
 class _Shell:
@@ -55,22 +56,55 @@ class _Shell:
         obj.parent = layer.rail
         return obj
 
-    def plate(self, base, angle, r, rng):
+    def nodule(self, y, arc, r, rng):
+        """A frozen bead with a narrow foot, a bulging flank and a tilted crown."""
+        phase = rng.uniform(0., tau)
+        squash = rng.uniform(.53, .94)
+        height = rng.uniform(.66, 1.31)*r
+        lean = rng.uniform(-.24, .24)*r
+        outline = []
+        for i in range(7):
+            a = tau*i/7 + phase + rng.uniform(-.12, .12)
+            reach = r*rng.uniform(.78, 1.12)
+            outline.append((reach*cos(a), reach*sin(a)*squash, rng.uniform(.85, 1.06)))
+        first = len(self.verts)
+        for size, t in ((.51, 0.), (.94, .21), (1., .49), (.65, .83)):
+            row = len(self.verts)
+            for dy, ds, slope in outline:
+                z = height*t*slope if t else -.043
+                self.verts.append(_seat(y+dy*size, arc+ds*size+lean*t, z))
+            if row > first:
+                for j in range(7):
+                    a, b = row+j, row+(j+1) % 7
+                    self.faces.append((a-7, b-7, b, a))
+        tip = len(self.verts)
+        self.verts.append(_seat(y, arc+lean, height))
+        self.faces.extend((row+i, row+(i+1) % 7, tip) for i in range(7))
+        self.faces.append(tuple(reversed(range(first, first+7))))
+        return height
+
+    def plate(self, base, angle, r, rng, stretch=1., *, upright=False):
         """One chipped grain, with a buried foot and a bevel around the top."""
         normal = _radial(angle)
         tangent = _Y.cross(normal)
+        across = _Y
+        if upright:
+            normal = (normal + _Y*rng.uniform(-.43, .43)).normalized()
+            across = normal.cross(tangent)
         phase = rng.uniform(0., tau)
-        aspect = rng.uniform(.53, .97)
+        aspect = rng.uniform(.22, .45) if upright else rng.uniform(.53, .97)
         lean = rng.uniform(-.26, .26)
-        height = rng.uniform(.55, 1.05)*r
+        height = rng.uniform(.55, 1.05)*r*stretch
         ring = []
         for i in range(6):
             a = tau*i/6. + phase + rng.uniform(-.12, .12)
-            d = (tangent*cos(a) + _Y*(aspect*sin(a)))*r*rng.uniform(.78, 1.11)
+            d = (tangent*cos(a) + across*(aspect*sin(a)))*r*rng.uniform(.78, 1.11)
             # Keep each cap planar even when the six corners chip unevenly.
             ring.append((d, height*(1. + lean*d.dot(tangent)/r)))
         first = len(self.verts)
-        for width, h in ((.69, -.42), (1., .42), (.72, .87)):
+        profile = ((.56, -.18), (1., .76), (.81, .87)) if upright else (
+            (.69, -.42), (1., .42), (.72/stretch**.5, .87))
+        for width, h in profile:
             row = len(self.verts)
             for d, z in ring:
                 self.verts.append(base + d*width + normal*(z*h))
@@ -81,83 +115,119 @@ class _Shell:
         self.faces.extend((tuple(reversed(range(first, first+6))), tuple(range(row, row+6))))
 
 
-def _ridge(bed, grains, rng, start, end, front, back, peak, release=0):
-    """A closed patch in cylindrical coordinates. Lengths in mm, angles in radians."""
-    rows = max(8, round((end-start)/.24))
-    cols = max(9, round((front-back)*RAIL_RADIUS/(_MM*.24)))
-    pitch = cols+1
-    phase = rng.uniform(0., tau)
-    chosen = {round(rows*(.18+.64*(i+.5)/release)): 1+i % 2 for i in range(release)}
-    roots, underside = [], []
-    first = len(bed.verts)
-    count = (rows+1)*pitch
-    for i in range(rows+1):
-        t = i/rows
-        width = sin(pi*t)**.54
-        lip = front + .061*sin(t*16+phase) - .13*(1-width) + rng.uniform(-.041, .041)
-        rear = back + .084*cos(t*8-phase) + .11*(1-width) + rng.uniform(-.05, .05)
-        rear = min(lip-.13, rear)
-        for j in range(pitch):
-            u = j/cols
-            angle = lip + (rear-lip)*u
-            y = _MM*(start + (end-start)*t + .092*sin(7.*u+phase) + .032*cos(23.*u))
-            load = width*sin(pi*u)**.44
-            grain = .83+.11*sin(23*t+7*u+phase)+.12*cos(15*u-4*t)+rng.uniform(-.13, .13)
-            relief = _MM*(peak*load*grain - .022)
-            normal = _radial(angle)
-            contact = normal*RAIL_RADIUS + _Y*y
-            p = contact + normal*relief
-            bed.verts.append(p)
-            underside.append(contact - normal*.000072)
-            if chosen.get(i) == j:
-                # The moving piece itself occupies this site before load.
-                roots.append((p, angle))
-            elif relief > .000016 and (j > 3 or i not in chosen) and rng.random() < .105:
-                grains.plate(p, angle, _MM*rng.uniform(.042, .157), rng)
-            if i and j:
-                a = first + i*pitch + j
-                quad = (a-pitch-1, a-pitch, a, a-1)
-                bed.faces.extend((quad, tuple(k+count for k in reversed(quad))))
-    bed.verts.extend(underside)
-    rim = (list(range(cols)) + [i*pitch+cols for i in range(rows)] +
-           [rows*pitch+j for j in range(cols, 0, -1)] +
-           [i*pitch for i in range(rows, 0, -1)])
-    for i, j in zip(rim, rim[1:]+rim[:1]):
-        a, b = first+i, first+j
-        bed.faces.append((b, a, a+count, b+count))
-    return roots
+# (Axial position, arc from top) in mm. Outer 1 on each bank is tracked in
+# BIRD-W02. Keep its velocity, drag and object name independent of the dressing.
+_RELEASES = {
+    CONTACT: (((-18.92, 6.93), (-19.90, 5.85), (-20.71, 7.72),
+               (-22.68, 6.43), (-23.91, 4.84)), ((-1.42, 4.80), (-.28, 5.70))),
+    SECOND_CONTACT: (((18.76, 6.60), (19.67, 4.58), (21.72, 6.52),
+                      (23.60, 5.47)), ((.64, 6.35), (1.54, 6.41))),
+}
+_SLIP_ANGLE = 1.414
+# Rail-local Y, slide along the circumference, duration in animal seconds.
+_SLIPS = {CONTACT: (-.01846, .00038, .009), SECOND_CONTACT: (.01823, .00024, .007)}
 
 
-def _deposits(layer):
-    # Unequal exposure along the member. Two short slivers lie between the
-    # feet on the camera side, well below the top of the dowel.
+def _deposits(layer, pads):
+    """Grow small groups along the grain. Every gap exposes the actual dowel."""
     bed, grains = _Shell(), _Shell()
-    sites = {}
-    for hit, outer, inner in (
-            (CONTACT, (-25.1, -17.7, 1.27, .14, .43, 5), (-2.36, -.31, 1.22, .61, .26, 2)),
-            (SECOND_CONTACT, (17.8, 24.7, 1.24, .24, .34, 4), (.28, 2.32, 1.31, .75, .21, 2))):
-        sites[hit] = (_ridge(bed, grains, Random(hit+79), *outer),
-                      _ridge(bed, grains, Random(hit+143), *inner))
-    # Number each outer row from its foot toward the retaining cheek.
-    sites[CONTACT][0].reverse()
+    sites, slots, occupied = {}, [], []
+    for hit, banks in _RELEASES.items():
+        sites[hit] = []
+        for bank in banks:
+            sites[hit].append([(_seat(y, s), s*_MM/RAIL_RADIUS) for y, s in bank])
+            slots.extend((y, s, .395 if i == 0 else .30) for i, (y, s) in enumerate(bank))
+    # Clear the short arcs of both pieces that slip but stay on the rail.
+    for y, shift, _ in _SLIPS.values():
+        mid = (_SLIP_ANGLE*RAIL_RADIUS+shift/2)/_MM
+        slots.append((y/_MM, mid, .28+shift/(2*_MM)))
+
+    def cluster(y0, s0, length, width, slant, radius, count, seed):
+        rng = Random(seed)
+        left = count
+        for attempt in range(count*4):
+            # A few large nuclei surrounded by progressively smaller grains.
+            t = rng.random()**.5 if attempt else 0.
+            phase = rng.uniform(0., tau)
+            dy = t*length*cos(phase)
+            y = y0+dy
+            s = s0+t*width*sin(phase)+slant*dy
+            r = radius*(1.-.72*t)*rng.uniform(.76, 1.)
+            if any(abs(y*_MM-pad) < _DRY+(.52+1.24*r)*_MM for pad in pads):
+                continue
+            if any((y-u)**2+(s-v)**2 < (r+gap)**2 for u, v, gap in slots):
+                continue
+            # Neighbouring crowns can touch above the narrower feet.
+            if any((y-u)**2+(s-v)**2 < (.76*(r+q))**2 for u, v, q in occupied):
+                continue
+            occupied.append((y, s, r))
+            angle = s*_MM/RAIL_RADIUS
+            if r < .139 or rng.random() < .21:
+                stretch = rng.uniform(1.15, 2.45) if r < .20 else 1.
+                grains.plate(_seat(y, s), angle, r*_MM, rng, stretch)
+            else:
+                height = bed.nodule(y, s, r, rng)
+                if rng.random() < .62:
+                    # Root a tipped, clearer facet inside the cloudy shoulder.
+                    base = _seat(y, s, .64*height)
+                    tilt = angle+rng.uniform(-.52, .52)
+                    if rng.random() < .39:
+                        reach = min(.089, r*rng.uniform(.17, .28))
+                        grains.plate(base, tilt, reach*_MM, rng, rng.uniform(4.3, 6.7),
+                                     upright=True)
+                    else:
+                        grains.plate(base, tilt, r*_MM*rng.uniform(.28, .44),
+                                     rng, rng.uniform(1.35, 2.45))
+            left -= 1
+            if not left:
+                break
+
+    # Broken banks near the claws. The centre has one tuft and a much sparser
+    # diagonal trail toward the second fracture, with wood visible between.
+    for i, patch in enumerate((
+            (-19.75, 4.04, 1.53, 1.34, .27, .54, 22),
+            (-22.08, 6.61, 2.04, 1.07, -.46, .49, 26),
+            (-23.56, 2.17, 1.62, 1.47, -.16, .51, 22),
+            (-19.34, 6.85, 1.46, .70, .31, .37, 13),
+            (-24.63, 5.41, 1.20, .58, .48, .27, 11),
+            (-1.10, 3.98, .99, .66, -.45, .42, 12),
+            (-.68, 5.36, .86, .40, .15, .26, 6),
+            (.98, 7.08, 1.19, .41, .32, .32, 9),
+            (1.50, 5.46, .76, .27, -.23, .19, 5),
+            (18.94, 5.84, 1.14, 1.55, .50, .41, 16),
+            (20.36, 3.27, 1.74, .87, -.28, .45, 17),
+            (22.81, 5.66, 1.98, 1.13, -.64, .49, 21),
+            (23.46, 2.69, 1.35, .63, .22, .39, 13))):
+        cluster(*patch, 2190+i)
+
+    # Uneven lee-side deposits away from the contact. Leave long bare runs.
+    for i, (y, s, radius) in enumerate((
+            (-89., 1.2, .41), (-76., 3.1, .24), (-54., -.3, .39), (-42., 4.5, .30),
+            (-31., .86, .36), (-27., 2.90, .22), (27., 1.31, .37), (31., 2.24, .33),
+            (39., 3.35, .23), (58., -.8, .38), (66., .1, .26), (76., 4.72, .29),
+            (88., 1.85, .42))):
+        cluster(y, s, 2.8, .96, .19*cos(i*3.), radius, 22, 3800+i)
     rng = Random(52375)
-    for patch in ((-92., -81., .66, -.36, .34), (-78., -74., .94, .46, .14),
-                  (-59., -48., .38, -.41, .32), (-44., -35., .97, .24, .19),
-                  (-34., -26.4, .53, -.23, .27), (25.6, 32., .76, -.29, .33),
-                  (36., 41.7, .82, .28, .17), (56., 70., .58, -.37, .31),
-                  (73.3, 80., 1.14, .45, .22), (81., 93., .55, -.26, .41)):
-        _ridge(bed, grains, rng, *patch)
     for side in (-1, 1):
-        for _ in range(37):
-            y = side*rng.uniform(.018, .093)
-            angle = rng.uniform(-.44, 1.33)
-            for _ in range(rng.randrange(2, 8)):
-                a = angle+rng.uniform(-.036, .036)
-                p = _radial(a)*RAIL_RADIUS + _Y*(y+rng.uniform(-.00044, .00044))
-                grains.plate(p, a, _MM*rng.uniform(.034, .109), rng)
+        for i in range(42):
+            cluster(side*rng.uniform(18., 93.), rng.uniform(-2.6, 8.), .59, .25,
+                    rng.uniform(-.45, .45), rng.uniform(.083, .137), 4, 6000+side*(i+1))
+
     layer.crust = bed.attach(layer, "Frost | Sheltered lip", _finish(False), flat=False)
     layer.fixed = grains.attach(layer, "Frost | Adherent crystals", layer.ice)
+    layer.collection["seated_grains"] = len(occupied)
     return sites
+
+
+def _seating(obj, origin, angle):
+    """Measure the rest pose even in a late study that only keys the fall."""
+    turn = Matrix.Rotation(-angle, 3, 'Y')
+    points = (origin + turn @ v.co for v in obj.data.vertices)
+    relief = [hypot(p.x, p.z)-RAIL_RADIUS for p in points]
+    low, high = min(relief), max(relief)
+    if not low < 0 < high:
+        raise ValueError(f"{obj.name} misses the dowel surface before release")
+    obj["seated_span_m"] = (low, high)
 
 
 def _key(obj, hit, times, pose):
@@ -198,6 +268,7 @@ def _drop(layer, ctx, hit, times, site, inner, index, seed):
     origin = p + Matrix.Rotation(-angle, 3, 'Y') @ centre
     name = "Middle" if inner else "Outer"
     obj = shell.attach(layer, f"Frost | {hit} {name} {index+1}", layer.ice)
+    _seating(obj, origin, angle)
     if lead:
         velocity = Vector((-.235, -.036, .142) if side < 0 else (-.184, .026, .097))
         terminal = .82 if side < 0 else .72
@@ -233,19 +304,18 @@ def _drop(layer, ctx, hit, times, site, inner, index, seed):
 
 def _slip(layer, hit, times):
     """One loose scale travels a short arc and catches against the wood."""
-    near = hit == CONTACT
-    y = -.01846 if near else .01823
-    shift = .00038 if near else .00024
+    y, shift, duration = _SLIPS[hit]
     rng = Random(213+hit)
     piece = _Shell()
     piece.plate(Vector((0, 0, 0)), 0., .00019, rng)
     piece.plate(Vector((.000082, .000105, .000062)), -.32, .000107, rng)
     obj = piece.attach(layer, f"Frost | {hit} Slip", layer.ice)
     obj["arc_m"] = shift
+    _seating(obj, _radial(_SLIP_ANGLE)*RAIL_RADIUS + _Y*y, _SLIP_ANGLE)
 
     def pose(t):
-        u = min(1., t/(.009 if near else .007))
-        a = 1.414 + shift/RAIL_RADIUS*(1.-(1.-u)**3)
+        u = min(1., t/duration)
+        a = _SLIP_ANGLE + shift/RAIL_RADIUS*(1.-(1.-u)**3)
         return _radial(a)*RAIL_RADIUS + _Y*y, (0., -a, 0.), u == 1.
 
     _key(obj, hit, times, pose)
@@ -256,9 +326,13 @@ def _clearance(layer, pads):
     """Reserve two dry intervals along Y, including every tumbling orientation."""
     limit = layer.rail["useful_half_span_m"]
     nearest = limit
+    peaks = [0., 0., 0.]
     for obj in (layer.crust, layer.fixed):
         for vertex in obj.data.vertices:
-            y = vertex.co.y
+            x, y, z = vertex.co
+            if abs(y) <= .026:
+                region = 0 if y < pads[0] else 2 if y > pads[1] else 1
+                peaks[region] = max(peaks[region], hypot(x, z)-RAIL_RADIUS)
             nearest = min(nearest, abs(y-pads[0]), abs(y-pads[1]))
             if abs(y) > limit:
                 raise ValueError("Rail frost extends beyond the grip")
@@ -278,6 +352,7 @@ def _clearance(layer, pads):
             nearest = min(nearest, max(pad-hi, lo-pad))
     if nearest < _DRY:
         raise ValueError(f"Check the grip before dressing the rail, margin {nearest} m")
+    layer.collection["bank_peaks_m"] = peaks
     return nearest
 
 
@@ -299,7 +374,7 @@ def build(ctx):
     ctx.scene.collection.children.link(group)
     layer = SimpleNamespace(rail=rail, collection=group, ice=_finish(True),
                             fragments=[], slips=[])
-    sites = _deposits(layer)
+    sites = _deposits(layer, pads)
     depart = ctx.event("12", "depart")
     first, last = ctx.frames.start-1, ctx.frames.stop
     for hit in hits:
@@ -311,9 +386,13 @@ def build(ctx):
                 _drop(layer, ctx, hit, times, site, inner, i, 100*hit+10*inner+i)
         _slip(layer, hit, times)
     margin = _clearance(layer, pads)
+    vertices = sum(len(o.data.vertices) for o in group.objects)
     triangles = sum(len(o.data.loops)-2*len(o.data.polygons) for o in group.objects)
     group["dry_half_width_m"] = margin
+    group["vertices"] = vertices
     group["triangles"] = triangles
-    print("V11 rail frost", len(group.objects), "objects,", triangles,
-          "triangles, minimum dry half-width", margin, "m")
+    print("V11 rail frost", len(group.objects), "objects,", vertices, "vertices,",
+          triangles, "triangles, minimum dry half-width", margin, "m,",
+          group["seated_grains"], "fixed roots, near/centre/far relief m",
+          tuple(group["bank_peaks_m"]))
     return layer
