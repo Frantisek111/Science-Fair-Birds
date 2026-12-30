@@ -228,7 +228,41 @@ _LANDING = {
 }
 
 
-def placement(kind, page, angle=None, *, tracked=False):
+def _gesture_placement(cut, page):
+    # In the first picture the phone is only 10 mm above the desk. Set
+    # the words just behind the glass, high on the far edge of the frame.
+    # When the handset rises the space beside it opens up in two steps.
+    if cut == "Handset":
+        if page.line == 13:
+            return "arrival", Placement((.602, .588, .924, .882), .010, 1., "RIGHT", -1,
+                                        "regular", output=2.)
+        if page.part == 1:
+            return "raise", Placement((.080, .604, .358, .887), .015, -2., "LEFT", 1,
+                                      "regular", True, 1.94)
+        return "glass edge", Placement((.070, .585, .421, .881), .056, 4., "RIGHT", -1,
+                                       "semi", True, 1.99)
+    if cut == "Set down":
+        return "across", Placement((.064, .536, .307, .885), .041, -4., "LEFT", 1,
+                                    "regular" if page.part == 1 else "semi", True, 1.96)
+    if cut == "Keystroke":
+        return "press", Placement((.064, .536, .307, .885), .019, -3., "LEFT", 1,
+                                   "semi" if page.line == 15 or page.part == 2 else "regular",
+                                   True, 1.96)
+    if cut == "Saved row":
+        if page.line == 16:
+            return "first row", Placement((.064, .536, .286, .885), .092, -4., "LEFT", 1,
+                                           "semi", True, 1.96)
+        if page.part == 1 and page.line == 17:
+            return "margin", Placement((.075, .250, .291, .623), .115, 3., "RIGHT", -1,
+                                        "regular", True, 1.88)
+        return "recorded", Placement((.066, .438, .279, .837), .082, -3., "LEFT", 1,
+                                      "light" if page.line == 18 else "semi", True, 2.01)
+    raise ValueError("Check the registered gesture cut")
+
+
+def placement(kind, page, angle=None, *, tracked=False, gesture=None):
+    if gesture:
+        return _gesture_placement(gesture, page)
     if angle:
         registered = _LANDING.get((angle, page.line, page.part))
         if registered and not tracked:
@@ -462,14 +496,9 @@ def _mount(samples, reference, style, corners, tilt):
     return lo
 
 
-def _animate(collection, page, style, key, setup, frames, scene, kind):
+def _reference(page, style, scene, kind):
+    """Keep the original vocal clock while choosing a plane in one camera."""
     tracked = scene["Word motion"] == "tracked"
-    obj, wide, narrow, width, height, scale = _outline(collection, page, style, tracked)
-    edge, opacity = _mask(obj, style, wide, width)
-    obj["Cue"], obj["Part"] = page.line, page.part
-    obj["First"], obj["Stop"] = page.first, page.stop
-    obj["Layout"], obj["Offset m"] = key, style.depth
-    _visibility(obj, page)
     start, stop = page.first, page.stop
     if not tracked and kind in ("lens", "record"):
         from .detection import CUT, WINDOWS
@@ -490,6 +519,15 @@ def _animate(collection, page, style, key, setup, frames, scene, kind):
             style = replace(style, register=CUT-1 if kind == "departure" else CUT)
         if start < end and stop > first:
             start, stop = max(start, first), min(stop, end)
+    if "Gesture cut" in scene:
+        from .desk_lens import GESTURES
+        first, end = GESTURES[scene["Gesture cut"]]
+        if start < first < stop:
+            style = replace(style, register=first)
+        elif start < end < stop:
+            style = replace(style, register=end-1)
+        if start < end and stop > first:
+            start, stop = max(start, first), min(stop, end)
     if not tracked and "Angle" in scene:
         from .angles import BY_NAME
         cut = BY_NAME[scene["Angle"]]
@@ -500,6 +538,19 @@ def _animate(collection, page, style, key, setup, frames, scene, kind):
     anchor = style.register if style.register is not None else (start+stop-1)//2
     if not start <= anchor < stop:
         raise ValueError("Check the placement reference against the active camera and vocal page")
+    return start, stop, style, anchor
+
+
+def _animate(collection, page, style, key, setup, frames, scene, kind):
+    tracked = scene["Word motion"] == "tracked"
+    start, stop, style, anchor = _reference(page, style, scene, kind)
+    obj, wide, narrow, width, height, scale = _outline(collection, page, style, tracked)
+    edge, opacity = _mask(obj, style, wide, width)
+    obj["Cue"], obj["Part"] = page.line, page.part
+    obj["First"], obj["Stop"] = page.first, page.stop
+    obj["Layout"], obj["Offset m"] = key, style.depth
+    obj["Reference frame"] = anchor
+    _visibility(obj, page)
     reference = _gate(setup(anchor), style)
     tilt = Euler((radians(-1.5), radians(style.yaw), 0.)).to_quaternion()
     length = page.stop-page.first
@@ -563,7 +614,8 @@ def bake(ctx, home, override=None):
     collection = bpy.data.collections.new("Voice | In the scene")
     ctx.scene.collection.children.link(collection)
     for page in pages:
-        key, style = placement(ctx.kind, page, angle, tracked=ctx.scene["Word motion"] == "tracked")
+        key, style = placement(ctx.kind, page, angle, tracked=ctx.scene["Word motion"] == "tracked",
+                               gesture=ctx.scene.get("Gesture cut"))
         frames = range(max(page.first, ctx.first), min(page.stop, ctx.last+1))
         _animate(collection, page, style, key, setup, frames, ctx.scene, ctx.kind)
     return pages
@@ -627,7 +679,9 @@ def inspect(scene, pages):
     for p in pages:
         obj = indexed[p.line, p.part]
         key, style = placement(scene["Study"], p, scene.get("Angle"),
-                               tracked=scene["Word motion"] == "tracked")
+                               tracked=scene["Word motion"] == "tracked",
+                               gesture=scene.get("Gesture cut"))
+        _, _, style, anchor = _reference(p, style, scene, scene["Study"])
         visible = p.first <= scene.frame_current < p.stop
         amount = obj["World fraction"]
         if not (scene["Word motion"] == "tracked" and amount == -1.
@@ -635,6 +689,7 @@ def inspect(scene, pages):
             raise ValueError("Check vocal movement after reopening")
         if (obj.hide_render == visible or obj.hide_viewport == visible
                 or (obj["First"], obj["Stop"], obj["Layout"]) != (p.first, p.stop, key)
+                or obj["Reference frame"] != anchor
                 or tuple(obj.data.body.split()) != p.words
                 or not obj.animation_data or not obj.data.animation_data
                 or obj.data.font.packed_file or obj.data.font.filepath in ("", "<builtin>")
