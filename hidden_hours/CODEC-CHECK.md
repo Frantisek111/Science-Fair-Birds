@@ -35,7 +35,7 @@ Native crops showed similar iris and feather detail on 04, toe contact shadow on
 
 ## Lens recommendation
 
-Use the **96-sample master cap for 07** at the standard 0.035 threshold. At offset 44 this took 18.38 seconds versus 11.88 at 32. The warm 96-sample mean of 18.28 seconds would imply about 46 minutes for 151 pictures if the close-up cost held throughout. The three actual test pictures cover only the lens approach.
+Use the **192-sample master cap for 07** at the standard 0.035 threshold. The follow-up below showed a visible improvement over 96. At offset 44 the 96-sample setting took 18.38 seconds versus 11.88 at 32. The warm 96-sample mean of 18.28 seconds would imply about 46 minutes for 151 pictures if the close-up cost held throughout. The three actual test pictures cover only the lens approach.
 
 The separate clean 96-sample exposure in `Review/Lens96/` used `stills.py --samples 96 --offset 44` at threshold 0.025. It took 24.15 seconds and measured 24,373,523 bytes. The original clean 48-sample photograph in `Delivery/Stills/` took 15.85 seconds. Both files retained their receipt hashes. The preview and its owner copy also matched their original SHA-256.
 
@@ -48,3 +48,15 @@ For each 240 × 150 patch at offset 44, subtract a Gaussian blur with sigma 1.25
 | 2130, 630 | 5.333 | 2.356 | 1.679 | 1.629 |
 
 With 96 master samples the reflections moved 18–28 pixels horizontally between 44 and its neighbours. Matching the residual over a ±70 pixel search still peaked at zero displacement, with correlations 0.293–0.768 versus −0.020 to 0.006 at the reflection displacement. The stationary speckles weakened visibly but did not disappear. The tighter clean setting improved the bright edge at the second centre. It cost about six seconds more and also hid the lettering, so it is an imperfect comparison. No three-picture test at the tighter threshold was run. See `lens117.log` and `detail117.log` for the measurements.
+
+### Follow-up at 192 samples
+
+The follow-up ran at `36ac4eef0cd508ab2754b0c325d6e0dd209a5e49`, which added only this report to the checked revision. The three RGB16 images in `Frames/Pilot192/07/` total 72,346,149 bytes. The entire recipe matched Pilot96 except the sample cap. The first picture took 23.83 seconds and the next two took 23.62 and 24.29 seconds. The warm mean rose to 23.96 seconds, approximately 14 extra minutes if that difference persisted across shot 07.
+
+| Patch centre | 96 samples, offsets 43 / 44 / 45 | 192 samples, offsets 43 / 44 / 45 |
+|---|---|---|
+| 2064, 936 | 4.106 / 3.970 / 4.092 | 2.869 / 2.778 / 2.836 |
+| 2328, 732 | 3.994 / 4.318 / 3.401 | 2.980 / 2.807 / 2.872 |
+| 2130, 630 | 2.776 / 1.679 / 1.683 | 1.844 / 1.167 / 1.111 |
+
+The moving bright edge looks smoother at native size. Residuals fell in all nine comparisons, including a 35% reduction at the second centre on 44. Fine texture still correlates most strongly at zero displacement (0.236–0.711). Raising the cap reduces the pattern without eliminating it. See `p192_07.log` and `lens192.log`.
