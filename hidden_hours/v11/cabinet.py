@@ -150,6 +150,8 @@ class Assembly:
             if through is not None:
                 bamboo.layup(mesh, grain, through, stock)
                 end = "plycut"
+            elif material == "rail":
+                end = "railcut"
             mesh.materials.append(self.palette[end])
             bamboo.grain_uv(mesh, grain, stock, radius)
         obj = self.link(name, mesh, at)

@@ -341,6 +341,87 @@ on both sides of **Left dowel cheek** and **Right dowel cheek**.
   6.48 mm and a 0.2 mm end recess. W05 varied from 6.3535 to 6.6484 mm.
   Compare the rail, screw seats and frost directly with W05.
 
+## W07 exposed fibres
+
+[W06](PRODUCT-W06.md) at `c94c128` removed the dark fans and held all
+four cheek mouths round. In [E](review/product-w06-e.jpg) three straight
+lines still divide the end of the perch. The middle of the front cut looks
+almost solid. In [Pickup](review/product-w06-pickup.jpg) the exposed strip
+along the bottom of the picture looks covered with round dots.
+
+[Birdfy's tray](https://www.birdfy.com/blogs/tutorial/how-to-disassemble-and-clean-your-birdfy-feeder-bamboo-tutorial)
+shows long streaks on the lip and irregular short marks along its top.
+The [installed perch](refs/BAMBOO.md) establishes the pale roll, but the
+photographs cannot resolve its vessels. Compare the clumps and clearer
+spaces in [Huang et al., figures 3–4](https://orca.cardiff.ac.uk/id/eprint/107197/1/10.1007%252Fs00226-016-0865-6.pdf#page=8)
+and the perpendicular sections in [Ahvenainen et al., figure 1](https://doi.org/10.1186/s13007-016-0155-1).
+Both studies of moso bamboo are [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+They guide the structure by analogy. The feeder's species is unknown.
+No reference pixels enter the material.
+
+### Following one bundle around a corner
+
+The [grip field](RAIL.md) now drives the crosscut in slot 1 of **Landing rail**.
+Both slots read local metres. The side retains its crown polish and lower
+arc blend. **Bamboo | Dowel section** cuts through the same strands at
+Y ±109.8 mm. The original divided end stock remains on the plain boards
+and stained parts. Check the six image nodes on the roll and three on the
+ends. All nine should resolve to the original three external images.
+
+| Member | Skin fibres and end plane | Core fibres and end plane |
+|---|---|---|
+| Round rail | Y along the rod, XZ at either end | One continuous field |
+| Cheek | X across the broad face, YZ at the front | Z up the front, XY at the top |
+| Tray lip | Y along the rail, XZ at the cheek | Z up the ends, XY along the top |
+| Right return | Z up the face, XY at the top | X into the case, YZ at the front |
+| Cover | Z up the door, XY at the top | Y across the door, XZ at the sides |
+
+In the material editor follow **Vessel profile**, **Pale tissue** and
+**Sanded fibres**. Openings darken the stock, interrupt the reflection
+and lower the bump. The core variation reaches at most 0.64. Each strip
+adds up to 0.12 to the colour input alone. This preserves fibre detail up
+to the ramp's 0.76 stop. The bond mask and the outer face maps stay fixed.
+
+### Matched Windows inspection
+
+Use the [stage base](STAGE.md#first-use) on the integrated revision in
+fresh private `Tests/Product07/<view>` folders. Match W06 at 1920 × 804,
+AgX −0.36 EV, zero shutter and default denoising. Use
+`--kind product --component product --light neutral --width 1920 --samples 16 --frame 243`.
+Keep the memory guard and reopen with automatic execution disabled.
+
+| View | Extra stage arguments |
+|---|---|
+| E | `--sharp --camera -.140 -.284 .060 .017 -.105 -.004 0 -.110 -.006 88 16` |
+| O2 | `--camera -1.52 .74 .13 .13 0 .135 .105 0 .05 64 13` |
+| Pickup | `--sharp --camera -.101 -.038 .106 .050 0 .0052 .050 0 .0052 100 19` |
+| High tray | `--sharp --camera -.128 -.213 .156 .022 -.082 .008 .027 -.0771 .011 88 16` |
+
+* **E.** Follow the two narrow skins down the front edge. In the core
+  at x 452–485, y 250–545 compare the 90th percentile of absolute luma
+  changes three pixels across and three down. Expect more variation across
+  than along the upright fibres. Inspect x 690–834, y 458–580 for a natural
+  spread of small openings without the three rulings. A central 0.15 mm
+  vessel spans about three pixels before foreshortening. Keep the shadow
+  above, light crescent below and W06 grain slope of 11.95° on the flat.
+* **O2.** Check both sockets and the pale roll against the lip. Use the
+  W05 windows above for the upright, door, lettering and camera rim.
+* **Pickup and High tray.** At lower left in Pickup follow the middle ply
+  across a strip boundary. Keep the isolated heart, wires and shadows.
+  The new 88 mm view spans about 102 × 43 mm at the aim. Follow the top
+  past the nick at Y −77.1 mm to the joint at −99 mm. Look for varied
+  bundle ends between long skins. Reject punched dots or a painted border.
+* **Grasp.** Reuse the [daylight recipe](GARDEN-W04.md) at 683 with
+  `--kind feet --frame 683 --component all --angle grasp --light day --weather cloud --width 1920 --samples 20 --build-only`
+  and develop at `--maps 2048`. Check the W05 control patches, dry crown,
+  heel shadow and frost. Record any pose or lighting changes separately.
+
+Compare the W06 raw and evaluated meshes, UVs, stock depths, slot indices,
+screw seats and slotted hanging plate. Preserve the 0.2 mm recess,
+0.033526 mm minimum clearance to the faceted rail and the 156 feed objects
+from the W06 audit. Return the revision, image and receipt paths, memory
+peaks and native views for review.
+
 ## W04 comparison settings and grain checks
 
 Use the [Windows stage recipe](STAGE.md) at the integrated revision. Match
