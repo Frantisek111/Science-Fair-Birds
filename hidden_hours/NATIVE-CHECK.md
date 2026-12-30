@@ -70,12 +70,14 @@ Twelve poses match the clean selection. Outside a padded lettering box, mean abs
 
 The five files in `Delivery/Library/` total 93,016,337 bytes. Each source matched its `Frames/Review/` receipt. The exporter wrote and appended each collection in separate factory processes. A second append checked the saved files, material slots and supports.
 
-| File | Objects | Materials in use | Packed maps | Export and check s |
-|---|---:|---:|---:|---:|
-| Eurasian robin in flight.blend | 36 | 6 | 5 | 5.4 |
-| Birdfy Bamboo.blend | 154 | 22 | 0 | 4.1 |
-| Winter orchard.blend | 248 | 19 | 0 | 3.5 |
-| Observation desk - entry.blend | 426 | 32 | 1 | 4.9 |
-| Observation desk - pickup.blend | 384 | 30 | 1 | 4.4 |
+Use the camera ID to locate `Frames/Review/<ID>/recipe.json` and `lib<ID>.log`. The output digest column gives the first 16 hexadecimal characters of SHA-256.
+
+| File | ID | Bytes | Output digest prefix | Objects | Materials in use | Packed maps | Export and check s |
+|---|---|---:|---|---:|---:|---:|---:|
+| Eurasian robin in flight.blend | 04 | 41,964,315 | 20f27f8608fc017e | 36 | 6 | 5 | 5.4 |
+| Birdfy Bamboo.blend | 02 | 814,731 | a58d49136b3a519b | 154 | 22 | 0 | 4.1 |
+| Winter orchard.blend | 01 | 2,006,097 | 70d63a6e350fd8d3 | 248 | 19 | 0 | 3.5 |
+| Observation desk - entry.blend | 09 | 24,134,539 | 72286168d0081df8 | 426 | 32 | 1 | 4.9 |
+| Observation desk - pickup.blend | 08 | 24,096,655 | 9f43fa3dbdc2799f | 384 | 30 | 1 | 4.4 |
 
 The robin retained 609 bones, 15 original actions, three timed NLA strips, both articulated grips and the attribution text. The flight control matches the branch at (−10, 0.2, 1.30) on Blender frames 1 and 22 and reaches (−0.65, 0, 0.34) at 141. The bamboo rail spans y −1.75 to 1.75 with the top at x and z zero. The orchard retained its lit world and moving flurries. Both desk assets retained hand controls, packed capture, credit and demonstration labels. Pickup at frame 121 and Enter at 127 each measured zero gap. Choose the accompanying world for each lit set and keep the external Windows fonts as described in [the library guide](LIBRARY.md).
