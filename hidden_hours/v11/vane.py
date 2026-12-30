@@ -22,10 +22,10 @@ LINING = {"Under", "Axillary", "Palm lining"}
 
 def wrist_turn(index, station):
     """Additional millimetres over P01, measured at the barb's shaft origin."""
-    # The first primary sits on the hand. Its camber rises under the two
-    # outer ends of the bar as the wrist turns. Keep their short roots
-    # buried in the forearm and let the rachis lead the whole web round.
-    peak = 1.12 if index == 1 else .44 if index == 2 else 0.
+    # One-based numbering, from wrist to elbow. W09 cleared the first
+    # primary but left a 0.68 mm step between the two outer tips. Spread
+    # the turn into the next vanes and meet the old chord at number six.
+    peak = 1.07*smooth(6., 0., index)
     return peak*smooth(.42, .925, station)
 
 
@@ -408,7 +408,7 @@ class Vane:
                     # Rachis, web and fringe use the same local coordinates.
                     rim = min(1., (2000.*y/self.width)**2)
                     height += smooth(2.42, 19.65, 1000.*x)*(.96+.62*outer+.185*rim)
-                    if self.kind == "Greater" and self.i <= 2:
+                    if self.kind == "Greater":
                         station = self.space[3*idx]/(self.length*11.7)
                         height += wrist_turn(self.i, station)
                 points.append((x, y, z+.001*height))
