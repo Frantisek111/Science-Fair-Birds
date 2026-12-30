@@ -19,19 +19,28 @@ Paste `%USERPROFILE%\Videos\The Hidden Hours` into File Explorer. All paths in t
 
 ## Jump to the same pose in two files
 
-In the edit, move the pointer over the strips and press **Home** to fit the cut. **Space** plays it. Enter a frame number from the second column in the current frame field. To change the performance, open the matching camera from **Shots** and enter its local frame from the last column. Use **Numpad 0** to return to the camera view if you orbit away.
+In the edit, move the pointer over the strips and press **Home** to fit the cut. **Space** plays it. Enter the **Full edit** frame in the current frame field. To change the performance, open the matching camera from **Shots** and enter its local frame from the last column. Use **Numpad 0** to return to the camera view if you orbit away.
 
-| Moment | Full edit | Camera | Camera frame |
-|---|---:|---|---:|
-| Launch | 490 | `04.blend` | 22 |
-| First grip | 683 | `05.blend` | 74 |
-| The seed meets the bill | 835 | `06.blend` | 80 |
-| The photograph shown on the phone | 1069 | `07.blend` | 126 |
-| The finger taps the glass | 1215 | `08.blend` | 121 |
-| Enter key | 1383 | `09.blend` | 127 |
-| Last frame of the demonstration chart | 2373 | `11.blend` | 420 |
-| Departure | 2583 | `12.blend` | 210 |
-| Title begins | 2678 | `12.blend` | 305 |
+Movie times show minutes and seconds rounded to the nearest millisecond. Both Blender columns begin at frame 1. Subtract one from the full edit frame to get the numbered PNG.
+
+| Moment | Movie time | Full edit | Camera | Camera frame |
+|---|---:|---:|---|---:|
+| Garden | 00:00.000 | 1 | `01.blend` | 1 |
+| Bamboo reveal | 00:08.458 | 204 | `02.blend` | 1 |
+| Robin on the branch | 00:14.500 | 349 | `03.blend` | 1 |
+| Launch | 00:20.375 | 490 | `04.blend` | 22 |
+| Lettering over snow | 00:27.833 | 669 | `05.blend` | 60 |
+| First grip | 00:28.417 | 683 | `05.blend` | 74 |
+| The seed meets the bill | 00:34.750 | 835 | `06.blend` | 80 |
+| Lens reflection | 00:41.542 | 998 | `07.blend` | 55 |
+| The photograph shown on the phone | 00:44.500 | 1069 | `07.blend` | 126 |
+| The finger taps the glass | 00:50.583 | 1215 | `08.blend` | 121 |
+| Enter key | 00:57.583 | 1383 | `09.blend` | 127 |
+| Day montage begins | 01:04.708 | 1554 | `10a.blend` | 1 |
+| First frame of the chart sequence | 01:21.375 | 1954 | `11.blend` | 1 |
+| Last frame of the demonstration chart | 01:38.833 | 2373 | `11.blend` | 420 |
+| Departure | 01:47.583 | 2583 | `12.blend` | 210 |
+| Title begins | 01:51.542 | 2678 | `12.blend` | 305 |
 
 In the **11.96-second study** the first grip occurs at edit frame **215**. The [two-minute clock](SCORE.md) puts it at **683**. Both use local frame **74** of their respective 05 cameras.
 
@@ -41,9 +50,21 @@ Keep the image folders in place. The pictures already include the camera's AgX l
 
 ### Watch a change made directly in the sequencer
 
-The saved edit defaults to numbered PNGs. For a short private review with sound, work in the new copy of the edit, choose a fresh output name and set the frame range around the change. Try frames **635–731** for two seconds on either side of the impact. Keep the sequencer enabled. For video output, choose the MPEG-4 container, H.264 picture and stereo AAC sound in [Blender’s encoding settings](https://docs.blender.org/api/5.1/bpy.types.FFmpegSettings.html). Keep 24 fps and 48 kHz. Use **Render → Render Animation**, then play the new file and restore the full frame range, **1–2880**. Keep the [credit](CREDITS.md) with the export.
+The saved edit defaults to numbered PNGs. To hear a change against the picture, try the [tested landing edit](TUNING-CHECK.md) in a private copy.
+
+1. Use **File → Save As** with relative paths remapped. Choose a new folder. Set the range to **635–731** and leave the sequencer enabled. For an audible comparison, set channel 2 to **0.5** and keep channel 1 at **1.0**.
+2. Set a fresh output prefix. In Output Properties change the media type from Image to Video. Choose MPEG-4, H.264 and stereo AAC in [Blender’s encoding settings](https://docs.blender.org/api/5.1/bpy.types.FFmpegSettings.html). Keep 24 fps and 48 kHz.
+3. Use **Render → Render Animation**. The first foot touches the rail two seconds into this extract. The test on this PC kept that timing, but Blender added about 11 ms to the audio track at the end.
+4. For an exact endpoint, keep the same range and choose **Render → Render Audio** for a separate 24-bit stereo WAV. Follow the [verified FFmpeg command](TUNING-CHECK.md#exact-duration-correction) to retain the picture and trim the sound to **194,000 sample frames**. That is 97 pictures at 2,000 samples each. For another range use `(end − start + 1) × 2000`.
+5. Play the new file and restore **1–2880**. Keep the [credit](CREDITS.md) with the export. The isolated half-volume test leaves the delivered mix unchanged.
 
 The production scripts rebuild the cut from numbered camera pictures, the edit map, the recording and the effects settings. They do not read manual strip edits from a saved timeline. Keep the modified project and its own export if you change the cut or key the sound in Blender. For a global effects change in a scripted rebuild, pass the same `--foley` value to both [assembly commands](ASSEMBLY.md#native-finish). The original value is 1.
+
+### Tune the landing close-up
+
+Open a copy of `Film\V10\Shots\05.blend`. At local frame **60**, select **Voice 05 • 0060**. The **Warm ivory** emission peaks at 1.569 and eases back to 1 by frame **74**. Edit the strength keys to change its brightness while keeping the separate fade. To locate other words, search the [vocal index](TIMELINE.md#locate-a-line-in-3d) in the full edit.
+
+Step through frames **74–81** to inspect both landings. Select **Tarsus** and find **Robin | Lower shank** in the Shader Editor. The **To Min** field on **Fold to plated skin** adds 0.13 roughness at the base of each shank. Reducing it sharpens the glint. The [matched exposures](FOLD-CHECK.md) show how the highlight on the far foot responds. Leave the two **HH | Ankle fold** modifiers aimed at their own pads when adjusting the material.
 
 ## Adjust the performance
 
