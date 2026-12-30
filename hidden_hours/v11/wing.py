@@ -236,7 +236,12 @@ def _air(kind, index, u, f):
             depth = .34+.66*sin(pi*(.053+.884*u))**.61
             base += (X*d + h*normal)*depth
             angle = radians(16.-26.*u)
-            rise = -.051 if kind == "Under" else .024
+            rise = .024
+            if kind == "Under":
+                # The row changes sweep where the forearm meets the wrist.
+                # Keep the ends against the lining as this shallow fan opens.
+                rise = -.030-.018*u+.006*sin(1.69*index)
+                angle += radians(3.21*sin(pi*u)+.73*sin(2.18*index))
         direction = -cos(angle)*X + sin(angle)*f.span + rise*normal
     return base, direction.normalized(), normal
 
@@ -247,10 +252,34 @@ def _surface(kind, i, u, direction, normal, side, spread, phase):
         normal = folded.slerp(normal, spread)
     basis = _rotation(direction, _mirror(normal, side))
     roll = .082*sin(1.37*i) + .11*(u-.5)
+    if kind == "Under":
+        roll = .038*sin(1.19*i)+.064*(u-.5)
     if kind in {"P", "S"}:
         roll -= .42*(1.-spread)
         roll += .109*sin(phase-.34*u)*spread
     return Quaternion(direction, side*roll)@basis
+
+
+def _over_rump(blade, x, height, web, u):
+    """Turn a folded long web from the flank onto the upper tail, in mm.
+
+    All shafts use the same body station. The webs therefore converge as a
+    group, with the wider three tertials returning over the outer six.
+    """
+    secondary = blade.kind == "S"
+    if secondary:
+        turn = smooth(-17.8, -51.7, x)
+        # A few long, separated pale rims run into a dark, tapered point.
+        axial = -1.30 + 1.42*u + .73*smooth(.625, 1., u)
+        width = .245 + .109*smooth(.69, 1., u)
+        outward = -.54*web
+    else:
+        turn = smooth(-28.5, -64., x)
+        axial = -2.01 + .74*u
+        width = .28
+        outward = .86-.55*web
+    axial += .084*sin(1.48*blade.i+.51*blade.phase)
+    return height+turn*(axial+width*web-height), turn*outward
 
 
 def _seated(obj, blade, root, aim, u, inverse, guide):
@@ -280,8 +309,10 @@ def _seated(obj, blade, root, aim, u, inverse, guide):
         if kind == "S":
             width *= 1.-.56*smooth(.627, .98, u)*smooth(.05, 2.67, v)
         z1 = root.z+(aim.z-root.z)*s+.43*sweep+v*width
+        turn = 0.
         if blade.long:
             z1 -= (1.25-.91*u)*sweep*s
+            z1, turn = _over_rump(blade, x1, z1, v, u)
         elif kind == "Greater":
             # The last millimetres of opposed tips overlap along one
             # shallow diagonal. Keep a little wear in that alignment.
@@ -300,13 +331,13 @@ def _seated(obj, blade, root, aim, u, inverse, guide):
         else:
             relief *= .46
         bury = 2.83 if kind in {"Scapular", "Lesser", "Median", "Alula"} else 1.69
-        y1 = _flank(x1, z1)+offset+relief-bury*(1.-smooth(0., .34, t))
+        y1 = _flank(x1, z1)+offset+relief+turn-bury*(1.-smooth(0., .34, t))
         if kind == "S":
             # The near edge of a distal web turns under its neighbour at
             # the end of the shaft. Keep the thin, straight rim visible
             # further up, especially along the outer secondaries.
-            tuck = smooth(.839+.018*cos(blade.phase), .993, s)
-            y1 -= tuck*(.14+.67*smooth(.55, 1., u))
+            tuck = smooth(.741+.053*cos(blade.phase), 1., s)
+            y1 -= tuck*(.114+.364*smooth(.55, 1., u))
         if kind == "Scapular":
             # Fold the inner tip behind the blue tracts at the bar.
             # The olive terminal was exposed in front of the white tips.
@@ -353,6 +384,9 @@ class Wing:
                 elif tract.kind == "S":
                     length = SECONDARY[i-1] - (5.5 if i <= 6 else 3.)
                     breadth *= 1.+.19*u
+                elif tract.kind == "Under":
+                    length *= 1.01+.029*sin(1.51*i)+.018*cos(2.89*i)
+                    breadth *= .942+.091*sin(.38+1.86*i)
                 seed = 39117 + 1000*row + i*11 + side
                 blade = vane.Vane(tract.kind, i, side, length, breadth, seed, detailed)
                 label = f"{self.label} | {tract.kind} {i:02d}"
@@ -388,7 +422,9 @@ class Wing:
         reach = _mirror(f.wrist-f.shoulder, sign)
         axes = _rotation(reach, reach.cross(upper))
         inverse = pivots[0][1]
-        tucked = V((0., -sign*.0022, 0.))*(1.-smooth(.055, .58, f.spread))
+        # Carry the soft fold inward a little longer as the fan closes.
+        # The short coverts can slide over it across the half-fold at 701.
+        tucked = V((0., -sign*.0022, 0.))*(1.-smooth(.095, .817, f.spread))
         _key(self.fold.parent, frame, inverse@tucked, inverse@axes)
         self.fold.pose(frame, reach, upper)
         for obj, tract, i, u, root, rest, seat in self.shafts:
