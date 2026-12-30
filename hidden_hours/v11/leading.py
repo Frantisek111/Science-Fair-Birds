@@ -97,11 +97,14 @@ def _edge(t, a, side):
     """Short, rounded nose and a cambered return over both arm segments."""
     f = min(.9998, max(.0002, t))
     arch = sin(tau*.5*f)**.46
+    # Carry the short feathered skin over the joint where the two
+    # tapered arm sections used to expose a pinch at full reach.
+    carpus = groom.smooth(.63, .935, f)*groom.smooth(1.046, .932, f)
     elbow = min(f*_SPAN/_BEND, (1.-f)*_SPAN/(_SPAN-_BEND))
-    root = -1.32*arch
-    back = _DEPTH*elbow+1.64*arch
+    root = -1.32*arch-.90*carpus
+    back = _DEPTH*elbow+1.64*arch+.74*carpus
     u = .5+.5*cos(a)
-    h = (1.42+.49*(1.-u))*arch
+    h = (1.42+.49*(1.-u))*arch+.54*carpus
     z = h*sin(a)+side*(.35-.31*u)*arch
     p = V((t*_SPAN, root+(back-root)*u, z))
     n = V((-.12*cos(.5*tau*f), h*cos(a), .5*(back-root)*sin(a))).normalized()
@@ -111,10 +114,10 @@ def _edge(t, a, side):
 def _margin(t, a, side):
     # The upper row passes from the olive back to the grey wrist. A narrow
     # warm lining lies on the underside of the armpit in the braking pose.
-    outer = groom.smooth(.05, .65, t)
+    outer = groom.smooth(.03, .61, t)
     upper = vane.MOSS.lerp(vane.SLATE, .19+.75*outer)
     lower = vane.ASH.lerp(vane.SILVER, .28+.27*t)
-    lower = lower.lerp(vane.MOSS, .49*(1.-outer))
+    lower = lower.lerp(vane.MOSS, .34*(1.-outer))
     return upper.lerp(lower, groom.smooth(.33, -.44, side*sin(a)))
 
 

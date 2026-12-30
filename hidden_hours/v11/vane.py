@@ -101,25 +101,26 @@ def _tone(kind, i, t, u, noise):
     # P counts from wrist out. S includes the three stepped tertials.
     if kind == "P":
         top = INK.lerp(SLATE, .25*(1.-t)+.19)
-        trim = smooth(-.845, -.969, u)*smooth(.12, .43, t)
-        trim *= .31+.69*smooth(.991, .825+.046*sin(i*1.41), t)
-        top = top.lerp(ASH.lerp(SILVER, .25), .84*trim+.045*edge)
+        trim = smooth(-.874+.013*noise, -.98, u)*smooth(.14, .45, t)
+        trim *= .14+.86*smooth(.99, .766+.079*sin(i*1.41), t)
+        top = top.lerp(ASH.lerp(SILVER, .19), (.81+.08*cos(1.7*i))*trim+.023*edge)
         underside = SLATE.lerp(SILVER, .28+.34*t)
     elif kind == "S":
         top = INK.lerp(SLATE, .232+.089*t+.075*sin(1.48*i+.6))
         wear = .021*sin(2.05*i+4.3*t)+.014*noise
-        trim = smooth(-.861+wear, -.982+wear, u)*smooth(.14, .41, t)
+        trim = smooth(-.883+wear, -.987+wear, u)*smooth(.14, .41, t)
         # A long pale outer line breaks up before curling around each
         # terminal. A full-width stripe at the bend reads as a staircase.
-        last = .845+.034*sin(1.84*i)
-        trim *= .22+.78*smooth(.996, last, t)
+        last = .788+.070*sin(1.84*i)
+        trim *= .132+.868*smooth(.988, last, t)
         if i >= 7:
             # The pale margin thins as it turns around the tip. A white
             # cap on the whole distal surface drew three regular wedges.
             worn = smooth(.922, .998, u)*(.19+.067*noise)
-            top = top.lerp(CHALK, .90*max(trim, worn, .094*smooth(.986, .999, t)))
+            top = top.lerp(CHALK, .81*max(trim, worn, .084*smooth(.986, .999, t)))
         else:
-            top = top.lerp(SILVER, .037*edge+(.61+.073*cos(i*2.7))*trim)
+            pale = SILVER.lerp(ASH, .34+.079*sin(.72*i))
+            top = top.lerp(pale, .034*edge+(.58+.084*cos(i*2.7))*trim)
         underside = SLATE.lerp(SILVER, .39+.19*t)
     elif kind == "R":
         top = INK.lerp(SLATE, .62 if i < 4 else .27)
@@ -136,7 +137,9 @@ def _tone(kind, i, t, u, noise):
         underside = ASH.lerp(CHALK, .64+.081*noise-.14*abs(u))
         underside = underside.lerp(MOSS, .17*(1.-t))
     elif kind == "Under":
-        top = underside = ASH.lerp(SILVER, .66+.13*noise)
+        # A soft grey lining between wing and shoulder, with subdued tips.
+        top = ASH.lerp(SILVER, .28+.107*noise)
+        underside = top.lerp(SILVER, .39+.11*sin(1.69*i)-.24*end+.12*noise)
     elif kind == "Alula":
         top = INK.lerp(ASH, .19+.68*edge)
         underside = SLATE
@@ -178,7 +181,7 @@ class Vane:
         self.form()
         self.stem()
         self.strays()
-        if self.detailed and self.kind in {"Greater", "Scapular", "Lesser", "Median"}:
+        if self.detailed and self.kind in {"Greater", "Scapular", "Lesser", "Median", "Under"}:
             self.fringe()
 
     def point(self, x, y, z, t, u, top, under, bleed):
@@ -318,7 +321,7 @@ class Vane:
             height = self.rng.uniform(.044, .193)
             curl = self.rng.uniform(-.090, .14)
             width = self.rng.uniform(.018, .046)
-            fringe = self.kind == "Greater" and k%3 == 2
+            fringe = self.kind in {"Greater", "Under"} and k%3 == 2
             if fringe:
                 # Extend a broken fringe from the distal web, not just
                 # the sides of the vane. Reuse the same number of strips.
@@ -336,8 +339,9 @@ class Vane:
                     y += sign*(.17+.28*inner)*w*w
                 a, b = _tone(self.kind, self.i, t, u, .34*sin(.73*k+2.*w))
                 breadth = width*(1.-.94*w*w)
+                lift = height*(.18+1.23*w-.27*w*w)
                 for d in (-breadth, breadth):
-                    self.point(x+d, y-sign*.61*d, z+height*(.18+1.23*w-.27*w*w),
+                    self.point(x+d, y-sign*.61*d, z-lift if self.kind == "Under" else z+lift,
                                t, u, a*tint, b, .18)
                 if step:
                     i = len(self.xyz)-2
