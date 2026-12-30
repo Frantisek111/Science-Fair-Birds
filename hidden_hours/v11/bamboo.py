@@ -4,6 +4,8 @@ from random import Random
 
 import bpy
 
+from .contract import RAIL_RADIUS
+
 
 MAPS = {
     "diff": ("bamboo_veneer/bamboo_veneer_diff_8k.jpg", 8192, "sRGB"),
@@ -120,8 +122,10 @@ def _relief(bsdf, signal, depth, strength, normal=None):
     tree.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
 
 
-def _range(tree, signal, limits, target, x, y):
-    remap = _node(tree, "MapRange", x, y)
+def _range(tree, signal, limits, target, x, y, label="", *, smooth=False):
+    remap = _node(tree, "MapRange", x, y, label)
+    if smooth:
+        remap.interpolation_type = 'SMOOTHSTEP'
     remap.clamp = True
     for key, v in zip(("From Min", "From Max", "To Min", "To Max"), (*limits, *target)):
         remap.inputs[key].default_value = v
@@ -226,6 +230,135 @@ def _veneer(images, name, tint, low, high, *, end=False):
     return mat
 
 
+def _rail_maps(tree, images, x, z):
+    """Keep the original cut. Cross the bottom seam with a second strip of the same sheet."""
+    link = tree.links.new
+    uv = _node(tree, "UVMap", -2530, 1570, "Original cut along Y")
+    uv.uv_map = UV
+    axis = _node(tree, "SeparateXYZ", -2270, 1570)
+    link(uv.outputs[0], axis.inputs[0])
+    # Primary V = offset - r*atan2(x,z). The alternate arc increases in
+    # the same direction, but its branch cut is at the unused top.
+    down = _combine(tree, 'MULTIPLY', z, -1., -2920, 790)
+    angle = _combine(tree, 'ARCTAN2', x, down, -2680, 1040)
+    arc = _combine(tree, 'MULTIPLY', angle, RAIL_RADIUS, -2460, 1040)
+    v = _combine(tree, 'ADD', arc, .52, -2240, 1040)
+    underside = _node(tree, "CombineXYZ", -2020, 1270, "Unbroken lower arc")
+    link(axis.outputs["X"], underside.inputs["X"])
+    link(v, underside.inputs["Y"])
+    mask = _range(tree, down, (.60*RAIL_RADIUS, .96*RAIL_RADIUS), (0., 1.),
+                  -2030, 700, "Blend at underside", smooth=True)
+
+    maps = {}
+    for key, y in (("diff", 1550), ("rough", 960), ("nor_gl", 370)):
+        mix = _node(tree, "MixRGB", -1140, y, "Lower arc · " + key)
+        link(mask, mix.inputs[0])
+        for i, vector in enumerate((uv.outputs[0], underside.outputs[0]), 1):
+            tex = _node(tree, "TexImage", -2060+i*300, y, key)
+            tex.image = images[key]
+            link(vector, tex.inputs["Vector"])
+            link(tex.outputs["Color"], mix.inputs[i])
+        maps[key] = mix.outputs[0]
+    return maps
+
+
+def _rail_detail(tree, position, z):
+    """Sample across XZ and along Y in local metres. Both fields wrap the rod."""
+    link = tree.links.new
+
+    def stretch(source, scale, x, y):
+        axes = _node(tree, "VectorMath", x, y)
+        axes.operation = 'MULTIPLY'
+        axes.inputs[1].default_value = scale
+        link(source, axes.inputs[0])
+        return axes.outputs[0]
+
+    def grain(source, across, along, detail, x, y, label):
+        vector = stretch(source, (across, along, across), x, y)
+        noise = _node(tree, "TexNoise", x+240, y, label)
+        noise.inputs["Scale"].default_value = 1.
+        noise.inputs["Detail"].default_value = detail
+        noise.inputs["Roughness"].default_value = .46
+        link(vector, noise.inputs["Vector"])
+        return noise.outputs
+
+    # A slow change of direction shared by every strand and its open vessels.
+    growth = grain(position, 273, 69, 1., -3900, -690, "Fibre drift")
+    shift = stretch(growth["Color"], (.00042, .00089, .00042), -3420, -690)
+    path = _node(tree, "VectorMath", -3190, -690, "Bent longitudinal cut")
+    path.operation = 'ADD'
+    link(position, path.inputs[0])
+    link(shift, path.inputs[1])
+    point = path.outputs[0]
+    strands = grain(point, 5070, 242, .38, -2920, -230, "Fine strands")
+    bundles = grain(point, 1260, 86, .82, -2920, -760, "Vascular bundles")
+    fine = _range(tree, strands["Fac"], (.27, .73), (0., .66), -2420, -230)
+    band = _range(tree, bundles["Fac"], (.32, .68), (0., .34), -2420, -760)
+    fibres = _combine(tree, 'ADD', fine, band, -2180, -260)
+
+    # A central cut through a scattered vessel is about 0.15 mm wide
+    # at half tone. Grazing sections are shorter.
+    cells = stretch(point, (2180, 329, 2180), -2920, -1280)
+    pores = _node(tree, "TexVoronoi", -2680, -1280, "Cut vessels")
+    pores.voronoi_dimensions = '3D'
+    pores.feature = 'F1'
+    pores.inputs["Scale"].default_value = 1.
+    pores.inputs["Detail"].default_value = 0.
+    link(cells, pores.inputs["Vector"])
+    hollow = _range(tree, pores.outputs["Distance"], (.046, .28), (.72, 0.),
+                    -2420, -1280, "Vessel profile", smooth=True)
+    cluster = _range(tree, band, (.045, .28), (.10, 1.), -2180, -760, "Group by bundle")
+    pits = _combine(tree, 'MULTIPLY', hollow, cluster, -1940, -840)
+    depth = _combine(tree, 'ADD', fibres, pits, -1700, -260)
+
+    # Patchy burnishing on the upper roll reduces pigment, relief and scatter together.
+    crown = _range(tree, z, (-.38*RAIL_RADIUS, .95*RAIL_RADIUS), (0., 1.),
+                   -2180, -1680, "Upper roll", smooth=True)
+    rub = _range(tree, growth["Fac"], (.34, .68), (0., 1.), -2180, -2080, "Rubbed patches")
+    wear = _combine(tree, 'MULTIPLY', crown, rub, -1940, -1680)
+    retained = _range(tree, wear, (0., 1.), (1., .68), -1700, -1320, "Surviving relief")
+    return _combine(tree, 'MULTIPLY', depth, retained, -1460, -440), wear
+
+
+def _turned_grip(images):
+    """The grip has a distinct sealed finish. All contact geometry stays in cabinet.py."""
+    mat, bsdf, _ = _surface("Turned grip", (1, .94, .81), .38)
+    tree = mat.node_tree
+    link = tree.links.new
+    local = _node(tree, "TexCoord", -4470, 120, "Dowel metres").outputs["Object"]
+    xyz = _node(tree, "SeparateXYZ", -4190, 760)
+    link(local, xyz.inputs[0])
+    maps = _rail_maps(tree, images, xyz.outputs["X"], xyz.outputs["Z"])
+    depth, wear = _rail_detail(tree, local, xyz.outputs["Z"])
+
+    factor = _combine(tree, 'DIVIDE', depth, 1.72, -1120, -390)
+    pigment = _node(tree, "MixRGB", -830, 1540, "Pale fibre to open vessel")
+    link(factor, pigment.inputs[0])
+    pigment.inputs[1].default_value = (1.10, 1.04, .91, 1.)
+    pigment.inputs[2].default_value = (.40, .29, .20, 1.)
+    colour = _node(tree, "MixRGB", -490, 1380, "Sealed bamboo")
+    colour.blend_type = 'MULTIPLY'
+    colour.inputs[0].default_value = 1.
+    link(maps["diff"], colour.inputs[1])
+    link(pigment.outputs[0], colour.inputs[2])
+    link(colour.outputs[0], bsdf.inputs["Base Color"])
+
+    stock = _range(tree, maps["rough"], (0., 1.), (.38, .56), -830, 1010)
+    scatter = _range(tree, factor, (0., 1.), (-.078, .184), -830, 620)
+    rough = _combine(tree, 'ADD', stock, scatter, -490, 730)
+    link(rough, bsdf.inputs["Roughness"])
+    bsdf.inputs["Coat Weight"].default_value = .095
+    polish = _range(tree, wear, (0., 1.), (.40, .25), -490, 285, "Polish")
+    link(polish, bsdf.inputs["Coat Roughness"])
+    normal = _node(tree, "NormalMap", -830, 225, "OpenGL tangent space")
+    normal.uv_map = UV
+    normal.inputs["Strength"].default_value = .51
+    link(maps["nor_gl"], normal.inputs["Color"])
+    height = _combine(tree, 'MULTIPLY', depth, -1., -830, -510)
+    _relief(bsdf, height, .000035, .32, normal.outputs[0])
+    return mat
+
+
 def _mottled(name, dark, light, rough, scale, depth, metal=0, *, hull=False):
     mat, bsdf, _ = _surface(name, light, rough, metal)
     tree = mat.node_tree
@@ -286,7 +419,7 @@ def materials(ctx):
     images = _maps(ctx)
     palette = {
         "board": _veneer(images, "Caramel face", (1, .84, .64), .31, .56),
-        "rail": _veneer(images, "Turned grip", (1, .94, .81), .38, .56),
+        "rail": _turned_grip(images),
         "cut": _veneer(images, "Cut ends", (.90, .70, .56), .44, .68, end=True),
         "blackwood": _veneer(images, "Black stain", (.042, .056, .076), .36, .58),
         "blackcut": _veneer(images, "Stained end", (.045, .059, .082), .42, .61, end=True),
