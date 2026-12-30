@@ -27,6 +27,8 @@ Confirm the same project and clock, gate, camera, shutter, sample settings and t
 
 ## Look at the strokes
 
+Give [the plate reader](LETTERING.md) the two developed folders in order. With the original paired images, `--lettered "$v/Lettered" --clean "$v/Clean"` should return a numeric report. Repeat with `Clean` in both slots and then with the two folders reversed. Each mistake should exit with code 2 and a short explanation before FFmpeg runs. The first message asks for different folders. The second asks for the original lettered still. A build folder or an ordinary unlettered study cannot serve as the matching clean print.
+
 Toggle the two originals at native size with identical colour management and framing. First confirm alignment on the eye, rail or screen corners. Use the [projected bounds](LETTERING.md) to find strokes. Check several visible stroke interiors, thin ends and the palest crossing over snow or glass. Compare each to the **same coordinates** in the clean picture and to nearby clear background. On 16-bit display codes, record the median and weakest signed difference in `(0.2126 R + 0.7152 G + 0.0722 B) / 257` for each patch. Take a matching off-letter patch to estimate noise and denoising changes. Keep covered strokes separate.
 
 Inspect actual readability at delivery size, including reveal edges, clipping, defocus and reflections. A ray count alone cannot show contrast. Report positions and numbers privately. Keep all projects, receipts and vocal images on the PC. Only a visually checked clean photograph can go forward for review.
