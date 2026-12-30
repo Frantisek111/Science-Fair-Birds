@@ -86,6 +86,31 @@ Run one authorised still at a time with the [W03 commands](BIRD-W03.md) under a 
 3. Match **Head** at 411. Inspect closure with the same portrait command plus `--sharp --frame 393` and fresh folders for 392, 394 and 447. Look for an uncovered crescent, a detached ridge or a broken highlight. Check the two jaw surfaces against the same kernel at 833–836 using `--only pickup`.
 4. Repeat [Head0, Head1, View0 and View1](GARDEN-W03.md) with the same settings. At 411 check the small highlight above the broad reflection and the lid against the white cheek. At 1068 check both eye profiles and the curve between the shanks. Look for uninterrupted black from throat to vent with yellow visible on both sides as in the [male reference](https://commons.wikimedia.org/wiki/File:Great_tit_(Parus_major)_male.jpg). The oblique 411 view shows only one eye and gives a poor measure of that width. Keep the anatomy fixed through the lighting comparison.
 
+## W04 observations and the W05 eye and leg study
+
+I inspected all [nine W04 images](BIRD-W04.md) from Windows checkout `6d653ec`. The [411 portrait](review/bird-w04-head.jpg) has a narrower mouth line, a subdued bill highlight and a cleaner cheek than [W03](review/bird-w03-head.jpg). A dark, even rim still follows nearly the whole pupil. The reflection is rectangular under the neutral lamp. Check the smaller daylight glint separately. The [oblique portrait](review/bird-w04-front.jpg) separates both legs but shows a short pale fringe just where the near hock enters the belly.
+
+In the [low 683 view](review/bird-w04-683.jpg) the heel has smaller rounded scales and a thin shadow. At [689](review/bird-w04-689.jpg) the hallux curls down without the deep notches in [W03](review/bird-w03-689.jpg). The [sharp reverse](review/bird-w04-toes.jpg) separates the three forward toes on each foot. Some points cross in projection, and a few broad plates remain very evenly spaced above the near cushion.
+
+### What changes in W05
+
+* The rear of the open upper lid covers a little more of the globe. A separate mesh of short, dark tips follows the head, so the lid can slide beneath it. The 57 × 144 iris, eye target, dome, bill and closed seam retain their original coordinates. The arc key follows the shorter trip from open to closed. Look for an irregular feather line above the eye with the pupil and catchlight still visible.
+* The broad shields move along the existing tarsus by at most 0.221 mm in rest space. The shift and relief variation fade to zero at 3.38 and 11.46 mm. The plantar shape through the 3.18 mm hinge blend stays fixed. Only the local contrast changes at the smaller scales just above the heel. The same down at the outer hock sweeps farther back and a few tufts from the abdomen reach lower over it. The leg anchors, four unroll keys and all eight nail surfaces stay in place.
+
+### Matched Windows comparisons
+
+Use the [W04 commands](BIRD-W04.md#windows-evidence) in fresh `Tests/Bird05` folders one at a time. Keep a clean revision, 1920 × 804, twenty samples, exposure −0.36, denoising and zero shutter for the matched views. Record any change of camera or focus. Keep the memory guard active. Reopen with scripts disabled.
+
+| Picture | First check | Comparison |
+|---|---|---|
+| 393 | Add `--frame 393 --sharp` to the neutral Head setup. Look for a single closed join from corner to corner. | Inspect 392 and 394 for the sliding arc, exposed cornea, stray points or a dark raised strip. Check the join again at the second head angle at 447. |
+| 411 | Repeat Head and Front at their original lenses. Inspect the rear eye rim at full width and the hock against the belly. | Compare the matched [daylight portrait](LIGHT.md) for a visible pupil and one small glint. Check both cheeks in the oblique and feeder views. |
+| 683 | Repeat the low grip and then [grasp in daylight](LIGHT.md). | The near shadow should hold. Measure the far pad at +0.925 mm with the [native sweep](BIRD-CHECK.md), then both seated at 684. |
+| 689 | Repeat the low view and the sharp Toes override. | Check for a smooth change from oval cells to larger shields, both rear hooks and all six front tips. Confirm the [actual rail and ice gaps](CLEARANCE.md) and review any obstructed tips with the new grasp camera. |
+| 1068 | Run the [two-process daylight pair](LIGHT.md) with `--kind capture`, drop 0.465 m and `--low-fill 0` then `--low-fill 1`. | Inspect the eye against the cap, the lower bill against the throat, black feather texture and yellow on both sides. Check for an extra reflection or a glowing far rim. |
+
+The [earlier 1068 pair](GARDEN-W03.md#feeder-camera-at-1068) predates the tapered stripe and lower fill. In [View1](review/garden-w03-view1.jpg), black appears to span roughly three quarters of the visible breast near row 430 and two thirds near row 480. Those are visual estimates from the top of the 1920 × 804 image. The recorded median in the central bib patch is 1 in both exposures. Keep the W04 breast fixed through this comparison. Check the same rows against the yellow flanks, then compare the way the stripe narrows and widens between the legs with [Charles J. Sharp’s adult male](https://commons.wikimedia.org/wiki/File:Great_tit_(Parus_major)_male.jpg) and its [960 px preview](https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3c/Great_tit_%28Parus_major%29_male.jpg/960px-Great_tit_%28Parus_major%29_male.jpg). The [team’s observation](refs/FEATHERS.md) describes the continuous black bib and stripe. The front-quarter photograph and close 13 mm feeder view give different projections. The Sharp image still needs direct visual comparison on Windows.
+
 ## Action time
 
 `bird.pose(frame)` accepts fractional absolute MapV2 pictures. It returns world `position`, XYZ `rotation`, head-local `look`, `feet`, `seconds`, `phase` in radians, `spread`, `fan`, `brake`, `load`, `blink` and `gape`. Phase zero is high and π is low. Zero spread is folded. Each foot stores its world position, rotation and reach for I through IV, where zero is wrapped. The stage keys only the requested inclusive interval. Build the whole proof range for playback.

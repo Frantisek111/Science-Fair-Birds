@@ -15,7 +15,7 @@ _SAG = .001025
 
 
 def _rim(c, s, side, w=0.):
-    """Same aperture on cornea and lids. The outer fold sinks under the cap."""
+    """Uncovered corneal perimeter. The outer fold sinks under the cap."""
     # Keep a generous round centre. The roof flattens near the bill and
     # the lower margin lifts a little into the forward corner.
     height = .872 if s >= 0. else .822
@@ -24,6 +24,45 @@ def _rim(c, s, side, w=0.):
     outer = ease(.63, 1., w)
     x = (1.005+(.164*w+.121*outer)*fold)*c
     return x, .036*x+(height+(.18*w+.14*outer)*fold)*s
+
+
+def _overlap(c, s, side, w):
+    """Open upper lid, fuller on the nape side. Both corners still meet."""
+    hood = exp(-((c+.58)/.46)**2)+.32*exp(-((c-.04)/.41)**2)
+    return s*(1.-w)**2*hood*(.105+.009*sin(13.*c+side))
+
+
+def _brow_down(bird, target, side, label, skin, at):
+    """Short flat tips from the cap lie over the sliding upper fold."""
+    rng, shell = Random(4581+side), Shell()
+    blue = rgb("293849")
+    for i in range(22):
+        # Sweep from the rear corner to just beyond the crown of the eye.
+        # Each small group rises from a narrow base and lies along the fold.
+        a = .29+1.48*(i+rng.random())/22.
+        lean = rng.uniform(.048, .146)
+        end = rng.uniform(-.027, .015)
+        hue = _LID.lerp(blue, rng.uniform(.13, .57))
+        for strand in range(4):
+            drift = .015*(strand-1.5)+rng.uniform(-.007, .007)
+            reach = end+rng.uniform(-.013, .013)
+            breadth = rng.uniform(.009, .015) if strand else .026
+            rows = []
+            for step in range(6):
+                t, row = step/5., []
+                w = .71*(1.-t)
+                mid = a+lean*(1.-t)+drift*(.18+.82*t)
+                lift = -.000061+.000129*ease(0., .41, t)+.000025*sin(pi*t)
+                for d in (-1, 0, 1):
+                    angle = mid+d*breadth*(1.02-t*t)
+                    c, s = -cos(angle), sin(angle)
+                    x, z = _rim(c, s, side, w)
+                    z += reach*t*t-_overlap(c, s, side, w)
+                    point = at(x, z, lift-.000009*abs(d)*(1.-t))
+                    row.append((point, hue*(1.-.19*abs(d))))
+                rows.append(row)
+            shell.strip(rows, loop=False, reverse=side < 0)
+    bird.mesh(label+" | Upper fold down", shell, skin, target)
 
 
 def _eye(bird, target, side, label, glass, skin):
@@ -74,6 +113,11 @@ def _eye(bird, target, side, label, glass, skin):
                 edge_x, edge_z = _rim(c, s, side)
                 join = .036*edge_x+(.165-.014*sign)*sin(a)
                 shut = z+(join-edge_z)*(1.-w)**2
+                # Preserve the closed seam and every iris vertex. Only the
+                # starting height of the sliding roof changes. Recompute the
+                # arc from that height so the fold still rides the dome.
+                if sign > 0:
+                    z -= _overlap(c, s, side, w)
                 # The seam lifts over the dome as the lower lid rises.
                 scale = .5+.5*cos(68*a+2.7*sin(7.*a+side)+2.25*w)
                 broken = (.48+.23*sin(9*a+sign)+.16*cos(17*a+side)+.13*scale)
@@ -91,6 +135,7 @@ def _eye(bird, target, side, label, glass, skin):
             rows.append(row)
         lids.strip(rows, loop=False, reverse=side*sign > 0)
     lid = bird.mesh(label+" | Palpebral folds", lids, skin, target)
+    _brow_down(bird, target, side, label, skin, at)
     return shape(lid, "Blink", closed), shape(lid, "Corneal arc", arch)
 
 
