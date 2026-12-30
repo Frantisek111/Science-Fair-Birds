@@ -21,6 +21,8 @@ _SECTIONS = (
 _SLATE = anatomy.rgb("65798e")
 _EDGE = anatomy.rgb("566c7f")
 _DEEP = anatomy.rgb("303f50")
+_RUMP = anatomy.rgb("636956")
+_SMOKE = anatomy.rgb("526273")
 _WARM = anatomy.rgb("d6d1bc")
 _PALE = anatomy.rgb("c8c8bb")
 
@@ -29,6 +31,46 @@ def _follow(point):
     # All overlapping vanes follow the same bend irrespective of their
     # individual rest lengths. Lock their ends to the fan during braking.
     return smooth(25., 45., -1000.*point.x)
+
+
+def _loose_tips(fibres, point, seed, length, crown, detail):
+    """Narrow groups sweep across the dorsal rows and beyond the vane ends."""
+    rng = Random(seed)
+    groups = round((21 if detail else 9)*crown)
+    for j in range(groups):
+        # A few groups carry over the rounded end. Others part along the
+        # middle of the web. Keep their heading closer to the shaft than
+        # the small interlocked barbs below them.
+        end_t = rng.uniform(.969, .998) if j % 3 == 0 else rng.uniform(.54, .972)
+        run = rng.uniform(2.94, 5.32)/length
+        side = -1. if j % 2 else 1.
+        reach = side*rng.uniform(.16, .95)
+        p, pn, _ = point(end_t-run, .53*reach)
+        m, mn, shade = point(end_t-.44*run, .84*reach)
+        e, en, _ = point(end_t, reach)
+        # A broad web contracts at its tip. Aim the last free barbs in
+        # the preceding direction rather than turning back to the shaft.
+        sweep = (m-p).normalized()
+        transverse = sweep.cross(mn).normalized()
+        if transverse.length_squared < .98:
+            continue
+        flow = smooth(.79, .999, end_t)
+        e = e.lerp(m+.44*run*length*sweep, .86*flow)
+        width = rng.uniform(.13, .33)
+        height = rng.uniform(.106, .285)
+        value = rng.uniform(.86, 1.095)
+        count = 6 if detail else 3
+        for i in range(count):
+            s = (2.*(i+rng.uniform(.12, .88))/count-1.)*width
+            lift = height*rng.uniform(.83, 1.17)
+            overhang = rng.uniform(-.24, .38)+flow*rng.uniform(.04, .94)
+            root = p-.059*pn+.25*s*transverse
+            mid = m+.72*lift*mn+.84*s*transverse
+            tip = e+overhang*sweep+lift*en+s*transverse
+            pts = (root*.001, mid*.001, tip*.001)
+            fibres.tuft(*pts, mn, transverse, rng.uniform(.000015, .000033),
+                        shade*(value*rng.uniform(.9, 1.13)), rng.uniform(.52, .69),
+                        tuple(map(_follow, pts)), rng.uniform(.93, 1.14), root_width=.42)
 
 
 def _feather(surface, fibres, tier, index, count, rng, detail):
@@ -44,6 +86,11 @@ def _feather(surface, fibres, tier, index, count, rng, detail):
     brightness = rng.uniform(.86, 1.12)
     start = _SLATE.lerp(_EDGE, .37+.22*cos(offset*3))
     vent = _WARM.lerp(_PALE, .5+.37*cos(offset*5.2))
+    crown = smooth(-.12, .69, cos(offset))
+    # Break the straight ends of the three upper rows without changing
+    # the attachment points or the pale feathers wrapping the underside.
+    length += crown*(1.34*sin(2.72*index+.81*tier)+.68*cos(phase))
+    length = min(length, 56.06-root)
 
     def point(t, u):
         # A feather narrows near its insertion, then tapers into an uneven,
@@ -59,9 +106,16 @@ def _feather(surface, fibres, tier, index, count, rng, detail):
         p = Vector((-s, breadth*h, .5*(high+low+(high-low)*c)))
         lift = (.11+.29*tier-.27*u*u+.077*u+.065*sin(11*t+phase))
         lift += .043*smooth(.063, 0., abs(u)) - 1.16*smooth(.31, .0, t)
+        lift -= crown*(.094*tier+.11*smooth(.73, 1., t))
         p += n*lift
         under = smooth(-.26, -.78, c)
         shade = start.lerp(_DEEP, (.11+.4*t)*(1.-.33*tier))
+        # Keep the transition from olive to slate continuous between
+        # interlocking rows, following distance down the back.
+        if crown > 0.:
+            top = _RUMP.lerp(_SMOKE, smooth(20., 35., s+.91*sin(5.*a)))
+            top = top.lerp(_DEEP, .43*smooth(38., 55., s))
+            shade = shade.lerp(top, .67*crown)
         colour = shade.lerp(vent, under)
         colour *= brightness*(.87+.16*t+.054*u+.08*smooth(.15, .96, abs(u)))
         return p, n, colour
@@ -75,6 +129,8 @@ def _feather(surface, fibres, tier, index, count, rng, detail):
             row.append((p*.001, ink))
         rows.append(row)
     surface.strip(rows, loop=False)
+    if crown > 0.:
+        _loose_tips(fibres, point, 42117+318*tier+index, length, crown, detail)
 
     # Narrow separated barbs on top of each opaque web. These follow the
     # same arch, including on the ventral side when the tail tilts down.
