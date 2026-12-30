@@ -40,3 +40,45 @@ Add `--trace` to **viewpoints.py** on the 1920-wide 411 and 1068 studies. Use th
 * **Sensor** and **Axis** sample five columns across the black stripe and down to the belly edge. Record the visible body X at the last central hit and beside it. Compare side hits with the matching RGB print to find the start of the flare. Changes in the relative positions of the two lenses can hide a mark that is present on the mesh.
 
 These are geometric rays through pixel centres before lens blur, filtering or denoising. They locate the surface contributing to a feature. They cannot establish its colour or the contribution of an out-of-focus neighbour. Keep the camera and the original print together when interpreting a hit.
+
+## Flight and tail at 1600 × 670
+
+The [W07 Windows prints](BIRD-W07.md#raised-and-closing-wings) set the zero-based pixel positions below. Each block in [`_transects`](viewpoints.py) samples all its listed columns across each row from the top left. The coordinates here give the outer pixel centres. Spacing tightens at the contours.
+
+| Print and frame | Feature | X | Y | Columns × rows |
+|---|---|---|---|---|
+| [Under 574](review/bird-w07-under.jpg) | Pinch at (800, 195) | 745–865 | 118–264 | 15 × 14 |
+| Under | Upright beside the bend | 795–870 | 20–107 | 11 × 4 |
+| Under | Two pale slivers around x 550 | 526–590 | 115–215 | 10 × 14 |
+| [Side701](review/bird-w07-side701.jpg) | Junction at (970, 368) and the thin line below | 868–1004 | 337–435 | 12 × 14 |
+| [Side719](review/bird-w07-side719.jpg) | Point at (480, 371) | 474–575 | 346–388 | 10 × 12 |
+| Side719 | Exposed blue tips across y 405 | 557–745 | 382–424 | 13 × 10 |
+
+Expect 394, 168 and 250 rays respectively, including misses. In each view, `joints_body_mm` gives the shoulder, elbow and wrist on both sides and the tail pivot relative to the thorax. Each hit adds the mesh name and `local_mm` in the named `local_frame`. For an individually posed vane this is the shaft frame. For skin or marginal feathers it is their parent segment. The two grouped rump meshes use the current fan pivot because they bend with a weighted hook. These are positions on the evaluated bird. The X coordinate on a bent vane can differ from distance along its shaft.
+
+### Measure the existing W07 files
+
+Use the approved Windows checkout and the absolute local home from [STAGE.md](STAGE.md). Start with `$n` equal to 574. Run one fresh process per pose, then repeat for 701 and 719 in separate new destinations.
+
+```powershell
+$n = 574
+$views = (Resolve-Path 'hidden_hours\v11\viewpoints.py').Path
+$probe = @('--background','--factory-startup','--disable-autoexec',
+           '--python-exit-code','1','--python',$views,'--','--home',$homeFilm)
+& $blender @probe --measure-only --input "Tests/Bird07/Check$n" --out "Tests/Bird07Trace/Check$n"
+```
+
+Only the three registered **Check** folders qualify. The script checks the [published SHA-256 prefixes](BIRD-W07.md#windows-receipt) for the camera receipt, both projects and the selected print. The receipt supplies the full project and image digests. The original build receipt and MapV2 edit must agree. Keep the matching **Pose** folder and PNG in place. The only scene opened is the saved `Views.blend`, with scripts disabled. The original lens, added cameras, their exact recorded poses and optics, the sharp 36 mm horizontal gate, render settings and isolated rig must pass before measurement.
+
+The sole output is a new `trace.json` outside Bird07. Its `w07_source` identifies the Windows build recorded at `0efcdb3`. Its `probe` identifies the current measurement script by digest. This historical comparison relies on the registered files. It does not certify the old source against today's checkout. No camera is built, no scene is saved and no image is rendered.
+
+### Compare a fresh W08 study
+
+For the same three values of `$n`, use the usual stage `$base` and the `$probe` arguments above. Keep the source unchanged between the two commands. Check each build and memory guard before printing.
+
+```powershell
+& $blender @base --kind flight --component bird --light neutral --frame $n --sharp --width 1600 --samples 16 --build-only --out "Tests/Bird08/Pose$n"
+& $blender @probe --trace --input "Tests/Bird08/Pose$n" --out "Tests/Bird08/Check$n"
+```
+
+This route keeps the current source check, editable copy, RGB16 prints and `views.json`. Compare its `views` entry for Under, Side701 or Side719 against the corresponding W07 trace by pixel. Check the first surface changes on the prints before assigning a visible edge to the alula, wrist, remiges or tail. A centre ray cannot establish a physical crossing. Use [clearance measurements](CLEARANCE.md) for that question.
