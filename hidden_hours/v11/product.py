@@ -189,7 +189,7 @@ def _fern(points, faces, rng, x, y, z, angle, reach):
         faces.extend(((p, p+1, p+2), (p+1, p+3, p+2),
                       (p+3, p, p+2), (p, p+3, p+1)))
 
-    radius = rng.uniform(.000115, .000236)
+    radius = rng.uniform(.000065, .000146)
     spur(x, y, angle, reach, radius)
     for i in range(1, 5):
         distance = reach*i*.174
@@ -199,62 +199,99 @@ def _fern(points, faces, rng, x, y, z, angle, reach):
             spur(x+cos(angle)*distance, y+sin(angle)*distance, theta, span, radius*.56)
 
 
+def _cheek_drift(points, faces, finishes, side, start, stop, crests):
+    """One closed strip in mm. Its top emerges through the wood in torn patches."""
+    rng = Random(4853 + 31*side + round(10*start))
+    phase = rng.uniform(0, tau)
+    centre = side*104.5
+    rows, cols = round((stop-start)/.28), 26
+    stride = cols+3
+    first = len(points)
+    edge = []
+    for row in range(rows+1):
+        x = start + (stop-start)*row/rows
+        if 0 < row < rows:
+            x += rng.uniform(-.065, .065)
+        base = len(points)
+        for col in range(cols+1):
+            y = .30*(col-cols/2)
+            h = -.072
+            if 0 < col < cols and 0 < row < rows:
+                y += rng.uniform(-.074, .074)
+                # All crests feed one surface. Warp the leading edge and
+                # sweep both cheeks towards +Y as on the lid, never mirror it.
+                u = x + .24*sin(1.7*y+.56*x+phase) + .09*cos(3*y-2*x)
+                v = y + .24*sin(.91*x-.43*y+phase) + .10*cos(2.5*x+.68*y)
+                load = 0.
+                for cx, cy, head, tail, width, weight in crests:
+                    dx = u-cx
+                    along = dx/(head if dx < 0 else tail)
+                    across = (v-cy-.19*dx)/width
+                    load += weight*max(0., 1.-along**2-across**2)**1.4
+                # Cracks reach bare wood at the thin margins. Keep the
+                # powder connected over the deeper, windward shoulders.
+                flute = sin(5.7*(y-.19*x)+phase+.8*sin(.7*x+.37*y))
+                h += .58*(1.-exp(-load)) + min(1., 5*load)*(
+                    .042*flute + rng.uniform(-.054, .054))
+                if 0 < h < .105 and abs(y) < 2.6 and start+.6 < x < stop-2.1:
+                    edge.append((x*.001, (centre+y)*.001))
+            points.append((x*.001, (centre+y)*.001, (13+h)*.001))
+        # Return under the flat cheek, entirely below the lowest trough.
+        for i in (base+cols, base):
+            points.append((*points[i][:2], .01279))
+        if row:
+            for i in range(base, base+stride):
+                j = i+1 if i+1 < base+stride else base
+                face = (i-stride, i, j, j-stride)
+                faces.append(face)
+                # Mean relief below 0.14 mm exposes the pressed finish.
+                finishes.append(int(sum(points[k][2] for k in face) < 4*.01314))
+
+    # Cap the hidden ends without triangulating a row of collinear points.
+    for ring, step in ((first, 1), (base, -1)):
+        middle = len(points)
+        points.append((points[ring][0], centre*.001, .01286))
+        for i in range(stride):
+            faces.append((middle, ring+i, ring+(i+step) % stride))
+            finishes.append(1)
+    return rng.sample(edge, min(len(edge), round((stop-start)*.42)))
+
+
 def _snow(a, roof):
     """Broken wind-scoured deposits. Never alter the analytic gripping radius."""
     a.section("06 · Settled snow")
     _lid_snow(a, roof)
-    points, faces = [], []
-    rng = Random(4853)
-
-    def deposit(x, y, z, width, length, height, rings, sides):
-        start = len(points)
-        phase = rng.uniform(0, tau)
-        points.append((x, y, z+height))
-        for row in range(1, rings+1):
-            fraction = row / rings
-            for col in range(sides):
-                angle = tau*col/sides
-                edge = 1 + .065*sin(5*angle+phase) + .035*sin(11*angle-phase)
-                u = edge*fraction*cos(angle)
-                v = edge*fraction*sin(angle)
-                drift = .9 + .17*sin(4*u-2*v+phase) + .08*cos(14*v+3*u)
-                crust = (.53 + .47*exp(-1.6*v*v)) * drift
-                h = height*(1-fraction**3)**.69*crust
-                h += min(.00032, height*.15)*rng.uniform(-1, 1)
-                if row == rings:
-                    h = -min(.00018, height*.14)
-                points.append((x+width*u, y+length*v, z+h))
-                i = start+1+(row-1)*sides+col
-                j = start+1+(row-1)*sides+(col+1) % sides
-                faces.append((start, i, j) if row == 1 else (i-sides, i, j, j-sides))
-        faces.append(list(reversed(range(len(points)-sides, len(points)))))
-
-    # Preserve the W03 cheek mesh at the grip. The original shared stream
-    # spent 4,851 draws on banks, 594 on rims and 4,375 on small deposits.
-    for _ in range(9820):
-        rng.random()
-    for s in (-1, 1):
-        for x, length in ((.018, .0083), (.044, .0037), (.072, .0096)):
-            spread = rng.uniform(.00157, .0029)
-            deposit(x+rng.uniform(-.006, .002), s*.1045+rng.uniform(-.0015, .0015),
-                    .013, length, spread, spread*.54, 6, 25)
-        for _ in range(25):
-            size = rng.uniform(.00027, .0016)
-            deposit(rng.uniform(-.009, .080), s*.1045+rng.uniform(-.0027, .0027),
-                    .013, size*1.6, size, size*.64, 3, 10)
+    points, faces, finishes, sites = [], [], [], []
+    # X, offset along world Y, windward and lee runs, half-width (mm), load.
+    # Leave the lip shoulder at X 22–32 visible between the two catches.
+    for side, front, rear in (
+            (-1, ((-7.5, -1.5, 1.1, 6.2, .88, .53), (-4., -.65, 1.3, 8.6, 1.4, .78),
+                  (.8, -1.1, 1.7, 9.2, 1.52, 1.), (4.3, .61, 1.5, 7.5, 1.2, .62),
+                  (9.1, -.53, 1.8, 9.4, 1.42, 1.16), (12.9, -1.6, 1., 5.9, .71, .47)),
+             ((35.9, .33, 1.2, 8.1, 1.25, .66), (38.2, -1.6, 1.5, 12.6, 1.44, 1.31),
+              (45.3, -.48, 1.2, 6.2, .8, .47), (55.7, .81, .9, 4.7, .8, .45),
+              (62.4, -.52, 2., 11.6, 1.58, 1.12), (67.8, -1.5, 1.8, 10., 1.06, .72))),
+            (1, ((-6.1, .31, .9, 5.3, .71, .4), (-2.4, -1.3, 1.9, 10.1, 1.14, .92),
+                 (3.4, .23, 1.6, 6.1, 1.66, 1.36), (11.8, -1.2, 1.1, 7.4, .9, .71)),
+             ((36.3, -1.7, 1.6, 13., 1.39, .87), (41.9, .19, 1.55, 8.3, 1.27, .74),
+              (49.3, -.97, 1., 7., .83, .61), (61.2, -.84, 1.7, 10.3, 1.73, 1.04),
+              (67.1, .68, 1.1, 6.5, 1., .49), (72.6, -1.5, .94, 6., .83, .62)))):
+        sites.extend(_cheek_drift(points, faces, finishes, side, -10.6, 20.8, front))
+        sites.extend(_cheek_drift(points, faces, finishes, side, 33.6, 80.8, rear))
     first_ice = len(faces)
-    for _ in range(87*21):  # W03 roof crystals, each with eight side branches
-        rng.random()
-    for side in (-1, 1):
-        for _ in range(35):
-            _fern(points, faces, rng, rng.uniform(-.008, .076), side*.1045+rng.uniform(-.001, .001),
-                  .013, rng.uniform(-.54, .54), rng.uniform(.00165, .0041))
+    rng = Random(4853)
+    for x, y in sites:
+        _fern(points, faces, rng, x, y, .013, rng.uniform(-.37, .75), rng.uniform(.00076, .0017))
+    if any(not .100 <= abs(y) <= .109 or not -.011 < x < .081 or .022 <= x <= .032
+           for x, y, _ in points):
+        raise ValueError("Check cheek frost against the bevel, ends and lip joint")
     snow = a.mesh("Cheek frost", ("snow", "crust"), (0, 0, 0),
                   points, faces, smooth=True)
+    snow.data.polygons.foreach_set("material_index", finishes+[1]*(len(faces)-first_ice))
     for i in range(first_ice, len(faces)):
-        face = snow.data.polygons[i]
-        face.material_index = 1
-        face.use_smooth = False
+        snow.data.polygons[i].use_smooth = False
+    snow["cheek_crest_m"] = max(p[2] for p in points)-.013
+    snow["edge_crystals"] = len(sites)
     return snow
 
 
