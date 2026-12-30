@@ -102,6 +102,10 @@ def exterior(ctx, frame):
 
 
 def interior(ctx, frame):
+    # Keep the older neutral fixture for the isolated anatomical comparisons.
+    if ctx.room is not None:
+        from .desk_lens import optics
+        return optics(ctx, frame)
     if ctx.kind == "phone":
         t = _smooth(1100, 1235, frame)
         return fixed((-.13+.05*t, -.883+.044*t, .785-.045*t),
@@ -314,7 +318,8 @@ def _mist(ctx, extinction):
     ctx.scene.cycles.volume_bounces = 1
 
 
-def light(ctx, look, mist=.014, bounce=1., openings=1., drop=BOUNCE_DROP, low_fill=1.):
+def light(ctx, look, mist=.014, bounce=1., openings=1., drop=BOUNCE_DROP, low_fill=1.,
+          room_return="corner"):
     """The winter key must agree with the bright area of the actual HDRI."""
     if ctx.kind in OUTDOOR:
         if ctx.kind == "portrait":
@@ -337,8 +342,14 @@ def light(ctx, look, mist=.014, bounce=1., openings=1., drop=BOUNCE_DROP, low_fi
               (1.23, 1.85), 68., (.89, .946, 1.))
         _area(ctx, "Lamp through linen", centre, (.63, .28, .34),
               (.36, .34), 5., (1., .733, .492))
-        _area(ctx, "Opposite wall", centre, (.18, -1.15, .55),
-              (1.55, .79), 5.5, (1., .913, .831))
+        if room_return == "wide":
+            _area(ctx, "Opposite wall", centre, (.18, -1.15, .55),
+                  (1.55, .79), 5.5, (1., .913, .831))
+        elif room_return == "corner":
+            # One soft patch of bounced daylight, fixed near the window.
+            # Keep the clear glass and the actual reflected fingers intact.
+            _opening(ctx, "Corner return", centre, (-.586, -1.134, .643),
+                     (.877, .708), 2.67, (1., .956, .879))
         return
     if ctx.garden is None or ctx.scene.world is None:
         raise ValueError("Use the winter HDRI or select neutral/rake for an isolated study")

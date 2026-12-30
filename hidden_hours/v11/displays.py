@@ -11,6 +11,7 @@ from . import interaction, logbook
 _PALETTE = {
     "off": "030407", "base": "101316", "group": "1B2024", "rule": "384047",
     "muted": "B0BEC6", "ink": "F0F4F3", "active": "72E7BD", "selection": "163831",
+    "event": "1D2529", "teal": "42DCD0",
 }
 _MM = .001
 
@@ -89,6 +90,18 @@ class _Glass:
             tex.image = self.photo
             tex.extension = 'EXTEND'
             t.links.new(tex.outputs["Color"], light.inputs["Color"])
+        elif key == "wallpaper":
+            # Gentle lift behind the clock. The software drawing stays in
+            # the same physical OLED layer, below the reflecting glass.
+            coords = t.nodes.new("ShaderNodeTexCoord")
+            parts = t.nodes.new("ShaderNodeSeparateXYZ")
+            gradient = t.nodes.new("ShaderNodeValToRGB")
+            coords.location, parts.location, gradient.location = (-780, 0), (-580, 0), (-360, 0)
+            for stop, code in zip(gradient.color_ramp.elements, ("080E13", "273B44")):
+                stop.color = tuple(_linear(code[i:i+2]) for i in (0, 2, 4))+(1.,)
+            t.links.new(coords.outputs["Generated"], parts.inputs[0])
+            t.links.new(parts.outputs["Y"], gradient.inputs[0])
+            t.links.new(gradient.outputs[0], light.inputs["Color"])
         else:
             code = _PALETTE[key]
             rgba = tuple(_linear(code[i:i+2]) for i in (0, 2, 4))+(1.,)
@@ -186,41 +199,55 @@ class _Glass:
             _reveal(self.ctx, obj, self.spans[key])
 
 
+def _status(p):
+    for i, h in enumerate((.71, 1.21, 1.72, 2.26)):
+        p.box("Signal", 17.76+1.08*i, 65.7+h/2, .73, h, 1, "ink", .18)
+    p.box("Battery", 25.6, 66.92, 5.57, 2.72, 1, "muted", .67)
+    p.box("Terminal", 28.78, 66.92, .54, 1.14, 1, "muted", .26)
+    p.box("Inset", 25.6, 66.92, 5., 2.19, 2, "base", .42)
+    p.box("Charge", 25.12, 66.92, 3.64, 1.82, 3, "ink", .33)
+
+
 def _phone(p, state, tab):
+    ground = "base" if state == "photo" else "wallpaper"
     p.box("OLED", 0., 0., p.width, p.height, 0,
-          "off" if state == "asleep" else "base", interaction.DISPLAY_RADIUS/_MM)
+          "off" if state == "asleep" else ground, interaction.DISPLAY_RADIUS/_MM)
     if state == "asleep":
         return
+    _status(p)
     row = tab["rows"][tab["focus"]["later" if state == "reminder" else "first"]]
     say = p.label_at
     if state == "photo":
-        say("Back", "‹", -27.8, 59, 5, 5.2, "active", True)
-        say("Event source", "Birdfy", 0, 59, 29, 4.5, bold=True, align="CENTER")
-        say("Section", "Moments", -28.2, 42, 55, 6, bold=True)
-        say("Day", row["date"], -28.2, 32, 25, 3.8, "muted")
-        say("Event time", row["time"], 28.2, 32, 25, 3.8, "muted", align="RIGHT")
-        w = 62.
-        p.box("Detection", 0., 10., w, w*p.photo.size[1]/p.photo.size[0],
+        say("Phone time", row["time"], -26.6, 66.9, 20., 2.92, bold=True)
+        say("Back", "‹", -27.8, 55, 5, 5.2, "teal", True)
+        say("Event source", "Birdfy", 0, 55, 29, 4.5, bold=True, align="CENTER")
+        say("Section", "Moments", -28.2, 41, 55, 6, bold=True)
+        say("Station", "Garden feeder", -28.2, 30.4, 42., 3.7, "muted")
+        # Keep the date, time and identification below the fingertip.
+        p.box("Event", 0., -3.2, 61.6, 52.3, 1, "event", 3.1)
+        w = 59.4
+        p.box("Detection", 0., 9.3, w, w*p.photo.size[1]/p.photo.size[0],
               2, "camera", 1.65)
-        say("Species", row["species"], -28.2, -15., 55, 5.4, bold=True)
-        say("Station", "Garden feeder", -28.2, -25., 55, 3.5, "muted")
-        p.box("Divider", 0., -35., 56.4, .24, 2, "rule")
-        say("Activity", "Bird detected", -28.2, -42., 54, 3.6)
+        say("Species", row["species"], -26.2, -11.2, 46., 5.1, bold=True)
+        say("Day", row["date"], -26.2, -21.4, 22., 3.65, "muted")
+        say("Event time", row["time"], 26.2, -21.4, 20., 3.65, "muted", align="RIGHT")
+        p.box("Visit marker", -26.3, -39.6, 2.2, 2.2, 2, "teal", 1.08)
+        say("Activity", "Bird detected", -22.1, -39.6, 47., 3.6)
     else:
-        say("Phone time", row["time"], 0., 53., 49, 13., bold=True, align="CENTER")
+        say("Phone time", row["time"], 0., 52., 49, 13., bold=True, align="CENTER")
         x, y = (v/_MM for v in interaction.ALERT_CENTER[:2])
         w, h = (v/_MM for v in interaction.ALERT_SIZE)
-        p.box("Notice", x, y, w, h, 1, "group", 4.6)
-        say("App", "Birdfy", -26., 31., 27., 4.3, "active", True)
-        say("Arrival", "now", 26., 31., 20., 3., "muted", align="RIGHT")
+        p.box("Notice", x, y, w, h, 1, "event", 4.6)
+        say("App", "Birdfy", -26., 31.7, 17., 3.9, "teal", True)
+        say("Arrival", "now", -6., 31.7, 9.5, 2.7, "muted")
+        say("Alert title", "Bird detected", -26., 23.2, 34., 4.4, bold=True)
         if state == "alert":
-            p.box("Thumbnail", -15.75, 12., 22., 22., 2, "camera", 2.)
-            left, space = -1.6, 30.
+            p.box("Thumbnail", -16.7, 7.6, 18.6, 18.6, 2, "camera", 2.)
+            left, space = -4.1, 18.8
         else:
             left, space = -26., 52.
-        say("Alert title", "Bird detected", left, 17.4, space, 4., bold=True)
-        say("Device", "Garden feeder", left, 10.1, space, 3.3, "muted")
-        say("Date", row["date"], left, 4., space, 2.95, "muted")
+        say("Device", "Garden feeder", left, 10.9, space, 3.25, "muted")
+        say("Date", row["date"], left, 4.2, space, 3., "muted")
     say("Disclosure", "Demonstration data", 0., -57., 56., 3.45, "muted", align="CENTER")
     p.box("Home", 0., -68., 22., .98, 1, "ink", .48)
 
