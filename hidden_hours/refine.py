@@ -21,6 +21,60 @@ import snow_ink
 
 
 TAG = "HH landing finish"
+FOLD = "Robin | Lower shank"
+FOLD_GAIN = .13
+
+
+def fold_finish(scene, check=False):
+    """Broaden the glint on rings 2–4 without changing the existing pores or pigment."""
+    feet = [scene.objects[n] for n in json.loads(scene["HH bird"])["feet"]]
+    shins = [next(o for o in foot.children if "socket_z" in o) for foot in feet]
+    original = shins[0].active_material
+    require(len(shins) == 2 and all(o.active_material == original and o.data.users == 1
+            and len(o.data.materials) == 1 for o in shins), "Check the two shank materials")
+    mat = original if check else original.copy()
+    nodes, links = mat.node_tree.nodes, mat.node_tree.links
+    bsdf, = [n for n in nodes if n.bl_idname == "ShaderNodeBsdfPrincipled"]
+    flow, = [n for n in nodes if n.bl_idname == "ShaderNodeAttribute"
+             and n.attribute_name == "Feather coordinates"]
+    rough = bsdf.inputs["Roughness"]
+    settings = (("From Min", 3.4), ("From Max", 6.1), ("To Min", FOLD_GAIN), ("To Max", 0.))
+    if check:
+        add = rough.links[0].from_node
+        ramp = add.inputs[1].links[0].from_node
+        split = ramp.inputs["Value"].links[0].from_node
+        require(mat.name == FOLD and mat.users == 2 and add.operation == "ADD"
+                and add.inputs[0].links[0].from_node.bl_idname == "ShaderNodeMapRange"
+                and ramp.inputs["Value"].links[0].from_socket == split.outputs["X"]
+                and split.inputs[0].links[0].from_socket == flow.outputs["Vector"]
+                and ramp.interpolation_type == "SMOOTHSTEP"
+                and all(abs(ramp.inputs[k].default_value-v) < .00001 for k, v in settings),
+                "Check the saved fold material and its two users")
+        return
+
+    # The shank's longitudinal grain coordinate is exactly its row number.
+    # The original noise graph still supplies the local variation in roughness.
+    source = rough.links[0].from_socket
+    require(source.node.bl_idname == "ShaderNodeMapRange", "Missing original roughness ramp")
+    mat.name = FOLD
+    split = nodes.new("ShaderNodeSeparateXYZ")
+    split.location = (-880, -850)
+    ramp = nodes.new("ShaderNodeMapRange")
+    ramp.location = (-640, -850)
+    ramp.label = "Fold to plated skin"
+    ramp.interpolation_type = "SMOOTHSTEP"
+    ramp.clamp = True
+    for key, value in settings:
+        ramp.inputs[key].default_value = value
+    add = nodes.new("ShaderNodeMath")
+    add.operation, add.location = "ADD", (-300, -850)
+    links.new(flow.outputs["Vector"], split.inputs[0])
+    links.new(split.outputs["X"], ramp.inputs["Value"])
+    links.new(source, add.inputs[0])
+    links.new(ramp.outputs["Result"], add.inputs[1])
+    links.new(add.outputs[0], rough)
+    for shin in shins:
+        shin.data.materials[0] = mat
 
 
 def original(scene, args, source):
@@ -125,6 +179,7 @@ def main():
     p.add_argument("--map", type=Path, required=True)
     p.add_argument("--review", type=Path, required=True, help="Original animatic audit")
     p.add_argument("--out", type=Path, required=True, help="New private Shots/05.blend")
+    p.add_argument("--soften-folds", action="store_true", help="Local lower-leg finish comparison")
     args = p.parse_args(sys.argv[sys.argv.index("--")+1:])
     source, dest = Path(bpy.data.filepath), args.out
     require(os.name == "nt" and bpy.app.background and not bpy.data.use_autopack
@@ -138,6 +193,9 @@ def main():
     joints = ankle_finish.apply(scene)
     require(joints["ankles"] == 2 and len(set(joints["objects"])) == 4,
             "Expected one shank and one rear toe per ankle")
+    if args.soften_folds:
+        fold_finish(scene)
+        joints["roughness_rise"] = FOLD_GAIN
     scene.frame_set(1)
     ink = snow_ink.apply(scene)
     scene.frame_set(1)
@@ -158,6 +216,8 @@ def main():
     require(scene[TAG] == receipt, "Lost the change receipt")
     require(Path(bpy.path.abspath(scene.render.filepath)).resolve() == output,
             "The manual output path should stay beside the new camera")
+    if args.soften_folds:
+        fold_finish(scene, check=True)
     compare(before, controls(scene), ink)
     inspect_shot.verify(scene, render.shot(scene), clean=False)
     require(render.signature(source) == parent, "The original project changed during review")
