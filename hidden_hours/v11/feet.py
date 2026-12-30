@@ -96,6 +96,13 @@ def _shank(bird, parent, side, label, mat):
             plate = ease(-.18, .51, x+roll)*ease(1.47, 2.53, z)
             plate += (1.-plate)*joint*(.22+.16*y)
             skew = (.33*side*y+.148*sin(3.*a-.51*z)+.115*cos(2.*a+side))*(shaft+.32*joint)
+            # Redistribute existing rows on the broad lower shields. Warp
+            # the finished height so even a swept corner at the hinge stays
+            # fixed. The displacement fades out before the upper tendon.
+            level = z+skew+advance*plate
+            exposed = ease(3.38, 4.5, level)*ease(11.46, 7.88, level)
+            shift = .164*sin(1.58*(level-5.)+.42*side)+.057*sin(2.7*level+.3*side)
+            relief_bias = .26*sin(2.61*index+side)+.21*cos(3.*a-.81*index+side)
             cell = _cells(z-.66*max(0., z-4.1)+.094*sin(2.*a+side), a, side)
             tendon = exp(-((x+.84+.038*sin(.7*z))/.132)**2)
             trough = ease(-.91, -.998, x)
@@ -106,6 +113,8 @@ def _shank(bird, parent, side, label, mat):
             lobe = heel*ease(-.42, -.85, x)*exp(-((y-.14*side)/.44)**2)
             wear = .73+.17*sin(2.*a+1.47*z)+.11*sin(5.*a-.37*z+side)
             relief = lip*plate*wear+.067*shaft*tendon-.089*valley
+            # At either end of a plate the relief returns to the same bed.
+            relief += (lip-_LIP[0][1])*plate*wear*exposed*relief_bias
             relief += .061*(cell-.46)*(1.-plate)*ease(.035, .21, z)*(1.-.67*shaft)
             relief += heel*(.071*sin(3.*a+side*.4)+.04*cos(5.*a-.41))+.119*lobe-.105*webs
             stain = exp(-((z-6.1-side*1.3)/1.13)**2-((y-.7*side)/.32)**2)
@@ -113,11 +122,12 @@ def _shank(bird, parent, side, label, mat):
             mottling = 1.+.078*sin(3.*a+2.7*z)+.073*sin(2.61*index+side)*plate
             mottling += heel*(.21*(cell-.5)+.086*sin(3.*a+side+3.1*z))
             soft = ease(2.12, .12, z+.19*sin(3.*a+side)*heel)
-            pigment, surface = _skin(plate, .61+(tone-.61)*wear, cell, soft, stain, mottling)
+            # Small scales break up the dark seams at the flexing heel.
+            contrast = 1.+(.53*relief_bias-.20)*ease(1.59, 2.61, z)*ease(9., 5., z)
+            pigment, surface = _skin(plate, .61+(tone-.61)*wear*contrast, cell, soft, stain, mottling)
             pigment = pigment.lerp(_FOLD, .37*shaft*trough+.28*valley+.32*webs)
             pigment = pigment.lerp(_SCALE, .52*shaft*tendon)
-            p = .001*Vector((offset+x*(width+relief), y*(depth+relief),
-                             z+skew+advance*plate))
+            p = .001*Vector((offset+x*(width+relief), y*(depth+relief), level+exposed*shift))
             row.append((p, pigment))
             weights.append(ease(.00132, .00318, p.z))
             finish.append(surface)
@@ -159,16 +169,17 @@ def _fringe(bird, pivot, label, side, mat):
         n = Vector((cos(a), sin(a), 0.))
         along = Vector((-sin(a), cos(a), 0.))
         rear = .5*(1.-n.x)
+        outside = .5*(1.+side*n.y)
         # Leave a bare leading edge. Loose strands sweep backwards over
         # the moving hinge instead of forming a ring around the leg.
         if rng.random() > .24+.71*rear:
             continue
         height = _TARSUS-rng.uniform(.00017, .00138)
         root = n*rng.uniform(.00068, .00081)+Vector((-.00008, 0., height))
-        reach = rng.uniform(.00084, .00196)+rear*.00071
-        outward = rng.uniform(.00029, .00089)
+        reach = rng.uniform(.00084, .00196)+rear*.00071+.00036*outside
+        outward = rng.uniform(.00029, .00089)+.00021*outside
         twist = rng.uniform(-.00029, .00029)+.00077*n.y
-        colour = straw.lerp(cream, rng.uniform(.24, .82))
+        colour = straw.lerp(cream, rng.uniform(.08, .51)).lerp(shadow, .16+.25*rear)
         for strand in range(5):
             lean = twist+.00012*(strand-2)+rng.uniform(-.00008, .00008)
             length = reach*rng.uniform(.91, 1.11)
@@ -178,6 +189,7 @@ def _fringe(bird, pivot, label, side, mat):
                 t = j/5.
                 spine = root + n*(t*outward+.00037*sin(pi*t))
                 spine += along*(lean*t+.000065*sin(5.*t+a))
+                spine.x -= (.00017+.00036*outside)*rear*t*t
                 spine.z -= t*length
                 ink = shadow.lerp(colour, ease(0., .65, t))*(.96+.07*sin(a*3.+t))
                 r = width*(1.015-t)**.74
@@ -209,11 +221,14 @@ def _thigh(bird, side, label, mat):
         # among the surrounding breast feathers, breaking up the silhouette.
         reach = rng.uniform(.00052, .00146)
         curl = rng.uniform(-.00024, .00024)
+        # A local hem over the outside of the joint. Bias the existing
+        # tufts whose tips cross the hock, leaving the central keel clear.
+        hem = exp(-((q.co.x+.0076)/.0031)**2-((side*q.co.y-.0098)/.0021)**2)
         for strand in range(rng.randint(4, 7)):
             spread = rng.uniform(-.00029, .00029)
             lift = reach*rng.uniform(.79, 1.22)
             tip = q.co+tip_normal*lift+spread*tangent
-            tip.z -= lift*.36
+            tip.z -= lift*(.36+.54*hem)
             width = rng.uniform(.000021, .000053) if strand else .000127
             tone = ink*rng.uniform(.89, 1.13)
             rows = []
