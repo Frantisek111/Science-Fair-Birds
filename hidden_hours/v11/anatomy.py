@@ -47,7 +47,7 @@ class Shell:
 
 
 def material(name, roughness, *, grain=0., bump=0., coat=0., grain_axes=None,
-             keratin=False):
+             grain_attribute="Rest", keratin=False):
     mat = bpy.data.materials.new(name)
     mat.use_nodes = True
     nodes, links = mat.node_tree.nodes, mat.node_tree.links
@@ -84,7 +84,7 @@ def material(name, roughness, *, grain=0., bump=0., coat=0., grain_axes=None,
         bsdf.inputs["Subsurface Radius"].default_value = (1., .61, .38)
     if grain:
         rest = node("Attribute", -980, 30)
-        rest.attribute_name = "Rest"
+        rest.attribute_name = grain_attribute
         coords = rest.outputs["Vector"]
         if grain_axes is not None:
             rest.location.x -= 235
@@ -150,7 +150,7 @@ def animate(item, field, value, frame):
 
 
 def hook(obj, control, pivot, weights, name):
-    """Rest object and pivot must be in the same parent's coordinates."""
+    """Give the control origin in the mesh's aligned rest coordinates."""
     if len(weights) != len(obj.data.vertices):
         raise ValueError(f"{name} requires one weight per rest vertex")
     group = obj.vertex_groups.new(name=name)
@@ -245,12 +245,16 @@ def _pigment(point, cheek):
     flank = flank.lerp(_VENT, max(ease(-10., -25., x), .94*thigh))
     back = _MANTLE.lerp(_RUMP, max(ease(-15., -29., x), .31*ease(8., 15., u)))
     coat = flank.lerp(back, ease(-1.5, 3., z+jitter+.13*max(0., -x)))
-    # Widen between the legs. Follow the height of the breast up to the
-    # throat, keeping two yellow fields visible to the feeder's short lens.
-    width = 3.04 + 1.96*exp(-((x+8.)/8.1)**2) + 1.31*ease(4., 17., x)
-    width += 7.72*ease(-9.45, .2, z)*ease(8.7, 16.3, x)
+    # The collar ends well above the keel. Let yellow intrude in small
+    # groups along one side, then the other, before the widening at X -8.
+    pinch = ease(-1.6, -7.1, z)
+    band = pinch*ease(0., 8., x)
+    width = 3.04 + 1.96*exp(-((x+8.)/8.1)**2) - .31*band
+    width += 1.31*ease(4., 17., x)*(1.-pinch)
+    width += 7.72*ease(-7.65, .2, z)*ease(8.7, 16.3, x)
     width += .14*sin(.91*x-.37*z)+.09*sin(1.7*z+.3*y)
-    stripe = ease(.5, -.5, u-width)
+    centre = band*(.32*sin(.56*x+.16*z)+.14*sin(1.53*z-.48*x))
+    stripe = ease(.5, -.5, abs(y-centre)+jitter-width)
     tie = stripe*ease(1., -3., z)*ease(-26., -18., x)
     coat = coat.lerp(_BIB, tie)
     hood = ease(-.65, .65, x+.32*z-12.5+jitter)
