@@ -1,11 +1,13 @@
 """Lens and lighting presets. Units in metres apart from the focal length in mm."""
-from math import cos, exp, radians, sin
+from math import cos, exp, radians, sin, sqrt
 from typing import NamedTuple
 
 import bpy
 from mathutils import Vector as V
 
 from .contract import CONTACT, LENS_TIP, OUTDOOR, TAKEOFF
+
+BOUNCE_DROP = .465
 
 
 class Setup(NamedTuple):
@@ -221,8 +223,58 @@ def openings_in(scene):
                 or len(outputs) != 1 or not outputs[0].inputs["Surface"].is_linked):
             raise ValueError(f"Check the daylight falloff on {obj.name}")
         lamps[obj.name] = dict(origin_m=list(obj.location), extent_m=[data.size, data.size_y],
+                               orientation_rad=list(obj.rotation_euler),
                                watts=data.energy, tint=list(data.color))
     return lamps
+
+
+def reflected_openings(scene):
+    """Direct specular sightlines in the lower 35 mm of both clear slides.
+
+    Sample the flat exterior, avoiding the bevel. Reflect a ray from the
+    evaluated lens through each point into the actual lamp's local frame.
+    No refraction, surface roughness, vegetation or other blockers here.
+    """
+    from .cabinet import BIN_EDGES, PANE_X, PANE_BOTTOM
+
+    if scene.get("Study") not in {"garden", "product"}:
+        return {}
+    lens = scene.camera.matrix_world.translation
+    x = PANE_X-.003
+    inner, outer = BIN_EDGES
+    reflected = {}
+    for light in scene.objects:
+        if light.type != 'LIGHT' or not light.data.get("Winter opening"):
+            continue
+        inv = light.matrix_world.inverted()
+        rotate = inv.to_3x3()
+        width, height = light.data.size, light.data.size_y
+        reports = {}
+        for side, sign in (("left", 1), ("right", -1)):
+            samples = []
+            for i in range(13):
+                y = sign*(inner+(outer-inner)*i/12)
+                for j in range(18):
+                    z = PANE_BOTTOM+.001+.002*j
+                    p = V((x, y, z))
+                    ray = p-lens
+                    ray.x = -ray.x
+                    origin, axis = inv@p, rotate@ray
+                    # The front of a Blender area light points down -Z.
+                    if origin.z >= 0. or axis.z <= 1.e-7:
+                        continue
+                    hit = origin-axis*(origin.z/axis.z)
+                    radial = 2.*sqrt((hit.x/width)**2+(hit.y/height)**2)
+                    samples.append((radial, y, z))
+            if samples:
+                nearest, y, z = min(samples)
+                reports[side] = dict(radius=round(nearest, 5),
+                                     panel_yz_m=[round(y, 5), round(z, 5)],
+                                     peak_fraction=round(1.-_smooth(.04, 1., nearest**2), 5),
+                                     inside=sum(r < 1. for r, _, _ in samples))
+        if reports:
+            reflected[light.name] = reports
+    return reflected
 
 
 def _surround(ctx, strength):
@@ -262,7 +314,7 @@ def _mist(ctx, extinction):
     ctx.scene.cycles.volume_bounces = 1
 
 
-def light(ctx, look, mist=.014, bounce=1., openings=1.):
+def light(ctx, look, mist=.014, bounce=1., openings=1., drop=BOUNCE_DROP, low_fill=1.):
     """The winter key must agree with the bright area of the actual HDRI."""
     if ctx.kind in OUTDOOR:
         if ctx.kind == "portrait":
@@ -306,10 +358,10 @@ def light(ctx, look, mist=.014, bounce=1., openings=1.):
     _opening(ctx, "Skylight off snow", (-.53, 0., .07), (-.34, -1.03, .32),
              (2.79, 1.12), 5.8, (.848, .932, 1.))
     if bounce > 0.:
-        # A patch of illuminated snow below the feeder opens the recessed
-        # bins without aiming a rectangular source into their reflection.
+        # At a 314 mm drop, the 35 mm lens saw the opposite patch of
+        # illuminated snow more directly in the bottom left of the slide.
         _opening(ctx, "White return | Below the lip", (.083, 0., .105),
-                 (-.869, .499, -.314), (1.24, .647), 11.6*bounce,
+                 (-.869, .499, -drop), (1.24, .647), 11.6*bounce,
                  (.922, .962, 1.))
     if openings > 0.:
         # Stationary, shared by every outdoor angle. No source on the
@@ -323,3 +375,10 @@ def light(ctx, look, mist=.014, bounce=1., openings=1.):
         _opening(ctx, "Snow return | Open side of the eave", (.003, 0., .049),
                  (.06, -.091, .105), (.103, .066), .165*openings,
                  (.916, .961, 1.))
+        if low_fill > 0.:
+            # A broad reflector outside the other cheek. It sees under
+            # the bill at a grazing angle and skims the near curve of the
+            # rail. Keep the beam independent of the sensing camera.
+            _opening(ctx, "Snow return | Across the rail", (.012, 0., .033),
+                     (.076, .220, .005), (.147, .124), .205*openings*low_fill,
+                     (.927, .966, 1.))

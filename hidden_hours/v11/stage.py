@@ -36,6 +36,10 @@ def arguments():
     parser.add_argument("--light", choices=("day", "sky", "neutral", "rake"), default="day")
     parser.add_argument("--mist", type=float, default=.014, help="Outdoor day scattering per metre")
     parser.add_argument("--bounce", type=float, default=1., help="Outdoor day snow return multiplier")
+    parser.add_argument("--bounce-drop", type=float, default=cinema.BOUNCE_DROP,
+                        help="World drop from aim to lower reflector in metres")
+    parser.add_argument("--low-fill", type=float, default=1.,
+                        help="Multiplier for the fixed, low, lateral outdoor return")
     parser.add_argument("--openings", type=float, default=1.,
                         help="Multiplier for the fixed outdoor branch and eave highlights")
     parser.add_argument("--camera", type=float, nargs=11,
@@ -59,8 +63,11 @@ def arguments():
         parser.error("Check the shutter, noise threshold and exposure")
     if not (0. <= args.mist <= .08 and 0. <= args.bounce <= 4. and 0. <= args.openings <= 4.):
         parser.error("Check the winter mist density, snow return and sky opening strengths")
-    if args.openings != 1. and (args.kind not in OUTDOOR or args.light != "day"):
-        parser.error("Use --openings only for exterior daylight studies")
+    if not (.15 <= args.bounce_drop <= .85 and 0. <= args.low_fill <= 3.):
+        parser.error("Check the drop in metres and the low reflector multiplier")
+    if ((args.openings != 1. or args.low_fill != 1. or args.bounce_drop != cinema.BOUNCE_DROP)
+            and (args.kind not in OUTDOOR or args.light != "day")):
+        parser.error("Use opening and reflector controls only for exterior daylight studies")
     if args.camera and (not all(map(isfinite, args.camera)) or min(args.camera[-2:]) < .1):
         parser.error("Check the physical camera values")
     if args.angle:
@@ -213,7 +220,7 @@ def populate(ctx, a):
     if a.camera:
         v = a.camera
         camera_override = cinema.fixed(v[:3], v[3:6], v[6:9], v[9], v[10])
-    cinema.light(ctx, a.light, a.mist, a.bounce, a.openings)
+    cinema.light(ctx, a.light, a.mist, a.bounce, a.openings, a.bounce_drop, a.low_fill)
     ctx.camera = cinema.camera(ctx, camera_override, a.sharp)
     if a.words:
         from v11 import lettering
@@ -312,8 +319,9 @@ def run():
     if args.kind in OUTDOOR and args.light == "day":
         recipe["mist_per_m"], recipe["bounce_scale"] = args.mist, args.bounce
         recipe["opening_scale"] = args.openings
+        recipe["bounce_drop_m"], recipe["low_fill_scale"] = args.bounce_drop, args.low_fill
         recipe["daylight"] = cinema.openings_in(scene)
-        expected = 1 + int(args.bounce > 0) + 2*int(args.openings > 0)
+        expected = 1 + int(args.bounce > 0) + (2+int(args.low_fill > 0))*int(args.openings > 0)
         if len(recipe["daylight"]) != expected:
             raise ValueError("Check the number of outdoor lights in this comparison")
     if args.camera:
@@ -351,6 +359,8 @@ def run():
     if ("hand_surfaces" in recipe
             and json.loads(scene["Hand surface measurements"]) != recipe["hand_surfaces"]):
         raise RuntimeError("Hand surface measurements changed across save and reopen")
+    if "daylight" in recipe and args.component == "all" and ctx.kind in ("garden", "product"):
+        recipe["window_reflections"] = cinema.reflected_openings(scene)
     if args.words:
         from v11 import lettering
         recipe["lettering"] = lettering.inspect(scene, ctx.pages)
