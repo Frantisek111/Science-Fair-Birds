@@ -97,7 +97,7 @@ class Saddle:
         return V((x, self.side*y, z)), normal
 
 
-def _tufts(bird, fibres, flat, guide, x, z, rng, detail):
+def _tufts(bird, fibres, flat, guide, x, z, rng, detail, *, nape=False):
     # Feather direction follows the nape, the diagonal lower boundary of the
     # olive saddle and finally the blue coverts. All dimensions below are mm.
     edge = smooth(3.42, .05, z-_wrist(x))
@@ -110,13 +110,20 @@ def _tufts(bird, fibres, flat, guide, x, z, rng, detail):
     # Follow the real change in height over the length of one contour.
     strength = rng.uniform(.82, 1.134)
     ridge = smooth(4.6, 11.6, z)
-    run = rng.uniform(1.94, 3.29)+.17*slate+.41*edge
+    if nape:
+        # A long straight chord shortcuts the turn into the side of the
+        # neck. Shorter groups can climb from below the longer feathers.
+        run = rng.uniform(1.43, 2.31)
+    else:
+        run = rng.uniform(1.94, 3.29)+.17*slate+.41*edge
     slope = (guide.station(x-run)[0]-guide.station(x)[0])/run
     stream = sin(1.57*z-.34*x+.44*sin(.62*z+.28*x))
     ripple = cos(2.46*z-.55*x+.83)
     turn = (.019+.092*slate)*(1.-ridge) + .70*ridge*slope
     turn += .061*stream+.026*ripple+edge*(.151-.38*smooth(-4.2, 4.1, x))
     turn += rng.uniform(-.072, .069)
+    if nape:
+        turn = .73*turn-.061+.057*sin(.81*x+1.23*z)
     tone = olive.lerp(steel, slate+.128*(1.-slate)*(1.-.52*ridge))
     hue = tone*(strength+.041*stream+.026*ripple)
     root, n0 = guide.guide(x, z, slate)
@@ -127,6 +134,9 @@ def _tufts(bird, fibres, flat, guide, x, z, rng, detail):
         return
     radius = rng.uniform(.147, .273)
     h = rng.uniform(.149, .284)+.026*stream+.054*edge
+    if nape:
+        radius *= .85
+        h *= .49
     # A smooth overlapping core carries a small fan. Keep the fine margins
     # in order along the vane. The old independent offsets often crossed
     # above a neighbour, casting black seams across the olive shoulder.
@@ -137,7 +147,7 @@ def _tufts(bird, fibres, flat, guide, x, z, rng, detail):
         extra = rng.uniform(.018, .218)-.082*spread**2 if j else -.021
         lift = h*(rng.uniform(.91, 1.32)-.09*spread**2 if j else .83)
         width = rng.uniform(.014, .029) if j else radius*.83
-        a = root-.165*n0+.31*offset
+        a = root-(.242 if nape else .165)*n0+.31*offset
         b = crest+.73*lift*n1+.91*offset
         c = tip+(tip-crest)*extra+lift*n2+offset*(.83+.28*edge)
         points = (a*.001, b*.001, c*.001)
@@ -159,6 +169,23 @@ def _tufts(bird, fibres, flat, guide, x, z, rng, detail):
             seat = min(z, cap)
             reach = max(.16, guide.profile(x, seat)+rise-1.19*slate)
             flat.extend((.001*guide.side*min(y, reach), .001*seat))
+
+
+def _nape(bird, fibres, flat, guide, detailed):
+    """Interleave the short shoulder contours where the long roots thin out."""
+    rng = Random(63803+guide.side)
+    # Work in the same oblique coordinate as Saddle.hood. Stagger the
+    # roots across the 2.67 mm step seen from the side in W08. Ahead
+    # of the old cut-off, each root sits below the hood and its tip
+    # points back into the olive feathers. Keep the old seed intact.
+    courses, rows = (6, 96) if detailed else (4, 50)
+    for i in range(courses):
+        for j in range(rows):
+            z = 2.88+9.92*(j+rng.random())/rows
+            station = 8.06+3.46*(i+rng.random())/courses
+            station += .107*sin(1.69*z+.64*i)+.092*cos(.86*z-.71*i)
+            x = station-.287*z
+            _tufts(bird, fibres, flat, guide, x, z, rng, detailed, nape=True)
 
 
 def _flank_tips(bird, guide, brush, detailed, label):
@@ -225,6 +252,7 @@ def grow(bird, guide, brush, detailed, label):
         top = min(14.21, guide.station(x)[0])
         z = top-rng.uniform(.31, 2.69)
         _tufts(bird, field, flat, guide, x, z, rng, detailed)
+    _nape(bird, field, flat, guide, detailed)
     obj = field.publish(bird, label+" | Mantle over scapula", brush)
     obj.shape_key_add(name="Basis", from_mix=False)
     open_key = obj.shape_key_add(name="Arm clears mantle", from_mix=False)
