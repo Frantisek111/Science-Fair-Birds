@@ -178,6 +178,8 @@ def main():
         parser.add_argument("--"+parameter, required=True, type=Path)
     parser.add_argument("--ids", nargs="+", choices=list(edit.BOARD), default=list(edit.BOARD))
     parser.add_argument("--foley", type=float, default=1., help="Effects gain from 0 to 2")
+    parser.add_argument("--impact-db", type=float, default=0.,
+                        help="Trim the two foot contacts and rail only, -12 to +12 dB")
     parser.add_argument("--master", action="store_true", help="Export full-resolution ProRes HQ")
     parser.add_argument("--grain", type=float, default=finish.GRAIN,
                         help="Luma grain opacity from 0 to .25 for native production images")
@@ -207,7 +209,8 @@ def main():
     with tempfile.TemporaryDirectory(prefix="screen-", dir=dest.parent) as tmp:
         folder = Path(tmp)/"Reel"
         folder.mkdir()
-        sound, mixed = mix.stems(args.music, timeline, scenes, folder, args.foley)
+        sound, mixed = mix.stems(args.music, timeline, scenes, folder, args.foley,
+                                 impact_db=args.impact_db)
         name = "The Hidden Hours" if len(files) == timeline["frames"] else "Approach"
         movie = folder/(name+(".mov" if args.master else ".mp4"))
         print("Encoding", len(files), "pictures", spec, "samples", sound["sample_count"],

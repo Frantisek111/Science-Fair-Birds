@@ -18,6 +18,14 @@ The [earlier launch and contact proof](TIMING.md) lasts **287 frames**, or about
 
 These are original effects made from filtered noise, brief resonances and timed envelopes. The actual song remains at normal speed. The tool decodes the first audio stream to 48 kHz stereo, trims by sample number, leaves headroom and fades only the outer edges of the excerpt. It writes the score, effects and combined mix as separate 24-bit PCM WAV files, all with the same duration. The level control affects only the effects. Use `--foley 0` for a score-only comparison. Do not mix the combined track with either of its stems.
 
+### Adjust the two contacts
+
+Use `--impact-db 6` for a stronger first trial. It increases the two pad strikes and the short bamboo resonance by 6 dB each. The 83.3 ms gap between the feet, their stereo positions, the snow, claw movement and all other sounds stay in place. The original music and the air under the contact keep their former gain. The increase applies to the contact components alone. The total soundtrack will change by less.
+
+On the full MapV2 clock, the affected interval starts at sample frame 1,364,000 and ends immediately before 1,375,920. Check the original and revised **Waterfalls.wav** hashes for equality. Compare the effects and mix as PCM outside this window. AAC can change neighbouring decoded samples. The audit records the trim under `sound.impact_db` and the local half-open interval under `sound.impact_samples`. A shorter edit uses its own in-point.
+
+The default trim of zero reproduces the earlier balance. Keep `--foley` at 1 for this comparison. With camera 05 included and effects enabled, the impact control accepts −12 to +12 dB. If an increase would exceed the original sample ceiling, reduce the trim. Always check true peaks again after encoding. Use the same chosen setting for every export being compared, including the two packed stems in the editable cut.
+
 ## Run on the Windows PC
 
 Use the isolated checkout and the same PowerShell variables as [PROOF.md](PROOF.md). Keep FFmpeg and ffprobe available in this process. Set `$pass` to the actual version with approved private Blender projects and finished frames.
