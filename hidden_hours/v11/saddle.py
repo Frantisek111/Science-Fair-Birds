@@ -83,13 +83,14 @@ class Saddle:
             scale = strength/max(.65, a+b)
             self.bars.append((i, j, length*(1-width), length*(1+width), a*scale, b*scale))
 
-    def _relax(self, held, pull):
+    def _relax(self, held, pull, *, extra_sweeps):
         goal = {i: held[i] + pull*w for i, w in self.mobile.items()}
         points = [goal.get(i, p).copy() for i, p in enumerate(held)]
         # Form the hollow first. Then taper off the pull toward that target
         # so the last few stretched edges can share their load with the palm.
+        # Beyond step 111 only the alternating constraints remain active.
         # Mobility and all of the pinned contact vertices stay unchanged.
-        for step in range(112):
+        for step in range(112 + extra_sweeps):
             attraction = 1 - ease(step, 80, 104)
             for i, weight in self.mobile.items():
                 points[i] = points[i].lerp(goal[i], attraction*(.0006+.045*(1-weight)**2))
@@ -129,7 +130,7 @@ class Saddle:
                 raise ValueError("Check the Studio cage before fitting the first web")
             return [v.co.copy() for v in mesh.vertices]
 
-    def fit(self, name, palm, support):
+    def fit(self, name, palm, support, *, extra_sweeps=0):
         """Store a displacement before skinning, using the posed armature's inverse."""
         key = self.obj.shape_key_add(name=name, from_mix=False)
         smooth = self.obj.modifiers["Final curvature"]
@@ -138,7 +139,7 @@ class Saddle:
             smooth.show_viewport = False
             held = self._cage()
             pull = palm.inverted() @ V((-.001, -.012, -.0035))
-            cupped = self._relax(held, pull if support else .68*pull)
+            cupped = self._relax(held, pull if support else .68*pull, extra_sweeps=extra_sweeps)
             # The three probes include the volume-preserving quaternion blend.
             axes = []
             key.value = 1.
