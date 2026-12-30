@@ -148,6 +148,16 @@ _LAYOUTS = {
     "still": Placement((.694, .244, .922, .555), .087, 3., "RIGHT", -1, "light", False, 2.24),
     "count": Placement((.708, .313, .942, .753), .094, 6., "RIGHT", -1, "semi", True, 2.),
     "away": Placement((.705, .512, .927, .886), .122, -4., "LEFT", 1, "regular", True, 1.92),
+    # Look out past the newly visible eye. Then carry 29.1 through the
+    # reverse, leaving the central band of the clearing for the inscription.
+    "return": Placement((.078, .524, .440, .864), .081, -4., "LEFT", 1, "semi"),
+    "breath": Placement((.113, .656, .467, .905), .113, 5., "RIGHT", -1, "regular"),
+    "settle": Placement((.089, .261, .455, .624), .092, -3., "LEFT", 1, "regular", True),
+    "depart": Placement((.076, .534, .456, .898), .152, 3., "RIGHT", -1, "semi", True),
+    "lift": Placement((.069, .626, .486, .898), .238, -5., "LEFT", 1, "semi"),
+    "echo": Placement((.133, .744, .603, .922), .328, 2., "CENTER", 1, "regular", output=2.24),
+    "bough": Placement((.111, .738, .635, .899), .371, -3., "LEFT", 1, "light", output=2.14),
+    "winter": Placement((.139, .752, .613, .906), .296, 1., "RIGHT", -1, "regular", output=2.20),
 }
 
 
@@ -166,6 +176,8 @@ _SHOTS = {
     "desk": ("keys", "row", "edge"),
     "visits": ("morning", "noon", "afternoon"),
     "dusk": ("departed", "clearing"),
+    "departure": ("return", "breath", "lift", "echo"),
+    "titles": ("echo", "bough", "winter"),
 }
 # The landing phrase carries movement from the retreating wing to the left
 # of the foot without making the distant words sit across the point of grip.
@@ -186,6 +198,9 @@ _MARKS = {
     "visits": {19: ("morning", "noon", "morning"), 20: ("noon", "morning", "afternoon"),
                21: ("afternoon", "morning")},
     "dusk": {22: ("departed", "clearing")},
+    "departure": {26: ("return", "breath"), 27: ("settle", "depart"),
+                  28: ("lift",), 29: ("echo", "bough")},
+    "titles": {29: ("echo", "bough"), 30: ("winter", "echo")},
 }
 
 
@@ -382,6 +397,7 @@ _ENTRIES = {
     "desk": (.009, .004, 4., .54), "feeding": (.012, -.006, 4., .55),
     "lens": (.009, -.007, 5., .51), "record": (.008, -.005, 4., .57),
     "visits": (.012, -.006, 4., .59), "dusk": (.004, -.018, 6., .83),
+    "departure": (.013, -.004, 4., .68), "titles": (.007, -.008, 6., .76),
 }
 
 
@@ -465,6 +481,13 @@ def _animate(collection, page, style, key, setup, frames, scene, kind):
     if not tracked and "Visit cut" in scene:
         from .visits import WINDOWS
         first, end = WINDOWS[scene["Visit cut"]]
+        if start < end and stop > first:
+            start, stop = max(start, first), min(stop, end)
+    if "Last cut" in scene:
+        from .ending import CUT, WINDOWS
+        first, end = WINDOWS[scene["Last cut"]]
+        if start < CUT < stop:
+            style = replace(style, register=CUT-1 if kind == "departure" else CUT)
         if start < end and stop > first:
             start, stop = max(start, first), min(stop, end)
     if not tracked and "Angle" in scene:

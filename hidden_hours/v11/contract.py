@@ -25,9 +25,11 @@ STUDIES = {
     "lens": ("07", 971), "record": ("07", CAPTURE), "capture": ("07", CAPTURE),
     "phone": ("08", 1212), "desk": ("09", 1396),
     "visits": ("10a", 1575), "dusk": ("10f", 1922),
+    "departure": ("12", 2490), "titles": ("12", 2761),
 }
 OUTDOOR = frozenset(STUDIES) - {"phone", "desk"}
-WILDLIFE = frozenset({"portrait", "flight", "feet", "feeding", "lens", "record", "capture", "visits"})
+WILDLIFE = frozenset({"portrait", "flight", "feet", "feeding", "lens", "record",
+                      "capture", "visits", "departure"})
 
 
 @dataclass

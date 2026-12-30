@@ -35,6 +35,8 @@ def arguments():
                         help="Private vocal curves from MapV2, never on a feeder capture")
     parser.add_argument("--tracked-words", action="store_true",
                         help="Use the earlier lens-following motion for a private comparison still")
+    parser.add_argument("--clean-ending", action="store_true",
+                        help="Omit the title, question and credit on an unlettered background study")
     parser.add_argument("--light", choices=("day", "sky", "neutral", "rake"), default="day")
     parser.add_argument("--weather", choices=tuple(cinema.SKIES), default="cloud",
                         help="Outdoor daylight at the measured winter sun direction")
@@ -113,7 +115,7 @@ def arguments():
     allowed = {"all"}
     if args.kind in OUTDOOR:
         allowed.add("land")
-        if args.kind in ("garden", "product", "dusk"):
+        if args.kind in ("garden", "product", "dusk", "titles"):
             allowed.add("product")
         if args.kind in WILDLIFE:
             allowed.update({"bird", "body", "grip"})
@@ -121,6 +123,18 @@ def arguments():
         allowed.update({"desk", "hands"})
     if args.component not in allowed:
         parser.error("Select a component supported by this camera")
+    if args.clean_ending and (args.kind != "titles" or args.words):
+        parser.error("A clean ending is an unlettered titles study only")
+    if args.kind in ("departure", "titles"):
+        from v11.ending import WINDOWS
+        first, stop = WINDOWS[args.kind]
+        isolated = "grip" if args.kind == "departure" else "product"
+        if (not first <= args.frame < stop or args.camera or args.angle or args.sharp
+                or args.take or args.capture is not None
+                or (args.component, args.light) not in (("all", "day"), (isolated, "neutral"),
+                                                      (isolated, "rake"))):
+            parser.error(f"Keep the original {args.kind} lens at pictures {first}–{stop-1} "
+                         f"with daylight, or inspect {isolated} in neutral or rake light")
     if args.kind in ("visits", "dusk"):
         from v11.visits import episode
         try:
@@ -283,6 +297,12 @@ def populate(ctx, a):
         _outside(ctx, a)
         if ctx.kind == "dusk":
             visits.after_visit(ctx)
+    elif ctx.kind in ("departure", "titles"):
+        from v11 import ending, visits
+        ending.configure(ctx, a.clean_ending)
+        _outside(ctx, a)
+        if ctx.kind == "titles":
+            visits.after_visit(ctx)
     elif ctx.kind in OUTDOOR:
         _outside(ctx, a)
     elif a.component == "hands":
@@ -307,6 +327,8 @@ def populate(ctx, a):
     if ctx.kind in ("visits", "dusk") and a.light == "day":
         ctx.garden.sun = visits.sweep(ctx)
     ctx.camera = cinema.camera(ctx, camera_override, a.sharp)
+    if ctx.kind == "titles" and not a.clean_ending:
+        ending.inscription(ctx)
     if a.words:
         from v11 import lettering
         ctx.scene["Word motion"] = "tracked" if a.tracked_words else "scene"
@@ -376,6 +398,16 @@ def source_signatures(kind, component, words):
     return signatures
 
 
+def still_handles(kind, frame):
+    floor = 0
+    if kind == "departure":
+        from v11.ending import WINDOWS
+        # The desk cut hides a new pose. Never interpolate a pi rotation
+        # from the previous indoor frame into the first shutter sample.
+        floor = WINDOWS[kind][0]
+    return max(floor, frame-1), min(2879, frame+1)
+
+
 def run():
     args, root, dest = arguments()
     before = perf_counter()
@@ -383,8 +415,8 @@ def run():
     cards = render.optix()
     mapping = args.home/"Private"/"MapV2"/"edit.json"
     timeline = edit.read(mapping)
-    first, last = max(0, args.frame-1), min(2879, args.frame+1)
-    if args.take or args.kind in ("lens", "record", "visits", "dusk"):
+    first, last = still_handles(args.kind, args.frame)
+    if args.take or args.kind in ("lens", "record", "visits", "dusk", "departure", "titles"):
         from v11.check_bird import CLOCK
         if render.signature(mapping) != CLOCK:
             raise ValueError("Check the verified MapV2 edit")
@@ -474,6 +506,9 @@ def run():
     if ctx.kind in ("visits", "dusk"):
         from v11 import visits
         recipe["visit_survey"] = visits.inspect(scene)
+    if ctx.kind in ("departure", "titles"):
+        from v11 import ending
+        recipe["ending_survey"] = ending.inspect(scene, args.clean_ending)
     if args.kind not in OUTDOOR and args.component in ("all", "desk"):
         from v11 import desk_lens
         recipe["room_return"] = args.room_return if args.light == "day" else None
@@ -484,6 +519,8 @@ def run():
     if args.words:
         from v11 import lettering
         recipe["lettering"] = lettering.inspect(scene, ctx.pages)
+    if ctx.kind == "titles":
+        ending.spacing(recipe)
     if args.take and (scene.get("Landing take") != cut.name
                       or (scene.frame_start, scene.frame_end) != (first, last)
                       or outside_inputs(args.home) != recipe["linked"]):
