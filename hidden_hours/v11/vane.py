@@ -1,0 +1,272 @@
+"""Editable remiges, rectrices and coverts. Dimensions for template construction are mm."""
+from math import cos, pi, sin, sqrt, tau
+from random import Random
+
+import bpy
+from mathutils import Vector as V
+
+from .anatomy import rgb
+from .groom import smooth
+
+
+INK = rgb("272a30")
+SLATE = rgb("505d6b")
+ASH = rgb("808f9b")
+MOSS = rgb("7a8043")
+CHALK = rgb("deded5")
+SILVER = rgb("bfc3c4")
+SHAFT = rgb("685d4c")
+LONG = {"P", "S", "R"}
+
+
+def material():
+    """The two sides have distinct pigments. Barbs share a bent rest coordinate."""
+    mat = bpy.data.materials.new("Parus major | Interlocked pennaceous vane")
+    mat.use_nodes = True
+    tree = mat.node_tree
+    nodes, join = tree.nodes, tree.links.new
+    def node(code, x, y):
+        n = nodes.new("ShaderNode"+code)
+        n.location = x, y
+        return n
+
+    face = node("NewGeometry", -1090, 420)
+    side = node("MixRGB", -638, 370)
+    join(face.outputs["Backfacing"], side.inputs[0])
+    for idx, label in enumerate(("Upper vane", "Lining"), 1):
+        tint = node("Attribute", -855, 425-180*idx)
+        tint.attribute_name = label
+        join(tint.outputs["Color"], side.inputs[idx])
+    rest = node("Attribute", -1040, -180)
+    rest.attribute_name = "Barb field"
+    noise = node("TexNoise", -787, -205)
+    noise.inputs["Scale"].default_value = 1.
+    noise.inputs["Detail"].default_value = 2.
+    noise.inputs["Roughness"].default_value = .58
+    join(rest.outputs["Vector"], noise.inputs["Vector"])
+    tone = node("MixRGB", -337, 364)
+    tone.blend_type = 'MULTIPLY'
+    tone.inputs[0].default_value = .35
+    join(side.outputs[0], tone.inputs[1])
+    join(noise.outputs["Fac"], tone.inputs[2])
+    grain = node("Bump", -336, -105)
+    grain.inputs["Strength"].default_value = .22
+    grain.inputs["Distance"].default_value = .000023
+    join(noise.outputs["Fac"], grain.inputs["Height"])
+    base = nodes["Principled BSDF"]
+    base.location = (-85, 363)
+    base.inputs["Roughness"].default_value = .555
+    base.inputs["Specular IOR Level"].default_value = .26
+    base.inputs["Sheen Weight"].default_value = .046
+    join(tone.outputs[0], base.inputs["Base Color"])
+    join(grain.outputs[0], base.inputs["Normal"])
+    thin = node("BsdfTranslucent", -61, -265)
+    join(tone.outputs[0], thin.inputs["Color"])
+    weight = node("Attribute", 162, 550)
+    weight.attribute_name = "Feather light"
+    mix = node("MixShader", 286, 286)
+    join(weight.outputs["Fac"], mix.inputs[0])
+    join(base.outputs[0], mix.inputs[1])
+    join(thin.outputs[0], mix.inputs[2])
+    nodes["Material Output"].location = (535, 286)
+    join(mix.outputs[0], nodes["Material Output"].inputs["Surface"])
+    return mat
+
+
+def _tone(kind, i, t, u, noise):
+    edge = smooth(.64, .97, abs(u))
+    leading = smooth(-.52, -.95, u)
+    end = smooth(.80+.022*noise, .94, t)
+    # P counts from wrist out. S includes the three stepped tertials.
+    if kind == "P":
+        top = INK.lerp(SLATE, .25*(1.-t)+.19)
+        top = top.lerp(ASH, .72*leading + .07*edge)
+        underside = SLATE.lerp(SILVER, .28+.34*t)
+    elif kind == "S":
+        top = INK.lerp(SLATE, .34+.15*t)
+        if i >= 7:
+            top = top.lerp(CHALK, .79*max(edge, smooth(.926, .985, t)))
+        else:
+            top = top.lerp(ASH, .10*edge+.66*leading)
+        underside = SLATE.lerp(SILVER, .39+.19*t)
+    elif kind == "R":
+        top = INK.lerp(SLATE, .62 if i < 4 else .27)
+        top = top.lerp(ASH, .52*edge)
+        stripe = 0.
+        if i == 6:
+            stripe = .85*smooth(.16, -.32, u)*smooth(.08, .47, t)
+        elif i == 5:
+            stripe = .68*leading*smooth(.64, .85, t)
+        top = top.lerp(CHALK, stripe)
+        underside = SLATE.lerp(CHALK, .31+.62*stripe)
+    elif kind == "Under":
+        top = underside = ASH.lerp(SILVER, .66+.13*noise)
+    elif kind == "Alula":
+        top = INK.lerp(ASH, .19+.68*edge)
+        underside = SLATE
+    elif kind == "Scapular":
+        top = MOSS.lerp(SLATE, .11+.53*t*t+.06*noise)
+        underside = SLATE
+    else:
+        top = SLATE.lerp(ASH, .38-.18*t+.15*edge)
+        if kind == "Greater":
+            # The white bar belongs only to these greater-covert tips.
+            top = top.lerp(CHALK, end*(.867+.047*noise))
+        elif kind == "Lesser":
+            top = top.lerp(MOSS, .17+.12*t)
+        elif kind == "Carpal":
+            top = top.lerp(INK, .53-.23*edge)
+        underside = ASH.lerp(SILVER, .33+.18*end)
+    k = (.84+.15*t+.096*noise)
+    return top*k, underside*(k+.065)
+
+
+class Vane:
+    """A cambered sheet, a raised stem and sparse barbs breaking the outline."""
+
+    def __init__(self, kind, i, side, length, width, seed, detailed=True):
+        self.kind, self.long = kind, kind in LONG
+        self.i, self.side = i, side
+        self.length = length
+        self.width = width
+        self.rng = Random(seed)
+        self.phase = self.rng.random()*tau
+        self.xyz, self.faces, self.dorsal, self.lining = [], [], [], []
+        self.space, self.bleed = [], []
+        self.detailed = detailed
+        self.outer = smooth(2., 9., i) if kind == "P" else 0.
+        self.curve = -.022 - .041*self.outer if kind == "P" else .019*sin(self.phase)
+        self.form()
+        self.stem()
+        self.strays()
+
+    def point(self, x, y, z, t, u, top, under, bleed):
+        self.xyz.append((.001*x, .001*y*self.side, .001*z))
+        self.dorsal.extend((*top, 1.))
+        self.lining.extend((*under, 1.))
+        self.bleed.append(bleed)
+        self.space.extend((self.length*t*11.7, 1.8*abs(u), self.phase))
+        return len(self.xyz)-1
+
+    def face(self, *vertices):
+        self.faces.append(vertices if self.side > 0 else vertices[::-1])
+
+    def sample(self, t, u, cut=0.):
+        """u < 0 is the narrow outer web, u > 0 the sheltered inner web."""
+        kind, outer = self.kind, self.outer
+        asym = .15+.25*outer if kind == "P" else (.18 if kind == "R" else .045)
+        broad = .5*(1.+asym if u > 0. else 1.-asym)
+        blend = smooth(.36, .86, t)
+        neck = 1.-outer*.38*blend*(1. if u <= 0 else .58)
+        shoulder = .068+.932*sqrt(smooth(.03, .31, t))
+        closing = .78-.17*outer if self.long else .64
+        tip = max(.013, sqrt(max(0., 1.-(max(0., t-closing)/(1.-closing))**2)))
+        trim = 1.-cut*smooth(.47, .99, abs(u))
+        spread = self.width*broad*neck*shoulder*tip*trim
+        delta = spread*u
+        # The mesh lines run from the shaft outwards and distally. A barb
+        # leaving the rachis at t reaches the rim further along the vane.
+        x = self.length*t + abs(delta)*(.92+.36*outer)*smooth(1., .77, t)
+        line = self.curve*self.length*t*t*(1.-.49*outer*t*t)
+        y = line+delta
+        z = self.length*(.043*sin(pi*t)-.020*t*t) if self.long else .69*sin(pi*t)
+        z += (.16+.042*outer)*delta*(.2*t+.45*sin(self.phase))
+        z -= self.width*(.082 if self.long else .127)*u*u*tip
+        return x, y, z
+
+    def form(self):
+        cols = (-1., -.965, -.86, -.6, -.24, -.04, 0., .04, .26, .6, .86, .965, 1.)
+        if not self.long:
+            cols = (-1., -.91, -.55, 0., .58, .92, 1.)
+        stations = 34 if self.long else 15
+        values = [(i/stations, 0., 0.) for i in range(stations+1)]
+        if self.long and self.detailed:
+            for k in range(3):
+                t = .38+.24*k+self.rng.uniform(-.041, .04)
+                cut = self.rng.uniform(.072, .209)
+                values.extend(((t-.004, 0., 0.), (t, cut, 1. if k else -1.),
+                               (t+.005, 0., 0.)))
+        width = len(cols)
+        for row, (t, cut, which) in enumerate(sorted(values)):
+            noise = .45*sin(self.phase+17.*t)+.26*sin(56.*t)+.23*cos(self.phase)
+            for column, u in enumerate(cols):
+                xyz = self.sample(t, u, cut if which*u > 0 else 0.)
+                up, down = _tone(self.kind, self.i, t, u, noise)
+                glint = (.078+.087*abs(u)) if self.long else .066
+                j = self.point(*xyz, t, u, up, down, glint)
+                if column and row:
+                    self.face(j-width-1, j-1, j, j-width)
+
+    def stem(self):
+        width = 6
+        stations = 21 if self.long else 10
+        radius = .177 if self.long else .095
+        for row in range(stations+1):
+            t = row/stations
+            x, y, z = self.sample(t, 0.)
+            r = (.085+.915*(1.-t)**1.39)*radius
+            top, _ = _tone(self.kind, self.i, t, 0., -.32)
+            tint = top.lerp(SHAFT, .54*(1.-t)).lerp(INK, .19)
+            for j in range(width):
+                a = tau*j/width
+                tone = tint*(.85+.22*sin(a))
+                k = self.point(x, y+r*cos(a), z+r*(sin(a)+.11), t, 0., tone, tone, .015)
+                if j == width-1 and row:
+                    a0 = k-2*width+1
+                    for column in range(width):
+                        p, q = a0+column, a0+(column+1)%width
+                        self.face(p, q, q+width, p+width)
+
+    def strays(self):
+        # Sparse separated tips, with tiny bright edges inside the darker vane.
+        count = (78 if self.detailed else 27) if self.long else (13 if self.detailed else 5)
+        for k in range(count):
+            sign = 1 if k%2 else -1
+            t = self.rng.uniform(.27, .972)
+            outer = self.rng.random() < .34
+            root = self.rng.uniform(.64, .87) if outer else .15
+            finish = self.rng.uniform(1.015, 1.09) if outer else .95
+            start = len(self.xyz)
+            tint = self.rng.uniform(.76, 1.16)
+            for j in range(4):
+                v = j/3.
+                u = sign*(root+v*(finish-root))
+                x, y, z = self.sample(t, u)
+                w = .013*(1.-.90*v)
+                top, down = _tone(self.kind, self.i, t, u, -.12)
+                for dx in (-w, w):
+                    self.point(x+dx, y, z+.019+.029*v*v, t, u, top*tint, down, .21)
+                if j:
+                    i = start+2*j
+                    face = (i-2, i-1, i+1, i)
+                    self.face(*(face if sign > 0 else face[::-1]))
+
+    def create(self, bird, parent, name, mat):
+        mesh = bpy.data.meshes.new(name)
+        mesh.from_pydata(self.xyz, [], self.faces)
+        mesh.update()
+        mesh.polygons.foreach_set("use_smooth", [True]*len(mesh.polygons))
+        for label, colour in (("Upper vane", self.dorsal), ("Lining", self.lining)):
+            data = mesh.attributes.new(label, "FLOAT_COLOR", "POINT")
+            data.data.foreach_set("color", colour)
+        mesh.attributes.new("Barb field", "FLOAT_VECTOR", "POINT").data.foreach_set(
+            "vector", self.space)
+        mesh.attributes.new("Feather light", "FLOAT", "POINT").data.foreach_set(
+            "value", self.bleed)
+        mesh.materials.append(mat)
+        o = bpy.data.objects.new(name, mesh)
+        bird.collection.objects.link(o)
+        o.parent = parent
+        o.rotation_mode = "QUATERNION"
+        o["Vane length mm"] = self.length
+        if self.long:
+            o.shape_key_add(name="Basis", from_mix=False)
+            key = o.shape_key_add(name="Load at tip", from_mix=False)
+            key.slider_min, key.slider_max = -1., 1.
+            coords = []
+            for x, y, z in self.xyz:
+                t = min(1., max(0., x*1000./self.length))
+                lift = .001*self.length*(.127*t*t*t + .024*t*t)
+                coords.extend((x-lift*.084*t, y, z+lift+.16*y*t))
+            key.data.foreach_set("co", coords)
+        return o
