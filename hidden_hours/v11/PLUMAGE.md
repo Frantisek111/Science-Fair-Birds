@@ -16,6 +16,18 @@ Open **Parus major | Hood and breast**. The second input of **Black feather refl
 
 For a Windows comparison, hold the new 1068 daylight build, shutter, camera, texture limit, low fill and samples fixed. Make a separate control with the gain at 0. Keep the original file unchanged. Check W04's central breast, throat and upper crown windows as well as dark tips immediately beside the yellow line. Compare 411 in both skies for a waxy rim, grey cast or a second bright patch competing with the eye. Check the cream feathers and iris as controls. Record actual memory headroom for the new tangent data. There are 14 UV corners and seven scalar values per affected tuft, 140 extra bytes before dependency graph and render copies. Each comparison remains pending until photographed.
 
+### Eyelid margin
+
+The [W06 open eye](review/bird-w06-open.jpg) resolves the ends of the short dark feathers above the upper fold and the white ones below the eye. A group of coarse flat cuts is especially visible below the back of the orbit. [The brow](groom.py) now uses a buried root a quarter of the midrib's reference width, finer exposed filaments and unequal runs toward the margin. The eye opening stays protected. The shorter overlapping tips directly on the upper lid are part of [the face](face.py). Inspect both layers at 392, 393, 394 and in the paired open view at 411. Use the actual 148 mm portrait for the final judgment. The 165 mm views expose faults on purpose.
+
+### Over the base of the tail
+
+[Back411](review/bird-w06-back411.jpg) and [Back719](review/bird-w06-back719.jpg) show the long shafts emerging from a sharp seam and a triangle of background beside the far wing. The [Cornell feather glossary](https://academy.allaboutbirds.org/bird-academys-a-to-z-glossary-of-bird-terms/) describes the short contour feathers over the base of the tail. Compare the transition from the olive back to the blue-grey rump in [the reference photographs](refs/FEATHERS.md) and the upper tail description in [A handbook to the birds of Great Britain](https://upload.wikimedia.org/wikipedia/commons/2/21/A_handbook_to_the_birds_of_Great_Britain_%28IA_handbookbirdsgr1shar%29.pdf#page=186).
+
+[The new layer](coverts.py) has three overlapping rows of swept contour feathers and separate barbs. Their roots stay inside the rump. Their free tips bend with the pygostyle. All the intermediate vertices take a fraction of that rotation by distance from the thorax. Row counts and lengths are fitted to the character. Edit **Rump | Tail coverts** and **Rump | Exposed barbs** under the body. Preserve the **Tail bend** group on both. Never move these into the moving fan hierarchy as that would double their rotation.
+
+For the [matched Windows views](VIEWS.md), look at the old 411 opening near (870, 370), then inspect the same corner at 719 near (720, 310). Follow the pale lower flank and grey coverts through 574 and 701. Check that the wing tips lie above the rump and that individual tail edges remain visible. The [numerical checks](CLEARANCE.md) still compare the 38 long wing feathers and twelve long tail shafts. They do not measure contact between loose contour tips. A clean side view alone cannot establish closure.
+
 ## Wing and tail
 
 The authored landmark tables in [wing.py](wing.py) use millimetres. They are converted to metres for geometry and scene transforms. The 16.65 mm shoulder segment, 19.42 mm forearm and 15.88 mm hand are working rig dimensions. They are not measurements of a skeleton. The three controls on each side form an editable chain. At each pose the forearm and hand reverse a little later than the shoulder. The forearm turns the inner group, the hand carries the primaries and the small leading feathers lift during braking.
