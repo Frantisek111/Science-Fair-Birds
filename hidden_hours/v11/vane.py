@@ -20,6 +20,15 @@ LONG = {"P", "S", "R"}
 LINING = {"Under", "Axillary", "Palm lining"}
 
 
+def wrist_turn(index, station):
+    """Additional millimetres over P01, measured at the barb's shaft origin."""
+    # The first primary sits on the hand. Its camber rises under the two
+    # outer ends of the bar as the wrist turns. Keep their short roots
+    # buried in the forearm and let the rachis lead the whole web round.
+    peak = 1.12 if index == 1 else .44 if index == 2 else 0.
+    return peak*smooth(.42, .925, station)
+
+
 def material():
     """The two sides have distinct pigments. Barbs share a bent rest coordinate."""
     mat = bpy.data.materials.new("Parus major | Interlocked pennaceous vane")
@@ -388,17 +397,20 @@ class Vane:
             points = []
             intervals = {"Greater": 8, "Median": 10, "Lesser": 13}.get(self.kind)
             outer = smooth(.79, .13, (self.i-1)/intervals) if intervals else None
-            for x, y, z in self.xyz:
+            for idx, (x, y, z) in enumerate(self.xyz):
                 t = min(1., max(0., x*1000./self.length))
                 bend = smooth(0., .31, t)*(.86+.14*sin(pi*t))
                 height = lift*bend
                 if outer is not None:
-                    # The 19.76 mm station of Greater 02 crossed the convex
-                    # S02 web at both edges. Climb with the underlying fan
+                    # Near local X 19.76 mm two edges of Greater 02 crossed
+                    # S02 and S03 respectively. Climb with the underlying fan
                     # over a common physical distance across all three rows.
                     # Rachis, web and fringe use the same local coordinates.
                     rim = min(1., (2000.*y/self.width)**2)
                     height += smooth(2.42, 19.65, 1000.*x)*(.96+.62*outer+.185*rim)
+                    if self.kind == "Greater" and self.i <= 2:
+                        station = self.space[3*idx]/(self.length*11.7)
+                        height += wrist_turn(self.i, station)
                 points.append((x, y, z+.001*height))
         mesh.from_pydata(points, [], self.faces)
         mesh.update()

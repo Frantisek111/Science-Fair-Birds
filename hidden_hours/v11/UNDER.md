@@ -15,7 +15,7 @@ $studyArgs = @('--background','--factory-startup','--disable-autoexec',
 
 Check the process exit and memory guard. Require the registered 394 pixel centres and 20 of 140 greater covert hits before comparison. The script checks the full [Bird07Trace/Check574/trace.json digest](FLIGHT-W07.md#read-only-receipt). That record binds the W07 camera receipt, both projects, edit and Under PNG. Its source is the historical build at `0efcdb3`.
 
-For W08 first complete the ordinary [Bird08 Pose574 and Check574](VIEWS.md#compare-a-fresh-w08-study) on the same checkout including this script. Keep the checkout unchanged through measurement. The normal build receipt must pass the current source check. The same 36 mm gate, 100 mm inspection camera, f/19, sharp 1600 × 670 image, neutral isolated rig and frame must survive reopening. The grid is recalculated in both modes and checked against any stored first faces.
+The [W08 control](BIRD-W08.md) ran on `c133a73`. Its original commands below describe a completed run. Keep Bird08 and Under08 intact. For a new W09 or later comparison first complete the ordinary [Pose574 and Check574](VIEWS.md#compare-a-fresh-w08-study) on one checkout including this script, replacing the study number throughout. Keep the checkout unchanged through measurement. The normal build receipt must pass the current source check. The same 36 mm gate, 100 mm inspection camera, f/19, sharp 1600 × 670 image, neutral isolated rig and frame must survive reopening. The grid is recalculated in both modes and checked against any stored first faces.
 
 ```powershell
 & $blender @studyArgs --study W08 --out Tests/Under08
@@ -45,3 +45,20 @@ The [finite section routine](check_clearance.py) works in batches of at most 1,0
 `overlaps` lists only pairs returned by the triangle trees. Review external core crossings first. `same_face` counts segments on a photographed short-feather polygon with the partner behind on a sampled ray. `closest_external` measures distance from a sampled point to the nearest such pair's external core segment. Compare its witness with the section endpoints, especially for Greater 02 against S 02 and S 03. A crossing elsewhere on that face can be invisible at the sampled centre.
 
 Each section gives both shaft ranges, part names and its longest segment. The tip class begins when the short feather reaches 75% along its shaft. The 31% and 75% boundaries are review aids. Segment length measures the shared line. Penetration depth remains unknown. Compare both [flight cameras](PLUMAGE.md#covering-the-open-wrist) before accepting a correction. The study leaves other feathers and between-frame motion open.
+
+## Measure the turn over the first primary
+
+The W08 rig reduced broad crossings from 28 pairs to three. None of the 140 sliver probes still sees the wrong side of a greater covert. However the first primary crosses both outermost greater shafts and the near second web. The far outer rim also touches P02. [The next trial](PLUMAGE.md#turning-the-outer-bar-over-the-hand) changes the two deployed coverts.
+
+For the first new study use **Tests/Bird09/Pose574** and **Tests/Bird09/Check574** with `--trace` on the views command. The new comparison still reads the original W07 trace. It also checks the build, camera and the current 394 probe results. Use the same Windows arguments defined above.
+
+```powershell
+& $blender @studyArgs --study W09 --out Tests/Under09
+if ($LASTEXITCODE) {throw 'Inspect the W09 wing measurement'}
+```
+
+W09 and later reports add eight entries under `wrist`. Compare the first two greater coverts with the first two primaries on each side, even if the sheets no longer intersect. Each sample starts from a vertex or a triangle centre at or beyond 60% along the short shaft. Include the web, rolled rim and rachis. Leave loose strips to the original triangle search. At each sample cast from 8 mm above to 8 mm below along the actual local Z axis of the short feather transformed into thorax space. Measure the first primary surface on that line.
+
+* Positive `gap_mm` places the short feather above the primary. A value inside ±0.002 mm counts as grazing. A more negative gap counts as below. The minimum records the station, position, primary face and amount of the trial rise at that point. The amount takes account of the fold key and interpolates the three vertex displacements at a triangle centre.
+* A miss can be an edge or a separation outside the sampled range. A null minimum means no comparable surfaces were hit. Always report the hit count with the minimum. The directional gap is local to a moving axis. A single number cannot establish the clearance of the rest of the web.
+* Read the eight entries alongside the original 304 pairs and the sliver sightings. Preserve counts and endpoints for any surviving crossings, including shaft, rim or loose barbs. Inspect the band on the opposite wing, any dark slit at the half-fold and the complete wrist through motion before acceptance.
