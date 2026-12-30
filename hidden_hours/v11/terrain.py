@@ -1,4 +1,6 @@
 """A continuous snow surface with photogrammetric relief and exposed borders."""
+from array import array
+from bisect import bisect_right
 from math import cos, exp, floor, pi, sin, sqrt, tau
 from random import Random
 from types import SimpleNamespace
@@ -17,6 +19,34 @@ FRESH_REPEAT_M = 2.
 THAW_REPEAT_M = 2.
 
 
+def _windrows(g):
+    """Ribbon centres, headings and half lengths of wind-trapped winter debris."""
+    # At feeder height the lower edges of the 35 and 64 mm studies
+    # mostly see beyond the near lawn. Carry the margin onto both banks.
+    rng = Random(8783)
+    for x, y, angle, reach in (
+            (3.91, 2.71, .4, 1.18), (5.96, 3.62, -.54, 2.09),
+            (7.36, 5.85, .62, 1.42), (8.03, 3.15, -.71, 1.47),
+            (10.89, 5.53, -.13, 2.38), (13.71, 4.61, 1.49, 1.87),
+            (7.32, .91, -.32, 1.84), (10.85, .21, .53, 1.52),
+            (8.39, -1.32, -.25, 1.44), (12.21, -1.78, .29, 1.97),
+            (6.85, -3.69, .76, 1.93), (9.13, -4.11, -.41, 2.24),
+            (11.57, -5.97, -.28, 1.54), (13.54, -3.23, .95, 1.31),
+            (-4.94, -2.72, .64, 1.97), (-6.77, -1.37, .98, 1.41),
+            (-5.85, 2.67, .72, 1.54), (-8.31, 5.14, -.63, 2.37),
+            (-1.38, 6.56, .47, 1.71), (2.12, 4.68, -.84, 1.13)):
+        run = Vector((cos(angle), sin(angle), 0.))
+        phase = rng.random()*tau
+        bed = []
+        for _ in range(rng.randint(6, 11)):
+            u = rng.uniform(-1., 1.)
+            bow = .24*sin(4*u+phase)+rng.gauss(0., .17)
+            p = Vector((x, y, 0.))+run*(reach*u)+UP.cross(run)*bow
+            p.z = g.plant_height(p.x, p.y)
+            bed.append(p)
+        yield run, bed
+
+
 def _falloff(x, y):
     return exp(-(x*x+y*y))
 
@@ -30,6 +60,13 @@ def _edge(x, y):
                _falloff((x-SUPPORT[0])/.27, (y-SUPPORT[1])/.26))
     wind = .46 + .12*cos(1.9*x+.81*y) + .11*sin(4.17*y-2.23*x)
     patch = max(exp(-track*track), .92*exp(-slope*slope))
+    radial = x*x+y*y
+    if 24. < radial < 330.:
+        # Exposed straw breaks through in dashes between cleaner drifts.
+        fold = sin(1.59*y+.86*x+.45*cos(2.4*x))
+        ragged = .31*cos(3.13*x-.72*y)+.18*sin(2.1*y+4.23*x)
+        fade = min(1., (radial-24.)/32., (330.-radial)/117.)
+        patch = max(patch, .82*fade*max(0., fold+ragged-.11))
     return min(.7, wind*patch + .63*shelter)
 
 
@@ -79,6 +116,11 @@ def _grade(x, y, fresh, thaw):
     bank += .15*exp(-((x-5.77-.54*cos(1.05*y))/.82)**2)*(.73+.27*cos(2.94*y))
     rolls = .032*sin(1.6*x+.6*y) + .068*sin(.85*y-.55*x) + .023*cos(2.14*y)
     crust = .006*cos(6*x-4.4*y) + .003*sin(9.3*x+12.1*y) - .024*edge
+    # Confine the new fluting to the banks. Preserve the existing grade
+    # at the launch willow, product support and settling rail fragments.
+    if distance > 24.:
+        fold = .025*sin(2.74*y+1.61*x+.91*cos(2.03*x))*exp(-((run-9.)/5.38)**2)
+        crust += min(1., (distance-24.)/32.)*(fold-.014*edge)
     return GROUND + (1-exp(-distance/.24))*(bank + rolls + crust + relief)
 
 
@@ -173,6 +215,20 @@ def _surface(g, group, fresh, thaw):
     obj = grid.emit(group, "Snow  •  Track below the hedge", _ground_material(fresh, thaw))
     attr = obj.data.attributes.new("Thaw", 'FLOAT', 'POINT')
     attr.data.foreach_set("value", np.asarray(thawed, dtype=np.float32))
+    # At woodland distances the surface has 83 cm cells. Interpolate
+    # between their actual corners instead of growing a tree on a ripple
+    # which was never sampled by the mesh. Keep only the Z values.
+    z = array("f", (p[2] for p in grid.verts))
+
+    def plant_height(x, y):
+        i = min(n-2, max(0, bisect_right(coords, x)-1))
+        j = min(n-2, max(0, bisect_right(coords, y)-1))
+        s = (x-coords[i])/(coords[i+1]-coords[i])
+        t = (y-coords[j])/(coords[j+1]-coords[j])
+        a = n*j+i
+        return (1-t)*((1-s)*z[a]+s*z[a+1]) + t*((1-s)*z[a+n]+s*z[a+n+1])
+
+    g.plant_height = plant_height
     return obj
 
 
@@ -222,7 +278,7 @@ def _bank(g, group):
             theta = rng.uniform(-.72, .83)
             p = base + (axis*(.81*sin(theta))-UP.cross(axis)*(.62*cos(theta)))*r
             cushions.oval(p, (.17*r, .21*r, .16*r), sides=9, rings=3, rough=.27)
-    for i in range(44):
+    for i in range(20):
         cx = rng.uniform(-6., 7.)
         cy = 2.34+.56*sin(.81*cx)+rng.uniform(-.3, .3)
         if i % 3 == 0:
@@ -237,6 +293,21 @@ def _bank(g, group):
             else:
                 r = rng.uniform(.002, .014)
                 chips.oval(p, (r, .66*r, .48*r), sides=7, rings=3, rough=.26)
+    for run, bed in g.windrows:
+        # The same rows catch the standing blades in forest.py. Larger
+        # fragments collect around some tussocks and leave others clean.
+        for centre in bed:
+            if rng.random() < .47:
+                continue
+            for _ in range(rng.randint(2, 6)):
+                p = centre + run*rng.gauss(0., .17) + UP.cross(run)*rng.gauss(0., .093)
+                p.z = g.plant_height(p.x, p.y)
+                if rng.random() < .68:
+                    _leaf(leaves, veins, p-UP*.009, rng.uniform(.051, .133),
+                          rng.gauss(-.28, .96), rng.uniform(.07, .53))
+                else:
+                    r = rng.uniform(.006, .021)
+                    chips.oval(p, (r, r*.52, r*.39), sides=7, rings=3, rough=.41)
     for batch, name, mat in ((rocks, "Half-buried stones", stone), (snow, "Wind pockets", g.snow),
                              (chips, "Gravel in the thaw", grit), (leaves, "Curled leaves", ochre),
                              (veins, "Veins", g.scar), (cushions, "Shale moss", moss)):
@@ -253,4 +324,5 @@ def build(g):
     ice.inputs["IOR"].default_value = 1.31
     g.ice = ice.mat
     g.terrain = _surface(g, group, fresh, thaw)
+    g.windrows = list(_windrows(g))
     _bank(g, group)
