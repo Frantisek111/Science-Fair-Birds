@@ -108,3 +108,24 @@ if ($LASTEXITCODE) {throw 'Inspect the near light'}
 Each control produces `Bearing.png` and a receipt describing both skies. It leaves the original study and all source files untouched. Do the same at garden 100, portrait 411, grasp 683 and capture 1068. Compare each exposure with the original from that build. Check the original and new sun vectors, rotation, contrast on the snow, reflections inside the glazing, iris and bill shadows. Keep the trial shots separate from paired lettering and the clean sensor capture.
 
 When a direction is convincing across the cut, pass the same `--sun-bearing` to **stage.py** on all the selected builds. The saved project then carries the rotated sky and matching sun. Develop those builds with no bearing override. Check the numbered PNG against its isolated comparison before adopting it. The take receipts include the actual direction and rotation, so mixing skies in the landing proof fails validation.
+
+## Can light reach the throat through the tray?
+
+In the [W04 feeder view](GARDEN-W04.md#feeder-camera-at-1068) the lateral lamp increased the far yellow median from 50 to 89, yet the centre below the bill stayed at 1 on an eight-bit display scale. The [real birds](refs/BREAST.md) have a deep black collar with directional glints and a narrower band down the chest. The sloping surface under the head faces the wire deck. Light from a higher opening can miss this part of the neck.
+
+The proposed soft return is an off-axis studio bounce representing the snow below the feeder. Its world centre in millimetres is (234, −125, −171). A 214 × 136 mm ellipse clears the support and sits below the tray. Its central ray passes through Z 4 mm at X 46.13, Y −17.77 mm and over X 32 mm at Z 17.16 mm, above the 11 mm lip. The actual wires and seeds can block individual rays. The patch stays in one place through all camera and body movements. It is independent of the product and has no flash or animation.
+
+Use the [Windows process and memory checks](STAGE.md) with a fresh `--kind capture --frame 1068 --light day --weather veil --component all --width 1920 --samples 20 --build-only` and the selected winter bearing. Leave the new lamp off in this build. With the same `$common` array as above, replace `ArcBuild` with that capture build, then develop in separate empty Tests folders.
+
+```powershell
+& $blender @common --out "$study/Original" --compare-agx
+if ($LASTEXITCODE) {throw 'Inspect the original view'}
+& $blender @common --out "$study/Soft" --tray-return 0.6 --compare-agx
+if ($LASTEXITCODE) {throw 'Inspect the soft return'}
+& $blender @common --out "$study/Strong" --tray-return 1.5 --compare-agx
+if ($LASTEXITCODE) {throw 'Inspect the stronger return'}
+```
+
+In **develop.py**, a positive strength up to 2 adds exactly one light to the reopened unlettered exterior in memory. A value of 1 corresponds to 0.36 W. Compare `Tray.png` against the numbered original. Use the same contrast on each side and repeat the comparison with the two `AgX.png` prints. The saved assembly remains untouched. The receipt includes the new light, the original set and both object counts. Trial pictures cannot become the phone source.
+
+Measure the W04 windows over the throat, bib, cheek, catchlight, snow and lip again. Read the actual filaments. Reject a grey throat, a second eye dot, a glaring lower edge or a change that lights only the yellow. Compare a promising setting on the product windows at 243, leg and claw shadows at 683, and the light under each wing at 574. An extra lamp may be visible on a window or generate an unwanted second shadow. If it helps across these views, use `--tray-return` in **stage.py** with the selected strength and develop without adjustments. The strength defaults to zero. A numbered capture for the app must come from the rebuilt scene.
