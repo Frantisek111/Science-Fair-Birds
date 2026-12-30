@@ -115,6 +115,8 @@ def _right(rig, state):
     root = Quaternion(normal, -.18) @ _frame(direction, normal)
     press = r.pressure
     gather = .46*r.approach + .44*(1 - normal.z) + .21*press
+    phone = ease(1 - normal.z, .02, .32)
+    release = r.approach*(1-press)
     rotations = {}
     for d in rig.digits:
         if d.name == "Index":
@@ -128,16 +130,21 @@ def _right(rig, state):
                        + q1 @ (d.joints[2] - d.joints[1]) + pad.terminal @ pad.offset(press))
             wrist = V(r.pad) - root @ contact
         elif d.name == "Thumb":
+            # W01 put the free distal thumb through the palm rest during Enter.
+            # Raise it from the saddle. On the tilted phone open the thumb
+            # farther round the near edge, away from the supporting thumbnail.
+            arc = ((-.74 - .30*phone, .038 - .075*phone),
+                   (-.46 - .40*phone, .196 + .038*gather - .095*phone),
+                   (-.10 - .50*phone, .31 - .09*phone))
             rotations[d.name] = tuple(_turn(d, i, _ray(yaw, bend), V((-.90, .22, .45)))
-                                      for i, (yaw, bend) in enumerate((
-                                          (-.74, .11), (-.46, .22 + .08*gather), (-.1, .34))))
+                                      for i, (yaw, bend) in enumerate(arc))
         else:
             j = {"Middle": 0, "Ring": 1, "Little": 2}[d.name]
-            spread = .047 + .075*j
+            spread = .047 + (.075 + .033*release)*j
             rotations[d.name] = _free(d, (
-                (spread, -.33 + .047*j - .07*gather),
-                (spread, .47 + .09*j + .22*gather),
-                (spread*.5, .99 + .075*j + .31*gather)))
+                (spread, -.33 + .047*j - .07*gather + .056*phone - .032*j*release),
+                (spread, .47 + .09*j + .22*gather + .095*phone - .072*release),
+                (spread*.5, .99 + .075*j + .31*gather + .105*phone - .125*release)))
     return wrist, root, rotations, {"Index": press}
 
 
@@ -162,21 +169,32 @@ def _chain(digit, delta, pole, last):
 def _left(rig, state):
     grip = state.left
     case = Euler(state.phone.rotation, 'XYZ').to_quaternion()
-    yaw = Quaternion(Z, .16)
+    yaw = Quaternion(Z, .16 + .12*grip.support)
     root = case @ yaw
     wrist = V(grip.wrist)
     targets = {"Thumb": grip.thumb, "Index": grip.index, "Middle": grip.middle}
     pressure = {"Thumb": grip.pinch, "Index": grip.pinch, "Middle": ease(grip.support, .81, 1.)}
-    poles = {"Thumb": V((.90, -.22, .39)), "Index": V((-.20, .79, .84)),
-             "Middle": V((-1., -.24, .39))}
+    # Lead the index bend out round the case, with space below for the
+    # supporting middle finger. Keep the two bend planes distinct.
+    poles = {"Thumb": V((.90, -.22, .39)),
+             "Index": yaw.inverted() @ V((-.77, .14, .59)),
+             "Middle": yaw.inverted() @ V((-1., .18, .33))}
     rotations, constraints = {}, []
     for d in rig.digits:
         if d.name not in targets:
             little = d.name == "Little"
-            fold = grip.support*.27
-            rotations[d.name] = _free(d, (
+            open_pose = _free(d, (
                 (-.96 if not little else -1.02, -.12 + .04*little),
-                (-.81, .39 + fold), (-.18, 1.06 + .10*little + fold)))
+                (-.81, .39), (-.18, 1.06 + .10*little)))
+            # Only fold underneath once the lifted case clears the desk.
+            # The shorter little finger trails the ring finger on the outside.
+            axes = (((-.65, -.53, -.55), (-.12, -.34, -.93), (.73, .09, -.68)) if little
+                    else ((-.47, -.125, -.875), (.46, -.11, -.88), (.94, .21, -.26)))
+            curl = ease(grip.support, .18 + .10*little, .98)
+            back = (V((-.38, .52, .55)), V((-.86, .35, -.28)), -Z)
+            turns = [_turn(d, i, yaw.inverted() @ V(axis), yaw.inverted() @ back[i])
+                     for i, axis in enumerate(axes)]
+            rotations[d.name] = tuple(a.slerp(b, curl) for a, b in zip(open_pose, turns))
             continue
         pad = rig.pads[d.name]
         tip = pad.terminal
