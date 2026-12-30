@@ -146,7 +146,7 @@ def _check_camera(scene, study):
                   stop=dof.aperture_fstop, focus=dof.focus_distance)
     r, settings = scene.render, study["settings"]
     if ("Landing take" in scene or scene.frame_current != frame
-            or (scene.frame_start, scene.frame_end) != (max(0, frame-1), min(2879, frame+1))
+            or (scene.frame_start, scene.frame_end) != stage.still_handles(study["kind"], frame)
             or optics != study["camera"] or type(study["sharp"]) is not bool
             or dof.use_dof == study["sharp"]
             or r.fps != FPS or r.fps_base != 1 or r.use_motion_blur != bool(study["shutter"])
@@ -159,13 +159,17 @@ def _check_camera(scene, study):
         raise ValueError("Check the original still, shutter, camera and Cycles settings")
 
 
-def _label(obj, indoor):
-    """The only other native type comes from product, devices and displays."""
+def _label(obj, indoor, titles):
+    """Keep installed lettering, device graphics and the known private inscription."""
     if not obj.parent or not obj.active_material or obj.active_material.name.startswith("Voice |"):
         return False
     if indoor:
         return ((obj.name.startswith(("Phone | ", "Notebook | ")) and "ink_mm" in obj)
                 or (obj.name.startswith("Ink | ") and obj.data.name.startswith("Legend | ")))
+    if titles:
+        from v11 import ending
+        if ending.valid_line(obj):
+            return True
     return (obj.name == "Scorched wordmark" and obj.data.name == "Installed cover lettering"
             and obj.data.body == "BIRDFY")
 
@@ -187,6 +191,7 @@ def _isolate(scene, ctx, pages):
             or len(voice.objects) != len(expected) or len(expected) != len(pages)):
         raise ValueError("Expected only the original cue objects, including both handles")
     indoor = ctx.kind in ("phone", "desk")
+    titles = ctx.kind == "titles" and scene["Study"] == "titles" and scene.get("Inscription")
     fonts, disclosures = set(), set()
     for obj in bpy.data.objects:
         if obj.name in expected:
@@ -200,7 +205,7 @@ def _isolate(scene, ctx, pages):
             raise ValueError("Unexpected vocal object outside the collection")
         elif obj.type == 'FONT':
             if (obj.data.name.startswith("Voice |") or obj.data.animation_data
-                    or not _label(obj, indoor) or obj.name not in scene.objects):
+                    or not _label(obj, indoor, titles) or obj.name not in scene.objects):
                 raise ValueError("Unrecognised lettering outside the vocal collection")
             if obj.data.body == "Demonstration data" and not obj.hide_render and obj.visible_camera:
                 disclosures.add(obj.name)
