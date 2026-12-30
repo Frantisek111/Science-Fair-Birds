@@ -318,22 +318,38 @@ def _tray_comparison(scene, study, scale):
         study["window_reflections"] = cinema.reflected_openings(scene)
 
 
-def _agx_print(scene, dest, settings, original):
-    """Print the same denoised linear result through AgX without the contrast look."""
+def _agx_print(scene, dest, settings, original, *, delta=None):
+    """Vary the display look or exposure on the same linear result, never both."""
     image = bpy.data.images["Render Result"]
     view = scene.view_settings
-    look = view.look
-    path = dest/"AgX.png"
-    if image.type != "RENDER_RESULT" or view.view_transform != "AgX" or path.exists():
+    look, ev = view.look, view.exposure
+    names = {None: "AgX.png", -.5: "Minus05.png", -1.: "Minus10.png"}
+    path = dest/names[delta]
+    if (image.type != "RENDER_RESULT" or view.view_transform != "AgX" or path.exists()
+            or look != "AgX - Medium High Contrast" or view.gamma != 1.):
         raise ValueError("Need the original AgX result and a fresh reference path")
     try:
-        view.look = "None"
+        if delta is None:
+            view.look = "None"
+            if view.look != "None" or view.exposure != ev:
+                raise ValueError("Only remove the extra contrast")
+            comparison = dict(name=path.name, look=view.look)
+        else:
+            view.exposure = ev+delta
+            if view.look != look or not isclose(view.exposure, ev+delta, abs_tol=1.e-6):
+                raise ValueError("Only lower the photographic exposure")
+            comparison = dict(name=path.name, look=look, delta=delta, exposure=view.exposure)
         image.save_render(filepath=str(path), scene=scene)
     finally:
         view.look = look
-    if not render.complete(path, settings) or render.signature(path) == original:
+        view.exposure = ev
+    if (not render.complete(path, settings) or view.look != look or view.exposure != ev
+            or view.view_transform != "AgX" or view.gamma != 1.):
+        raise ValueError("Check the AgX result and restored colour settings")
+    comparison["picture"] = render.signature(path)
+    if comparison["picture"] == original:
         raise ValueError("Check the two appearance prints")
-    return dict(name=path.name, look="None", picture=render.signature(path))
+    return comparison
 
 
 def run():
@@ -344,6 +360,8 @@ def run():
     parser.add_argument("--clean-of", type=Path, help="Matching private lettered Tests folder")
     parser.add_argument("--compare-agx", action="store_true",
                         help="Also print the same daylight result without added contrast")
+    parser.add_argument("--bracket", action="store_true",
+                        help="Also print this daylight result half a stop and one stop lower")
     control = parser.add_mutually_exclusive_group()
     control.add_argument("--plain-barbs", action="store_true",
                          help="Suppress only the extra directional return on dark contour tips")
@@ -376,11 +394,13 @@ def run():
     scene = _scene(study, blend)
     relight = args.sun_bearing is not None
     tray = args.tray_return is not None
-    if args.compare_agx or args.plain_barbs or relight or tray:
+    if args.compare_agx or args.bracket or args.plain_barbs or relight or tray:
         if (lettered or not src.is_relative_to(root/"Tests")
                 or not dest.is_relative_to(root/"Tests") or "winter_sky" not in study):
             parser.error("Use unlettered outdoor Tests for the daylight comparison")
         _day_comparison(scene, study, args.plain_barbs)
+        if args.bracket and study["exposure"] < -7.:
+            parser.error("Keep both darker exposures within the study range")
     if tray:
         _tray_comparison(scene, study, args.tray_return)
     if relight:
@@ -444,6 +464,13 @@ def run():
     if args.compare_agx:
         record["contrast"] = dict(look=scene.view_settings.look,
                                   other=_agx_print(scene, dest, study["settings"], record["picture"]))
+    if args.bracket:
+        prints = [_agx_print(scene, dest, study["settings"], record["picture"], delta=delta)
+                  for delta in (-.5, -1.)]
+        if prints[0]["picture"] == prints[1]["picture"] or render.signature(photo) != record["picture"]:
+            raise ValueError("Check both darker prints and the unaltered primary")
+        _check_camera(scene, study)
+        record["bracket"] = prints
     with (dest/"study.json").open("x", encoding="utf-8") as file:
         json.dump(record, file, indent=2, allow_nan=False)
     print("Verified", photo.name, "in", elapsed, "seconds", flush=True)

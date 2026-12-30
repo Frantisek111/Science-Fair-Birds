@@ -96,6 +96,21 @@ if ($LASTEXITCODE) {throw 'Inspect the feather comparison'}
 
 Keep the original project signature, lens, shutter, map limit and sky identical across both receipts. Compare the W04 breast, throat and upper crown windows. A brighter entire bird with no change in visible texture warrants another lighting or material pass. Retain the numbered 001068.png with its original receipt for the indoor display. The alternatives have no role in the delivery edit until a look has been selected and rebuilt in the source.
 
+### Lower exposures of the same view
+
+The tree trunks in [W06 Day](review/garden-w06-day.jpg) give the feeder a clear outline. In [IceDay](review/garden-w06-iceday.jpg) the farther hill brightens and the smaller trunks merge. Compare the lit clearing with [the Stanley Lake Creek photograph](https://commons.wikimedia.org/wiki/File:Stanley_Lake_Creek_in_winter_with_sunrays_streaking_through_forest_-_Flickr_-_Knowles_Gallery.jpg). Look at the light across the snow, the difference between adjacent tree planes and the shadow on the closest trunk.
+
+On Windows, add `--bracket` to an unlettered exterior daylight **develop.py** run with both folders under Tests. Use a fresh project for any changes to the light or air. This example uses the standard V11 private paths.
+
+```powershell
+& $blender --background --factory-startup --disable-autoexec --python-exit-code 1 -t 3 --python $dev -- --home $homeFilm --input Tests/Garden07/DayBuild --out Tests/Garden07/Day2048 --maps 2048 --bracket
+if ($LASTEXITCODE) {throw 'Inspect the photograph and the exposure controls'}
+```
+
+Keep the original PNG and both additional RGB16 files. **Minus05.png** lowers exposure by half a stop and **Minus10.png** by a full stop. An original at −0.36 EV gives −0.86 and −1.36 EV. All three share the same linear result, lens and AgX Medium High Contrast look. The optional **AgX.png** comparison changes only the look at the original exposure. Neither comparison samples the scene again. Read the actual settings and signatures in `study.json` under `bracket`. Check the image dimensions, that the samples over the snow fall in the intended order, and that no halo or clipping has appeared. Compare linear shadow detail visually through the display transform. The file hashes alone cannot tell whether an exposure worked.
+
+Follow the direction of the light across the grain, check the edge of the lid against the snow and look at the eye, cheek and throat. A darker print can preserve a bright bank while losing the bird. If the light falls in the wrong place, change its path through the scene. When a combination works, rebuild with the chosen `stage.py --exposure` so the value lives in the editable project. The darker controls never replace a numbered frame.
+
 ## Casting light across the feeder
 
 The left bank in [W04 SunDay](review/garden-w04-sunday.jpg) was already close to white while the cabinet remained in shade. Compare the board and its rail with the [installed Birdfy](https://cdn.shopify.com/s/files/1/0782/9346/7416/files/Feeder_Bamboo5.6_480x480.jpg?v=1697612277) and the layered edge of the snow with [Luke's low morning sun](https://commons.wikimedia.org/wiki/File:Sun_rays_on_the_snow_in_the_morning.jpg). Look for a narrow edge on the lid, relief on the rail and a falloff across the bamboo. Preserve the seed colours, detail in the white cheek and separation between the toes.
