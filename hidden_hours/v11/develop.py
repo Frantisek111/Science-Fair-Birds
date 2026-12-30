@@ -53,6 +53,7 @@ def _scene(study, blend):
     f = study["frame"]
     if (scene.get("MapV2") != study["clock"] or scene.get("Picture") != f
             or scene.get("Study") != study["kind"] or scene.get("Component") != study["component"]
+            or scene.get("Angle") != study.get("angle")
             or len(scene.objects) != study["objects"] or stage.validate(scene, f) != study["maps"]):
         raise ValueError("Saved objects, camera, maps or scene identity changed")
     size = study["settings"]
@@ -94,6 +95,8 @@ def run():
         parser.error("Choose a fresh output outside the prepared project")
     start = perf_counter()
     study, blend = _project(home, src)
+    if "take" in study:
+        parser.error("Develop an ordinary still here. Use expose.py for a reviewed landing take.")
     scene = _scene(study, blend)
     limit(scene, args.maps)
     study["devices"] = render.optix()
