@@ -127,7 +127,7 @@ class Fibres:
         self.polish = array('f') if directional else None
 
     def tuft(self, base, mid, end, normal, tangent, width, colour, rough, weight, tint,
-             *, gloss=0.):
+             *, gloss=0., root_width=1.):
         # A low ridged section takes a narrow glint. Its two sides meet
         # along a curved spine. Root and tip weights follow different rings.
         v = len(self.weights)
@@ -135,7 +135,8 @@ class Fibres:
         curve = normal*(width*.31)
         w0 = tangent*(-width)
         w1 = w0*.61
-        self.xyz.extend((*(base-w0), *(base+curve), *(base+w0),
+        w0 *= root_width
+        self.xyz.extend((*(base-w0), *(base+curve*root_width), *(base+w0),
                          *(mid-w1), *(mid+curve*.72), *(mid+w1), *end))
         self.weights.extend((weight[0],)*3+(weight[1],)*3+(weight[2],))
         r, g, b = colour
@@ -293,10 +294,13 @@ def _brow(patch, out, close):
 
         for i in range(620 if close else 270):
             a = rng.random()*tau
-            gap = rng.uniform(.00007, .00031) + .00008*sin(a*8.)
+            # Alternate the overlap at the lid margin. The upper tips lie
+            # back, and those under the eye flow outward into the cheek.
+            crown = smooth(-.45, .56, sin(a))
+            gap = rng.uniform(.000048, .000265) + .000054*sin(a*8.+.43*sign)
             gap = max(.000045, gap)
-            start = gap+rng.uniform(.00037, .0011)
-            delta = (.165*sin(a+.45)+.083*sin(a*3.)) + rng.uniform(-.09, .09)
+            start = gap+rng.uniform(.00047, .00122)
+            delta = .23*sin(a+.45)+.093*sin(a*3.)+rng.uniform(-.115, .112)
             root, n0, color = find(a-delta, start)
             mid, n, dye = find(a-delta*.53, .5*(gap+start))
             tip, n1, _ = find(a, gap)
@@ -304,20 +308,25 @@ def _brow(patch, out, close):
             tangent = along.cross(n).normalized()
             if tangent.length_squared < .9:
                 continue
-            reach = rng.uniform(.00011, .00032)
+            reach = rng.uniform(.000084, .000254)
             lifted = mid+reach*n
-            end = tip+.77*reach*n1
+            end = tip+(.69+.16*crown)*reach*n1
             if not _orbit_clear((lifted, end), eye, .000038):
                 continue
             plume = color.lerp(dye, .61)*rng.uniform(.77, 1.15)
             for k in range(4 if close else 2):
-                side = tangent*rng.uniform(-.000092, .000092)
-                q = end + .91*side
+                side = tangent*rng.uniform(-.000107, .000107)
+                q = end + .89*side - along*rng.uniform(0., .000104)
                 if not _orbit_clear((q,), eye, .000029):
                     continue
-                out.tuft(root-.000074*n0+.35*side, lifted+side, q, n, tangent,
-                         rng.uniform(.000018, .000044), plume, .48, (1., 1., 1.),
-                         rng.uniform(.89, 1.12))
+                # The W06 macro exposed short, square-cut footings. Embed
+                # a narrower quill, keep the body of the filament visible
+                # and rake only its final segment toward its neighbours.
+                base = root-.000129*n0+.23*side
+                out.tuft(base, lifted+side, q, n, tangent,
+                         rng.uniform(.000010, .000029), plume, .48,
+                         tuple(patch.b.weight(p) for p in (base, lifted, q)),
+                         rng.uniform(.89, 1.12), root_width=.25)
 
 
 def grow(ctx):
