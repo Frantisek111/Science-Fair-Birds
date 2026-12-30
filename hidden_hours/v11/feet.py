@@ -1,5 +1,6 @@
 """A plantar cushion, hock and four independently rolling digits per foot."""
 from math import atan2, cos, exp, hypot, pi, sin, tau
+from random import Random
 
 from mathutils import Euler, Vector
 
@@ -20,9 +21,10 @@ _PAD = (
     (.214, 1.18, 1.58, .052), (.68, 1.75, 2.01, .10),
     (1.19, 1.8, 2.13, .15), (1.7, 1.51, 1.94, .09),
     (2.18, 1.15, 1.48, -.08), (2.94, .988, 1.12, -.046),
-    (4.38, .90, .95, 0.), (9.5, .82, .873, 0.),
-    (14.2, .894, .917, -.04), (17.9, 1.09, 1.06, -.06),
-    (19.16, 1.29, 1.19, -.105), (19.72, 1.18, 1.02, -.08),
+    (4.38, .824, .86, -.039), (7.5, .732, .742, -.073),
+    (10.4, .715, .701, -.042), (14.2, .765, .79, .017),
+    (16.88, .884, .915, -.026), (18.41, 1.077, 1.015, -.088),
+    (19.16, 1.203, 1.112, -.105), (19.72, 1.14, 1.011, -.08),
 )
 
 
@@ -42,11 +44,13 @@ def _shank(bird, parent, side, label, mat):
     heights.extend(2.4+(19.72-2.4)*i/204. for i in range(205))
     for z in heights:
         width, depth, offset = _section(_PAD, z)
+        shaft = ease(2.94, 4.38, z)*ease(19.66, 17.76, z)
         row = []
         for j in range(48):
             a = tau*j/48.
             x, y = cos(a), sin(a)
             cycle = .80*z+.22*sin(.68*z+.7*side)+.18*side
+            cycle += shaft*(.275*y*side+.093*sin(1.37*z-1.6*y))
             plate = ease(-.23, .62, x)*ease(1.46, 2.8, z)
             stain = exp(-((z-6.1-side*1.3)/1.13)**2-((y-.7*side)/.32)**2)
             stain += .6*exp(-((z-13.25+side*.63)/.72)**2-((x-.51)/.32)**2)
@@ -54,6 +58,12 @@ def _shank(bird, parent, side, label, mat):
             # Smaller, irregular lateral reticulation and compressed flexor folds.
             pattern = sin(8.*a+sin(z*2.7))*sin(z*8.6+.43*sin(5.*a))
             relief += .000021*(1.-plate)*pattern*ease(.08, .68, z)
+            # A fine pair of posterior ridges and a darker trough. The
+            # oblique anterior shields never continue as hoops on the back.
+            tendon = exp(-((x+.84)/.132)**2)
+            relief += .000044*shaft*tendon
+            pigment = pigment.lerp(_FOLD, .32*shaft*ease(-.94, -.998, x))
+            pigment = pigment.lerp(_SCALE, .43*shaft*tendon)
             pigment *= .94+.055*pattern+.044*sin(z*1.97+3.*a)
             pigment = pigment.lerp(_SOLE, .83*ease(2.56, .11, z))
             p = Vector((offset*.001+x*(width*.001+relief),
@@ -71,7 +81,7 @@ def _shank(bird, parent, side, label, mat):
 def _cuff(bird, parent, label, mat):
     """Overlap the hock and disappear under the feathered thigh."""
     shell, rows = Shell(), []
-    low, high = rgb("7e7c78"), rgb("c0bba0")
+    low, high = rgb("938f82"), rgb("d3cbaa")
     for i in range(23):
         t, row = i/22., []
         for j in range(44):
@@ -84,6 +94,39 @@ def _cuff(bird, parent, label, mat):
         rows.append(row)
     shell.strip(rows, caps=True)
     return bird.mesh(label+" | Tibial cuff", shell, mat, parent)
+
+
+def _fringe(bird, pivot, label, side, mat):
+    """Short loose down at the feather line, in the unscaled tarsal frame."""
+    rng, shell = Random(55642+side), Shell()
+    shadow, straw, cream = rgb("827d6c"), rgb("d0c493"), rgb("e7e5d6")
+    for i in range(84):
+        a = tau*(i+rng.random())/84.
+        n = Vector((cos(a), sin(a), 0.))
+        along = Vector((-sin(a), cos(a), 0.))
+        rear = .5*(1.-n.x)
+        # Bury the fan roots inside the fully weighted end of the shank.
+        root = n*rng.uniform(.00073, .00091)+Vector((-.00008, 0., _TARSUS-.00025))
+        reach = rng.uniform(.00205, .00399)+rear*.00081
+        outward = rng.uniform(.00031, .00121)
+        twist = rng.uniform(-.00051, .00051)
+        colour = straw.lerp(cream, rng.uniform(.33, .93))
+        for strand in range(5):
+            lean = twist+.00012*(strand-2)+rng.uniform(-.00008, .00008)
+            length = reach*rng.uniform(.91, 1.11)
+            width = rng.uniform(.000017, .000041)*(.95 if strand else 1.65)
+            rows = []
+            for j in range(6):
+                t = j/5.
+                spine = root + n*(t*outward+.00037*sin(pi*t))
+                spine += along*(lean*t+.000065*sin(5.*t+a))
+                spine.z -= t*length
+                ink = shadow.lerp(colour, ease(0., .65, t))*(.96+.07*sin(a*3.+t))
+                r = width*(1.015-t)**.74
+                rows.append([(spine+r*(cos(b)*along+sin(b)*n), ink)
+                             for b in (0., tau/3., 2.*tau/3.)])
+            shell.strip(rows)
+    return bird.mesh(label+" | Hock fringe", shell, mat, pivot)
 
 
 # Digit I opposes II–IV. Signed lateral positions are relative to the outside
@@ -178,6 +221,7 @@ class Legs:
         for side, label, parent in zip((-1, 1), ("Near", "Far"), bird.feet):
             pad, pivot = _shank(bird, parent, side, label, skin)
             cover = _cuff(bird, parent, label, cuff)
+            _fringe(bird, pivot, label, side, cuff)
             digits = [_digit(bird, parent, side, j, label, skin, horn) for j in range(4)]
             bird.contact_surfaces.append((pad, *(obj for obj, _ in digits)))
             self.controls.append((parent, side, pivot, cover, [keys for _, keys in digits]))
