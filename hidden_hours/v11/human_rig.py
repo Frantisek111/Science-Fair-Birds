@@ -1,7 +1,7 @@
 """Fit the inspected Studio hand in a wrist frame, with an editable native armature."""
 from contextlib import contextmanager
 from dataclasses import dataclass
-from math import exp, pi, sin
+from math import cos, exp, pi, sin
 
 import bpy
 from mathutils import Matrix, Vector as V
@@ -253,16 +253,23 @@ def _anatomy(rig):
         branch = p.x - rig.sign*(.43*p.y - .019) + .002*sin(155*p.y + rig.sign)
         vein += .62*exp(-(branch/.0018)**2)*ease(p.y, .009, .032)
         vein *= dorsal*ease(p.y, -.04, 0.)*(1 - ease(p.y, .035, .068))
-        delta = normal*(.00125*tendon + .00028*vein + .00215*knuckle*dorsal
-                        + .00063*joint*(2*dorsal - 1))
+        delta = normal*(.00078*tendon + .00024*vein + .0023*knuckle*dorsal
+                        + .00081*joint*(2*dorsal - 1))
         pad = ease(phase, 2.3, 2.78) * (1 - ease(normal.dot(digit.up), -.32, .23))
         nail_axis = digit.axes[-1].cross(digit.up).normalized()
         whorl = (((p-center).dot(nail_axis) + rig.sign*.00073)**2
                  + ((phase - 2.69)*digit.lengths[2]*.74)**2)**.5
         # Shorter creases on the dorsal surface. Offset their centres and
         # curve the ends across each digit without repeating a stamped line.
-        phase += (.024 + .012*sin(index*2.7 + rig.sign))*sin(lateral*220 + index)
-        fold *= 1 - .38*dorsal
+        phase += (.034 + .013*sin(index*2.7 + rig.sign))*sin(lateral*240 + index)
+        fold *= (1 - .16*dorsal)*(.85 + .15*cos(lateral*455 + phase*5.7))
+        # A short oblique furrow inside the opposing thumb. Keep it
+        # separate from both the long palm lines and the fingertip folds.
+        web = (p-rig.webs["Thumb/Index"]).length
+        if web < .024 and phase < 1.65:
+            rise = p.y-.060
+            phase = (rig.sign*p.x-.041-.54*rise+13*rise*rise)/.043
+            fold = (.69 - .34*dorsal)*(1 - ease(web, .009, .024))
         if abs(p.y) < .02:
             phase = (p.y + .0013*sin(92*p.x + rig.sign))/.012
             fold = (1 - ease(abs(p.y), .009, .020))*(.62 - .42*dorsal)
@@ -272,7 +279,7 @@ def _anatomy(rig):
             phase = (p.y + .010*sin(1.7*u) - .043 - .004*u*u)/(.021 - .003*u)
             fold = .52*ease(p.y, .025, .038)*(1 - ease(p.y, .061, .071))
             fold *= 1 - ease(abs(u), .63, 1.)
-        warmth = .19*joint + .25*knuckle*dorsal + .14*pad
+        warmth = .24*joint + .27*knuckle*dorsal + .14*pad
         palm = (1 - dorsal)*ease(p.y, -.02, .014)
         color = (.416 + .064*palm + .055*warmth - .085*vein,
                  .202 + .034*palm - .134*warmth - .014*vein,
@@ -306,6 +313,94 @@ def evaluated(obj):
         yield mesh
     finally:
         final.to_mesh_clear()
+
+
+def _cup_surface(data, rest, held, mobility, pull):
+    """Cup the posed skin while sharing tension along connected edges."""
+    links = []
+    for edge in data.edges:
+        i, j = edge.vertices
+        a, b = mobility.get(i, 0.), mobility.get(j, 0.)
+        if a + b > 0.:
+            rate = .74 / max(.7, a + b)
+            links.append((i, j, (rest[i]-rest[j]).length, a*rate, b*rate))
+
+    goal = {i: held[i] + pull*w for i, w in mobility.items()}
+    points = [goal.get(i, p).copy() for i, p in enumerate(held)]
+    # Avoid a tight pinch at the border of the moving patch. The weak
+    # attraction to the cupped pose leaves room for the web to unfold.
+    for _ in range(32):
+        for i, target in goal.items():
+            points[i] = points[i].lerp(target, .018)
+        for i, j, length, a, b in links:
+            across = points[j] - points[i]
+            d = across.length
+            if d > 1e-8 and not .83*length <= d <= 1.16*length:
+                change = across*((d - min(1.16*length, max(.83*length, d)))/d)
+                points[i] += change*a
+                points[j] -= change*b
+    return points
+
+
+def fit_web(rig, palm):
+    """Fit the loaded first web once, then store a native pre-armature corrective."""
+    obj = rig.body
+    rest = [v.co.copy() for v in obj.data.vertices]
+    anchor = rig.webs["Thumb/Index"]
+    mobility = {}
+    for v in obj.data.vertices:
+        radius = (v.co-anchor).length
+        if radius >= .041:
+            continue
+        weights = {obj.vertex_groups[g.group].name: g.weight for g in v.groups}
+        # Diffusion leaves traces of the distal weights well inside the
+        # palm. Taper before the first substantial tip influence and keep
+        # all calibrated pad vertices pinned.
+        distal = sum(w for name, w in weights.items() if name.endswith(" 3"))
+        second = sum(w for name, w in weights.items() if name.endswith(" 2"))
+        move = (1 - ease(radius, .009, .041))*(1 - ease(second, .25, .79))
+        move *= 1 - ease(distal, .003, .075)
+        move *= ease(v.co.x, .013, .028)*(1 - ease(v.co.y, .083, .102))
+        if move > 0.:
+            mobility[v.index] = move
+
+    if not mobility:
+        raise ValueError("Missing mobile skin around the left thumb saddle")
+    key = obj.shape_key_add(name="First web cup", from_mix=False)
+    key.value = 0.
+    smooth = obj.modifiers["Final curvature"]
+    enabled = smooth.show_viewport
+
+    def cage():
+        obj.data.shape_keys.update_tag()
+        with evaluated(obj) as mesh:
+            if len(mesh.vertices) != len(rest):
+                raise ValueError("Check the Studio cage before fitting the first web")
+            return [v.co.copy() for v in mesh.vertices]
+
+    try:
+        # Shape keys run before skinning. Measure each local basis in the
+        # actual volume-preserving armature with three 1 mm displacements.
+        smooth.show_viewport = False
+        held = cage()
+        pull = palm.inverted() @ V((-.001, -.012, -.0035))
+        cupped = _cup_surface(obj.data, rest, held, mobility, pull)
+        axes = []
+        key.value = 1.
+        for step in (V((.001, 0, 0)), V((0, .001, 0)), V((0, 0, .001))):
+            for i in mobility:
+                key.data[i].co = rest[i] + step
+            axes.append(cage())
+        for i in mobility:
+            basis = Matrix(tuple((p[i]-held[i])*1000 for p in axes)).transposed()
+            if not .95 < basis.determinant() < 1.05:
+                raise ValueError(f"Check the held first web deformation at vertex {i}")
+            delta = basis.inverted() @ (cupped[i]-held[i])
+            key.data[i].co = rest[i] + delta
+    finally:
+        key.value = 0.
+        smooth.show_viewport = enabled
+    return key
 
 
 class Hand:

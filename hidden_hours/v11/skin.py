@@ -211,18 +211,23 @@ def complexion(side, group):
     flecks = m("SUBTRACT", s.noise(rest, 414), .665, -7)
     flecks = m("MULTIPLY", m("MAXIMUM", flecks, 0., -6), 1.32, -5)
     tone = s.mix(tone, (.19, .067, .031, 1.), flecks, -3)
-    # Break the secondary fold into faint, uneven lengths around the joint.
-    warp = m("MULTIPLY", m("SUBTRACT", dry, .5, -7), .071, -6)
+    # Break the flanking creases into short uneven lengths. Keep the
+    # principal crease slightly broader so it survives the room framing.
+    warp = m("MULTIPLY", m("SUBTRACT", dry, .5, -7), .052, -6)
     wave = m("MULTIPLY", m("ADD", phase, warp, -5), pi, -4)
     spacing = m("ADD", .085, m("MULTIPLY", mottling, .29, -7), -6)
     lines = []
-    for angle, exponent in ((wave, 135.), (m("ADD", wave, spacing, -4), 272.)):
+    branch = m("MULTIPLY", spacing, 1.48, -5)
+    for angle, exponent in ((wave, 89.), (m("ADD", wave, spacing, -4), 214.),
+                            (m("SUBTRACT", wave, branch, -4), 280.)):
         base = m("ABSOLUTE", m("COSINE", angle, None, -4), None, -3)
         lines.append(m("POWER", base, exponent, -3))
-    echo = m("MAXIMUM", 0., m("SUBTRACT", dry, .23, -5), -4)
+    echo = m("MAXIMUM", 0., m("SUBTRACT", dry, .13, -5), -4)
+    broken = m("MAXIMUM", 0., m("SUBTRACT", mottling, .23, -5), -4)
     folds = m("ADD", lines[0], m("MULTIPLY", lines[1], echo, -3), -3)
+    folds = m("ADD", folds, m("MULTIPLY", lines[2], broken, -3), -3)
     folds = m("MULTIPLY", folds, fold_mask, -2)
-    tone = s.mix(tone, (.195, .064, .044, 1.), m("MULTIPLY", folds, .43, -2), -2)
+    tone = s.mix(tone, (.195, .064, .044, 1.), m("MULTIPLY", folds, .52, -2), -2)
     ridges = m("SINE", m("MULTIPLY", whorl, tau/.00048, -6), None, -5)
     # Keep the linked photograph visible through a lighter layer of fine
     # noise. Taper fingerprint strength at the pad boundary, never its pitch.
@@ -232,7 +237,7 @@ def complexion(side, group):
     ridges = m("MULTIPLY", ridges, s.attr("Ridge influence", "Fac"), -4)
     relief = m("ADD", relief, m("MULTIPLY", ridges, .095, -4), -3)
     micro = s.bump(relief, .000085, .62, -2)
-    normal = s.bump(m("SUBTRACT", 1., folds, -2), .00028, .68, -1, micro)
+    normal = s.bump(m("SUBTRACT", 1., folds, -2), .00034, .71, -1, micro)
     pressure = s.node("Value", -4)
     pressure.label = "Pad compression"
     pressure.outputs[0].default_value = 0.
@@ -262,25 +267,29 @@ def finishes(ctx):
     nail.feed(nail.bsdf, "Coat Roughness", .37)
     nail.feed(nail.bsdf, "Subsurface Scale", .00038)
     nail.feed(nail.bsdf, "Subsurface Weight", .23)
-    edge = _Surface("Observer | Thin free edge", (.49, .30, .244), .43)
-    fold = _Surface("Observer | Cuticle", (.401, .175, .129), .54)
+    edge = _Surface("Observer | Thin free edge", (.568, .392, .328), .47)
+    fold = _Surface("Observer | Cuticle", (.37, .152, .113), .56)
 
     wool = _Surface("Observer | Moss grey merino", (.064, .084, .073), .83)
     m = wool.math
     yarn = wool.attr("Yarn metres")
     u, v, wear = wool.components(yarn)
-    warp = m("MULTIPLY", u, tau/.0016, -8)
-    weft = m("MULTIPLY", v, tau/.0013, -8)
-    loops = m("COSINE", m("ADD", weft, m("COSINE", warp, None, -7), -6), None, -5)
-    rib = m("COSINE", warp, None, -7)
-    nap = wool.noise(yarn, 3300)
-    yarn_top = m("ADD", m("MULTIPLY", rib, .38, -6), m("MULTIPLY", loops, .22, -4), -3)
-    height = m("ADD", yarn_top, m("MULTIPLY", nap, .36, -4), -2)
-    wool.feed(wool.bsdf, "Normal", wool.bump(height, .00017, .54, -1))
-    dye = m("ADD", m("MULTIPLY", nap, .76, -4), wear, -3)
+    # Two columns of paired loops per 4 mm rib. Do not feed the wear mask
+    # into the yarn coordinates, which would stretch the nap over the welt.
+    warp = m("MULTIPLY", u, tau/.002, -8)
+    weft = m("MULTIPLY", v, tau/.00165, -8)
+    arc = m("MULTIPLY", m("COSINE", weft, None, -7), 1.12, -6)
+    thread = m("COSINE", m("ADD", warp, arc, -6), None, -5)
+    return_leg = m("COSINE", m("SUBTRACT", warp, arc, -6), None, -5)
+    loops = m("MAXIMUM", thread, return_leg, -4)
+    nap = wool.noise(wool.uv(u, v, -8), 2700, -7)
+    height = m("ADD", m("MULTIPLY", loops, .37, -4), m("MULTIPLY", nap, .32, -4), -3)
+    wool.feed(wool.bsdf, "Normal", wool.bump(height, .00024, .69, -1))
+    dye = m("ADD", m("MULTIPLY", nap, .64, -4), wear, -3)
+    dye = m("ADD", dye, m("MULTIPLY", loops, .19, -3), -2)
     wool.feed(wool.bsdf, "Base Color", wool.mix((.029, .042, .039, 1.),
                                                (.114, .14, .118, 1.), dye, -1))
-    wool.feed(wool.bsdf, "Sheen Weight", .31)
+    wool.feed(wool.bsdf, "Sheen Weight", .43)
     wool.feed(wool.bsdf, "Sheen Roughness", .81)
     return SimpleNamespace(nail=nail.mat, edge=edge.mat, cuticle=fold.mat, wool=wool.mat,
                            detail=detail)
@@ -299,14 +308,18 @@ def sleeve(rig, material):
     """Turned cuff, ribbing and loose cloth beyond it, bound to the forearm."""
     count = 192 if rig.hero else 96
     phase = .93 if rig.left else -.34
-    rows = [(.034, .0245, .017, .0), (.020, .025, .0175, .0),
-            (.016, .0275, .020, .09), (.0165, .031, .024, .17),
-            (.018, .032, .025, .19), (.0205, .0315, .0248, .10)]
+    # Return the underside into the sleeve and roll over the lip on a
+    # semicircle. The edge remains rounded from either side of the wrist.
+    rows = [(.034, .0245, .017, .0), (.022, .0245, .0175, .0)]
+    for i in range(9):
+        a = pi*i/8
+        rows.append((.019 - .0035*sin(a), .028 - .0035*cos(a),
+                     .021 - .0035*cos(a), .14*sin(a/2)**2))
     for i in range(13):
         t = i/12
         rows.append((.022 + .038*t, .031 + .002*t, .024 + .002*t, .04*(1 - t)))
-    rows += [(.061, .034, .027, .08), (.062, .033, .026, .06),
-             (.063, .033, .026, .0)]
+    rows += [(.061, .034, .027, .08), (.062, .034, .027, .09),
+             (.063, .0327, .0257, .0)]
     # Integrate the fold angle along the yarn so crests have real depth
     # without stretching the stitch interval across the slope.
     length, extra = .063, 0.
@@ -326,16 +339,22 @@ def sleeve(rig, material):
         for j in range(count):
             a = tau*j/count
             welt = s < .063
-            rib = .00043*cos(48*a + sin(46*s + phase)) if welt else 0.
+            inner = max(0., -sin(a))**2
+            rib = .00061*cos(48*a + sin(59*s + phase) + .21*sin(7*a)) if welt else 0.
             furrow = .00055*cos(7*a + sin(70*s + phase)) + .00033*cos(12*a - 65*s - phase)
             # Cloth bunches on the inner wrist. The two sleeves twist in
             # different directions beyond the turned edge.
             twist = sin(2*a + 18*s*rig.sign + phase)
-            fold = rib + furrow*(.48 if welt else 1.8)
-            fold += (.00045 if welt else .0016)*twist
+            fold = rib + furrow*(.76 if welt else 1.8)
+            fold += (.00078 if welt else .0016)*twist
+            # Short folds gather on the flexor side of the cuff and die
+            # into the sleeve. The axial ripple follows the entire return.
+            bunch = inner*exp(-((s-.058)/.031)**2)
+            fold += .0022*bunch*sin(222*s + 3*a + phase)
+            lip = .0025*sin(2*a + phase) + .0013*cos(5*a + rig.sign)
             axis = rig.forearm * (s / -rig.forearm.y)
-            point = axis + V(((width + fold)*cos(a), .0018*cos(3*a + phase) + .0013*rig.sign
-                              + .0016*twist,
+            point = axis + V(((width + fold)*cos(a), lip*exp(-((s-.018)/.037)**2)
+                              + .0018*cos(3*a + phase) + .0013*rig.sign + .0016*twist,
                               (height + fold)*sin(a)))
             verts.append(point)
             if i:
@@ -369,18 +388,24 @@ def nails(rig, materials, surface):
             raise ValueError(f"{rig.side} {digit.name} nail bed is outside the skin")
         half = (.723, .705, .718, .693, .678)[index] * sum(radii)/2
         shift = (radii[1] - radii[0])/2
-        length = (.892, .914, .905, .896, .878)[index] + .006*rig.sign
+        length = (.884, .905, .901, .887, .871)[index] + .006*rig.sign
         skew = (.018, -.009, .012, -.014, .022)[index]*rig.sign
+        margin = (.00077, .00070, .00066, .00061, .00053)[index]
         pts, faces, coords, zones, tones = [], [], [], [], []
-        steps = 16
-        rows = (0., .028, .055, .074, .11, .23, .42, .62, .78, .88, .941, .976, 1.)
+        steps = 24
+        # The last three rows span a measured free margin. Let the very
+        # end run back into the pad instead of projecting a dark shelf.
+        rows = (0., .027, .050, .079, .13, .25, .46, .65, .81, .94, 1.)
+        rows += (1.42, 1.82, 2.)
         for i, t in enumerate(rows):
             for j in range(steps + 1):
                 u = 2*j/steps - 1
-                base = .344 + .115*u*u + skew*u
-                tip = length - .061*u*u - .040*u**6 - .52*skew*u
-                along = base + (tip - base)*t
-                x = shift + u*half*(1 - .13*(1-t)**3 - .16*t**6)
+                base = .322 + .115*u*u + skew*u
+                tip = length - .048*u*u - .066*u**6 - .52*skew*u
+                width = margin*(1 - .28*u*u + .075*sin(4*u + index))/digit.lengths[2]
+                along = base + (tip-width-base)*min(t, 1.) + width*max(t-1., 0.)
+                progress = (along-base)/(tip-base)
+                x = shift + u*half*(1 - .13*(1-progress)**3 - .13*progress**6)
                 seed = start.lerp(end, along) + across*x
                 hit = tree.ray_cast(seed + normal*.019, -normal, .033)[0]
                 if hit is None:
@@ -389,23 +414,30 @@ def nails(rig, materials, surface):
                     hit = tree.find_nearest(seed + normal*.003, .005)[0]
                 if hit is None or (hit - seed).length > .014:
                     raise ValueError(f"Check {rig.side} {digit.name} nail projection")
-                height = .00013 + .00014*(1 - u*u) + .000075*t**5
-                height -= .00024*u**12
+                height = .00012 + .00010*(1 - u*u)
+                # A shallow lateral groove separates skin from the bed.
+                # Curl both corners down and taper the side folds near the tip.
+                side = .00019*exp(-((abs(u)-.92)/.065)**2)
+                side -= .00012*exp(-((abs(u)-.79)/.072)**2)
+                height += side*(1-progress**4)
                 if i < 4:
-                    height = (-.00022, .00021, .00025, .000095)[i] - .00024*u**8
+                    height = (-.00021, .00025, .00020, .000042)[i]
+                if t >= 1.:
+                    height = .00016 - .00021*(t-1.)**2
+                height -= .00029*u**10
                 pts.append(hit + normal*height)
-                coords.append((x/.00032, t*3, 0.))
+                coords.append((x/.00032, progress*3, 0.))
                 # Pink capillary bed under translucent keratin, a shallow
                 # proximal crescent, and a less saturated band before the tip.
-                moon = exp(-((t-.085+.18*u*u)/.098)**2)
-                edge = .051*t**6 + .050*moon - .035*u**4
-                rose = .022*sin(9*t + 1.3*u + digit.lengths[2]*230)
-                tones.append((.449 + edge + rose, .203 + 1.32*edge - .36*rose,
-                              .177 + 1.12*edge - .27*rose, 1.))
+                moon = exp(-((progress-.115+.22*u*u)/.079)**2)
+                edge = .034*progress**6 + .068*moon - .067*u**4
+                rose = .032*sin(9*progress + 1.3*u + digit.lengths[2]*230)
+                tones.append((.514 + edge + rose, .237 + 1.29*edge - .41*rose,
+                              .214 + 1.22*edge - .31*rose, 1.))
                 if i and j:
                     k = len(pts) - 1
                     faces.append((k-steps-2, k-steps-1, k, k-1))
-                    zones.append(2 if i <= 3 or j in (1, steps) else 1 if i >= 11 else 0)
+                    zones.append(2 if i <= 3 or j <= 2 or j > steps-2 else 1 if t > 1. else 0)
         mesh = _mesh(rig.side + " | " + digit.name + " nail", pts, faces)
         grain = mesh.attributes.new("Nail grain", "FLOAT_VECTOR", "POINT")
         for item, coord in zip(grain.data, coords):
@@ -417,6 +449,6 @@ def nails(rig, materials, surface):
         for face, zone in zip(mesh.polygons, zones):
             face.material_index = zone
         wall = obj.modifiers.new("Free edge thickness", 'SOLIDIFY')
-        wall.thickness = .00036
+        wall.thickness = .00029
         wall.offset = -1.
         yield obj

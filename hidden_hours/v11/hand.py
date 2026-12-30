@@ -202,7 +202,7 @@ def build(ctx, *, neutral=False):
         group = bpy.data.collections.new("Left | Support" if left else "Right | Touch")
         collection.children.link(group)
         rig = human_rig.Hand(source, group, materials, left, ctx.detail == "hero")
-        human_pose.calibrate(rig)
+        human_pose.calibrate(rig, interaction.sample(ctx, ctx.event("08", "tap")) if left else None)
         rigs.append(rig)
     bpy.data.meshes.remove(source)
     hands = SimpleNamespace(left=rigs[0], right=rigs[1], collection=collection, checks={})
