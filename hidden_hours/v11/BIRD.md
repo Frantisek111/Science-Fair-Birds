@@ -205,7 +205,19 @@ Repeat the [W08 poses](BIRD-W08.md#windows-receipt) in fresh folders using the [
 | [Eye393](review/bird-w08-eye393.jpg) and [Blink](review/bird-w08-blink.jpg) | Follow the single dark seam end to end. Reject any glint, tip across the join, evenly spaced wrinkles or return of the W06 vertical bands. Check the dome at portrait size. |
 | [Eye394](review/bird-w08-eye394.jpg) | Confirm the dark opening directly. The W08 count above Pillow L 125 in x [820,1080), y [240,540) was 4,193 / 886 / 0 / 0 for Open / 392 / 393 / 394. Both the closed seam and the reopened slit give zero. |
 
-Inspect quarter pictures through the handles at 393 and repeat at 447 in a separate keyed range. Look for lip flicker, sliding texture and floating roots. Use Front at 411 and Sensor and Axis at 1068 for the far silhouette. Compare the separate [daylit eye](review/garden-w06-eye.jpg) at 411 for one compact glint. All W09 image and motion checks are pending.
+Use Front at 411 and Sensor and Axis at 1068 for the far silhouette. The [W09 neutral stills](BIRD-W09.md#front-and-sensor-controls) retain the near catch and far crescent at 1068. The fractional poses and daylight remain open.
+
+## Upper fringe after Bird W09
+
+I compared the [W09 prints](BIRD-W09.md#lid-and-reflection) from Windows checkout `a7cc87b` with wild great tits in three 960 px previews. In Estormiz’s [Oulu view](https://commons.wikimedia.org/wiki/File:Parus_Major_Oulu_20110320.jpg) (CC0) the crown glints above a much darker, broken upper margin. In [Kittilä](https://commons.wikimedia.org/wiki/File:Parus_Major_Kittila_20100312.jpg) (Estormiz, public domain) that margin blends into the cap in shadow. [TRinaud’s male in Bielefeld](https://commons.wikimedia.org/wiki/File:Great_tit_(Parus_major)_2020.jpg) (CC BY 4.0) has a cool blue crown, a dark brow and a distinct catch. These guide contrast and direction. The exact fan spacing and closed skin finish remain estimates.
+
+In [Open](review/bird-w09-open.jpg) the short blue ends make an even comb across x 790–1050. In [Eye393](review/bird-w09-eye393.jpg) the bright patches around (875,310) also show at portrait scale in [Blink](review/bird-w09-blink.jpg). The [revised upper fringe](face.py) groups the same 72 fans into patches of three to seven. Varying root spacing lets neighbouring patches overlap. Each shares a lean, charcoal tint and degree of cover. The cheek keeps its W09 random sequence. On the upper skin the broad fold variation drops to 34% of W09. The crests now share a broader reflection with the rest of the exposed tissue. Fine grain, inner lip, closed seam, optics and keys stay fixed.
+
+### W10 checks on Windows
+
+1. Repeat [W09](BIRD-W09.md#windows-receipt) at 411 and 393. Compare Open and Eye392–394 at 165 mm and Head and Blink at 148 mm. Check the comb and upper patch at the coordinates above. Look for a continuous bare lip, partial catch at 392, one sealed seam at 393 and a dark opening at 394. W09 had 4,195 / 882 / 0 / 0 pixels above Pillow L 125 in x [820,1080), y [240,540). Inspect the iris directly in both zero-count images.
+2. With the [W10 camera probes](VIEWS.md), include `--trace` on **both** 411 and 393. Each 165 mm print gets 1,694 pixel-centre rays at x 740, 790, 835, 850, 875, 900, 920, 960, 1005, 1020, 1050, 1080, 1100 and 1150, y 130–610 every four pixels. Record first surfaces, face indices and projection error under 0.1 px. Compare down coverage above the lip, identify the surface at (875,310) and verify that (960,410) changes from cornea to lid and back. W09 supplies the comparison prints.
+3. Check quarter pictures around 393 and 447 for floating tips or a flash through the seam. Repeat [Garden W06 Eye](GARDEN-W06.md) under veil at 411, 159 mm f/18, focus 0.4583 m. Compare the compact glint near (1151,292), cheek and dark upper edge against the original. W10 comparisons are pending.
 
 ## Action time
 

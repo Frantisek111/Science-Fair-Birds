@@ -11,6 +11,7 @@ from .motion import BILL, EYES, MOUTH, NECK, TIP, ease
 _PUPIL, _IRIS, _LIMBUS = rgb("040608"), rgb("251f1e"), rgb("101118")
 _MARGIN, _LID = rgb("48423e"), rgb("151b22")
 _SLATE_DOWN, _ASH_DOWN = rgb("293849"), rgb("bdbfbe")
+_CHARCOAL = rgb("17191a")
 _FOLD_GRAIN = "Palpebral grain"
 _APEX = .00190
 _SAG = .001025
@@ -34,13 +35,19 @@ def _overlap(c, s, side, w):
     return s*(1.-w)**2*hood*(.105+.009*sin(13.*c+side))
 
 
-def _rim_fan(shell, rng, at, side, sign, root):
+def _rim_fan(shell, rng, at, side, sign, root, patch=None):
     """Five short filaments share a bend where down meets the lid."""
     cheek = 0. if sign > 0 else ease(.46, 1.13, root)*ease(2.50, 1.78, root)
     lean = .118+.037*sin(4.*root+side)+rng.uniform(-.031, .031)-.032*cheek
     origin = rng.uniform(.90, .97)
     reach = rng.uniform(.394, .614)
     hue = _LID.lerp(_SLATE_DOWN, rng.uniform(.14, .77))
+    if patch is not None:
+        rake, shade, cover = patch
+        lean += .78*(rake-lean)
+        hue = hue.lerp(_CHARCOAL, shade)
+        # A low patch sits closer to the skin and exposes shorter ends.
+        reach += (.614-reach)*.65*(1.-cover)
     for strand in range(-2, 3):
         drift = .013*strand+rng.uniform(-.004, .004)
         stop = reach+.018*abs(strand)+rng.uniform(-.044, .044)
@@ -48,6 +55,11 @@ def _rim_fan(shell, rng, at, side, sign, root):
         curl = rng.uniform(-.019, .019)
         emerge = rng.uniform(.135, .275)
         height = rng.uniform(.000054, .000078)+.000023*cheek
+        if patch is not None:
+            breadth *= .57+.36*cover
+            curl *= 1.47
+            emerge += .23*(1.-cover)
+            height -= .000015*(1.-cover)
         # Interleave a few pale cheek fibres with dark neighbours. Keep
         # their lightest part at the base, clear of the moist edge.
         pale = cheek*.46*rng.random()**2
@@ -75,14 +87,31 @@ def _rim_fan(shell, rng, at, side, sign, root):
 
 
 def _orbital_down(bird, target, side, label, down, at):
-    """Space the roots around the socket. Let the freer ends overlap."""
+    """Cluster the cap in small overlapping patches, leaving both corners bare."""
     rng, shell = Random(4581+side), Shell()
-    # Radians from the rear corner. Keep both corners bare and the
-    # narrower cheek tract below the opening, as in the W08 study.
-    for sign, count, start, end in ((1, 72, .40, 2.89), (-1, 64, .55, 2.59)):
-        for i in range(count):
-            root = start+(end-start)*(i+rng.uniform(.17, .83))/count
-            _rim_fan(shell, rng, at, side, sign, root)
+    # Keep one jitter draw per fan in the W09 stream so the 64 cheek
+    # fans stay put. Patch spacing and direction use their own stream.
+    clumps = Random(19081+side)
+    cap_count, cheek_count = 72, 64
+    first = 0
+    while first < cap_count:
+        # Leave at least three neighbours for the final patch.
+        remaining = cap_count-first
+        count = remaining if remaining <= 7 else clumps.randint(3, min(7, remaining-3))
+        centre = first+.5*count
+        spacing = clumps.uniform(.49, 1.18)
+        if first == 0 or count == remaining:
+            spacing = min(spacing, 1.)
+        patch = (clumps.uniform(.035, .215), clumps.uniform(.46, .95),
+                 clumps.uniform(.22, 1.))
+        for i in range(first, first+count):
+            slot = centre+spacing*(i+rng.uniform(.17, .83)-centre)
+            root = .40+(2.89-.40)*slot/cap_count
+            _rim_fan(shell, rng, at, side, 1, root, patch)
+        first += count
+    for i in range(cheek_count):
+        root = .55+(2.59-.55)*(i+rng.uniform(.17, .83))/cheek_count
+        _rim_fan(shell, rng, at, side, -1, root)
     bird.mesh(label+" | Orbital down", shell, down, target)
 
 
@@ -94,6 +123,11 @@ def _lid_finish(a, w, side, sign, roll):
     bend = 1.8*sin(4.*a+side+3.*w)+.69*sin(15.*a+9.*w+sign)
     fold = sin(27.*w+bend+sign)*(.51+.36*sin(9.*a-11.*w+side))
     fold += .24*sin(19.*a+.53*bend+14.*w)
+    # In W09 the upper crests were simultaneously lighter, smoother
+    # and more reflective. Spread the lobe across that skin and leave
+    # its fine detail to the closed-surface grain. Keep the lip clear.
+    if sign > 0:
+        fold *= .34
     # The drier skin under the short down darkens into the cheek.
     root = ease(.48, .75, w+.058*sin(12.*a+side)+.025*sin(31.*a+sign))
     root *= ease(0., .27, corner)
@@ -102,7 +136,11 @@ def _lid_finish(a, w, side, sign, roll):
     ink *= .96+.04*sin(5.*a+side+13.*w)+.026*sin(8.*a-17.*w+sign)
     ink *= (1.+.18*tissue*fold)*(1.-.33*root)
     rough = .71-.078*tissue*fold+.065*root
-    specular = .33+.061*tissue*fold-.073*root
+    if sign > 0:
+        rough += .046*tissue
+        specular = .33-.042*tissue-.073*root
+    else:
+        specular = .33+.061*tissue*fold-.073*root
     return ink, (rough, 0., specular)
 
 
