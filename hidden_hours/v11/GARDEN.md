@@ -1,6 +1,6 @@
 # The V11 winter clearing
 
-The [garden survey](refs/GARDEN.md) contains the four photographic comparisons and publisher licences. The [Windows intake](WINTER-INTAKE.md) records the selected files. Compare [W04](GARDEN-W04.md) with the [W05 Windows frames](GARDEN-W05.md) before judging the new fork.
+The [garden survey](refs/GARDEN.md) contains the four photographic comparisons and publisher licences. The [Windows intake](WINTER-INTAKE.md) records the selected files. Compare [W05](GARDEN-W05.md) with the [W06 Windows frames](GARDEN-W06.md) before judging the new fork.
 
 ## Willow at the opening
 
@@ -11,17 +11,30 @@ In [W05 Day](review/garden-w05-day.jpg) the trunk now rolls into the grip. The s
 | Y relative to grip in mm | −51 | −78 | −112 | −160 | −208 |
 | Day pixel | 428, 474 | 448, 481 | 465, 501 | 509, 514 | 530, 538 |
 
-`_tip_profile` shapes four spans between these same knots. The wood, pores and snow follow the tangent through the three side shoots. A small snow bridge crosses the first split as in [Berlin](https://commons.wikimedia.org/wiki/File:Great_tit_in_the_snow.jpg). The short budded spur rises from the last span. A fixed collar surrounds the spring pivot at (−1.602, −0.088, 0.039) m. The fork uses seed 6217. The earlier deposits keep their original chord lengths for sampling so the moving tip still receives the same draws from seed 2471.
+`_tip_profile` shapes four spans between these knots. The wood, pores and snow follow the tangent through the three side shoots. A small snow bridge crosses the first split as in [Berlin](https://commons.wikimedia.org/wiki/File:Great_tit_in_the_snow.jpg). The fork uses seed 6217. The earlier deposits keep their original sampling chords so the moving tip still receives the same draws from seed 2471.
 
-### Quick comparison on Windows
+### Reading the W06 fork
 
-Match [W05](GARDEN-W05.md#commands-and-controls) at 1920 × 804, 20 samples, veil, original sun bearing, −0.36 EV, shutter 0 and 2048 maps. Use fresh private outputs and the same two processes. Check the actual integrated pictures before accepting the shape.
+The [66 mm Fork](review/garden-w06-fork.jpg) separates two problems. At (1070, 320) a shoot from knot 12 points back towards positive Y. Its revised tip lies 31 mm along negative Y and 17 mm above the knot. At (1390, 485) the dark collar covered two capped tubes. The local colour field restarted on the moving one. In `branch._stem` one closed sweep now passes through the pivot at (−1.602, −0.088, 0.039) m. The native **Spring flexion** hook uses the existing first keyed spring object. The three intermediate rings follow 12%, 50% and 88% of its movement. The remaining free rings follow the bud scales, snow and crystals all the way. The frost support interpolates the live stem between samples 1 and 5, with the original release ledge at sample 3.
 
-1. Compare **100** in Day and [Dawn](review/garden-w05-dawn.jpg) with `--kind garden`, adding `--opening-route dawn` for the second. Follow Day x 410–560, y 450–570 and Dawn x 360–485, y 165–220. Check for a gradual taper, bare twig tips and a low broken bridge. Reject straight white bands, a flat cut or another dark elbow.
-2. Check **243** in [Pane](review/garden-w05-pane.jpg) and [Arc](review/garden-w05-arc.jpg) with `--kind product` and the same two routes. Keep growth away from the lid, acrylic and tray. Check the private lettering on both moves and keep the snow gap beyond the folded wing in [View 1068](review/garden-w05-view.jpg).
-3. If defocus hides the join, inspect the fork alone with `--kind garden --frame 100 --component land --sharp --camera -2.135 -.034 .127 -1.570 -.021 .048 -1.552 .008 .061 66 16`. Confirm that buds and both ends of the snow bridge meet the wood. At **480, 489 and 495** with `--kind flight --angle release` check wing and claw clearance, the fixed 60 mm dry patch, the spring seam and the thirteen grains leaving the original ledge.
+In [Day](review/garden-w06-day.jpg) the elbow at (310, 475) projects near sample 18 on the **positive** Y approach, approximately (−1.524, 0.184, 0.077) m in W06. A single tangent and taper now run into the dry wood from knot 3, with a closed bud below the approach. A low arch leaves the negative end. The central 216 vertices still come from the original 36-sided sweep at rings 30–35. Only shading changes on those six rings. The bark uses the registered willow maps at one metre, with shallow fissures and fine lengthwise grain. Low asymmetric ribs rise outside the grip.
 
-**Cost from the source.** Collection 01 keeps the same objects and materials. Twenty extra 36-sided rings add 1,440 triangles, the spur and its scales add 1,232, sixteen seams add 512 and the collar adds 192. The bridge adds 36 triangles per interval plus 32 for its ends and 24 per ice grain. With ten intervals and 33 grains the total increase would be 4,560 triangles. Compare the actual `V11 garden 01` counts, memory and timing with W05 on Windows.
+### Windows comparison
+
+Match the [W06 receipt](GARDEN-W06.md#windows-receipt) at 1920 × 804, 20 samples, veil, original sun bearing, −0.36 EV, shutter 0 and 2048 maps. Use fresh private outputs and the same two processes. These windows start at top left. The revised wood still needs Windows inspection.
+
+| Picture and setup | Compare against W06 |
+|---|---|
+| **100** Fork, `--kind garden --component land --sharp --camera -2.135 -.034 .127 -1.570 -.021 .048 -1.552 .008 .061 66 16` | Read the lit bark at x 0–575, y 140–255. Check the snow bridge at x 590–865, y 180–310. Trace the new shoot and buds at x 980–1380, y 220–420 and the joint at x 1310–1520, y 430–580. Reject a return hook, circular dark seam, tan cut, sliding grain or daylight under either snow support. |
+| **100** Day and [Dawn](review/garden-w06-dawn.jpg), `--kind garden` with `--opening-route dawn` on the second | Day x 235–385, y 445–520 for the approach and x 410–560, y 450–570 for the free end. Dawn x 180–485, y 155–265 for taper, clearance and the outward shoot. Compare [IceDay](review/garden-w06-iceday.jpg) and [IceDawn](review/garden-w06-icedawn.jpg) with `--weather frost` if changing the light. |
+| **480, 489, 495** with `--kind flight --angle release` | Verify stationary contact, toe and wing clearance and the thirteen departing grains. Use the fixed Fork override at **497** and **518** to catch the first flexure and rebound if the following lens loses the hinge. |
+| **243** [Pane](review/garden-w06-pane.jpg) and [Arc](review/garden-w06-arc.jpg), then [View 1068](review/garden-w06-view.jpg) | Check lid, glass and rail clearance on both product routes. Preserve the reverse gap at x 1040–1180, y 390–535 above the low arm. Check the private lettering separately. |
+
+Collection 01 keeps its object order and shares the four existing bark images. From the source, 100 rings in the continuous sweep add 752 triangles over the two previous tubes. Removing the collar saves 192 and reshaping the bud adds 196. Expect **756 additional triangles**. Confirm the native inventory, memory and timing on Windows.
+
+### Separate foreground stem
+
+In Dawn and IceDawn at 100 the soft brown line runs from about x 1506 at the top to 1492 at the bottom. The 32 mm camera is near (−2.453, −0.961, −0.302) m. At X −1.91 m the ray through (1500, 402) lies near Y −0.856 and Z −0.215 m. That close depth and width suggest one of the three umbels near (−1.91, −0.925) in `forest._border`. The darker, broader trunk stands farther right. Confirm the foreground mesh on the Windows camera before bending any stalk. A local arch should carry its seedhead, offshoot and snow together, leaving the rest of the bed and woods fixed. No forest or camera change accompanies this willow revision.
 
 ## Reading the grove in the pictures
 
