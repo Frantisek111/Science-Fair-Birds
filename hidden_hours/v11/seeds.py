@@ -1,13 +1,16 @@
 """Sunflower hulls, pale kernels and two millet colours on the V11 wire deck."""
 from array import array
+from bisect import bisect_left, bisect_right
 from functools import lru_cache
-from math import cos, floor, sin, tau
+from math import cos, inf, pi, sin, tau
 from random import Random
 
 from .cabinet import BIN_EDGES, DECK, PANE_BOTTOM, PANE_X
 
 
 PICKUP = (.050, 0., .0052)
+WIRE_PITCH = .00126  # upper, X-running wires in cabinet._grate
+MIRROR = round(sum(BIN_EDGES)/WIRE_PITCH)*WIRE_PITCH
 FINISHES = ("shell", "groat", "millet", "red", "straw")
 # Full XYZ extents in metres, with Y the major axis for the bill handoff.
 SIZES = {
@@ -18,8 +21,8 @@ SIZES = {
 }
 
 
-@lru_cache(maxsize=80)
-def _grain(kind, variation, close):
+@lru_cache(maxsize=160)
+def _grain(kind, variation, close, deep=False):
     """Whole or broken grain. The unbroken pickup retains its measured size."""
     w, length, h = SIZES[kind]
     long = kind in ("shell", "groat")
@@ -29,12 +32,14 @@ def _grain(kind, variation, close):
     else:
         profile = [(-.82, .56), (-.46, .90), (0, 1), (.59, .79), (.85, .45)]
     n = (32 if long else 16) if close else (20 if kind == "shell" else 12 if long else 8)
+    if deep:
+        n = 8
     husk = kind == "shell"
     # Leave the measured pickup (whole, variant zero) exactly as authored.
     chipped = kind == "groat" and variation in (4, 7, 9)
     phase = tau*(variation*.61803399 % 1)
     if chipped:
-        profile = profile[:-2] + [(.54, .668), (.66, .617)]
+        profile = profile[:-2] + [(.54, .724), (.66, .59)]
     verts = [(0., -length/2, 0.)]
     veins = [0.]
     faces, indices = [], []
@@ -44,7 +49,9 @@ def _grain(kind, variation, close):
         for i in range(n):
             angle = tau*i/n
             if husk:
-                angle += t*.145*cos(phase)
+                # Twist the ridges while keeping both supporting meridians at
+                # depth zero. Every other point projects inside their outline.
+                angle += t*.145*cos(phase)*cos(angle)
             width = r*sin(angle)
             depth = r*cos(angle)
             if long:
@@ -54,11 +61,11 @@ def _grain(kind, variation, close):
                     depth *= .89
             u = t
             if chipped and t > .60:
-                u += .023*sin(3*angle+phase) - .072*width
+                u -= .033*width
             if husk:
                 # Irregular longitudinal ridges. Vary stripe count, length, edge
                 # softness and pigment by hull, including plain black sunflower.
-                width *= (.91+.075*cos(phase))*(1-.055*cos(6*angle+phase))
+                width *= (.91+.075*cos(phase))*(1-.045*(1+cos(6*angle+phase))*cos(angle)**2)
                 depth *= .955+.035*sin(phase+2*angle)
                 stain = 0.
                 for stripe in range(variation % 4):
@@ -71,7 +78,7 @@ def _grain(kind, variation, close):
                 veins.append(0.)
             verts.append(((width+bend)*w/2, u*length/2, depth*h/2))
     tip = len(verts)
-    verts.append((0., length*(.327 if chipped else .5), 0.))
+    verts.append((0., length*(.35 if chipped else .5), 0.))
     veins.append(0.)
     tone = FINISHES.index("straw" if kind == "millet" and variation % 3 else kind)
     for i in range(n):
@@ -97,40 +104,53 @@ def _type(rng, s, pocket=0.):
     return "millet"
 
 
-def _pack(rng, s, u0, u1, v0, v1):
-    """Fill a visible surface by rejecting collisions with nearby seed capsules."""
-    grid = {}
-    cell = .006
+def _chain(points, sign):
+    """Lower (+1) or upper (-1) contact edges, ordered by increasing Y."""
+    edge = []
+    for y, z in points:
+        while len(edge) >= 2:
+            (u, v), (a, b) = edge[-2:]
+            if sign*((a-u)*(z-b)-(b-v)*(y-a)) > 0.:
+                break
+            edge.pop()
+        edge.append((y, z))
+    return edge
 
-    def nearby(u, v, radius):
-        i, j = floor(u/cell), floor(v/cell)
-        for a in range(i-1, i+2):
-            for b in range(j-1, j+2):
-                for x, y, r in grid.get((a, b), ()):
-                    if (u-x)**2 + (v-y)**2 < (radius+r)**2:
-                        return True
-        return False
 
-    # Big hulls fit more often early on. Small grains find the interstices.
-    for _ in range(int((u1-u0)*(v1-v0)*950_000)):
-        u, v = rng.uniform(u0, u1), rng.uniform(v0, v1)
-        pocket = sin(87*u+43*v+s)*cos(16*u-119*v)
-        kind = _type(rng, s, pocket)
-        scale = rng.uniform(.82, 1.11)
-        w, length, h = (d*scale for d in SIZES[kind])
-        angle = rng.uniform(0, tau)
-        c, b = cos(angle), sin(angle)
-        dx = (abs(c)*w+abs(b)*length)/2
-        dy = (abs(b)*w+abs(c)*length)/2
-        if not (u0+dx < u < u1-dx and v0+dy < v < v1-dy):
-            continue
-        reach = (length-w)/2
-        dots = [(u-b*t, v+c*t, w*.48) for t in (-reach, 0, reach)]
-        if any(nearby(*dot) for dot in dots):
-            continue
-        for x, y, r in dots:
-            grid.setdefault((floor(x/cell), floor(y/cell)), []).append((x, y, r))
-        yield kind, rng.randrange(12), u, v, scale, c, b, h
+def _at(edge, y):
+    """Interpolate along the edge, including steps with repeated Y values."""
+    i = bisect_right(edge, (y, inf))
+    if not i:
+        return edge[0][1]
+    if i == len(edge):
+        return edge[-1][1]
+    a, b = edge[i-1]
+    u, v = edge[i]
+    return b+(v-b)*(y-a)/(u-a)
+
+
+def _rest(surface, bottom, y):
+    """Lower until contact. A linear gap reaches its minimum at a vertex of
+    one of the two curves. Check both sets, including the sides of each step.
+    """
+    left, right = y+bottom[0][0], y+bottom[-1][0]
+    i = bisect_left(surface, (left,))
+    j = bisect_right(surface, (right, inf))
+    rise = max(_at(surface, y+u)-z for u, z in bottom)
+    for u, z in surface[i:j]:
+        rise = max(rise, z-_at(bottom, u-y))
+    return rise
+
+
+def _cover(surface, top, y, z):
+    """Replace only the skyline hidden by the new grain, keeping both steps."""
+    left, right = y+top[0][0], y+top[-1][0]
+    i = bisect_left(surface, (left,))
+    j = bisect_right(surface, (right, inf))
+    ridge = [(left, _at(surface, left))]
+    ridge.extend((y+u, z+v) for u, v in top)
+    ridge.append((right, _at(surface, right)))
+    surface[i:j] = ridge
 
 
 def _crest(s, x, y):
@@ -144,51 +164,83 @@ def _toe(s, y):
     return .094+.004*edge**3+.00175*sin(231*y+s)+.0012*sin(662*y-s)
 
 
-def _bank(s, x, y):
-    # The slope runs out before the feed lip. Preserve the gap beneath the pane.
-    height = .67*(x-_toe(s, y))
-    return DECK + max(.0001, min(height, PANE_BOTTOM-DECK-.0036))
+def _pile(s, x, width, seed, *, spill, deep):
+    """Settle a vertical slice from the wires up, in the plane X = x.
 
-
-def _core(a, s, y0, y1):
-    """Covered interior with an inclined throat. Both ends are closed."""
-    cols = 36
-    front, back = PANE_X+.0086, .2578
-    verts, faces = [], []
-    for i in range(cols+1):
-        y = y0+(y1-y0)*i/cols
-        # Follow the upper boundary back to front and return along the floor.
-        row = [(back, DECK)]
-        row += [(x, _crest(s, x, y)) for x in
-                (back-(back-front)*j/22 for j in range(23))]
-        toe = _toe(s, y)
-        slope = [front]+[toe+(PANE_X-toe)*j/6 for j in range(6, -1, -1)]
-        row += [(x, _bank(s, x, y)) for x in slope]
-        row += [(toe, DECK)]
-        n = len(row)
-        verts.extend((x, y, z) for x, z in row)
-        if i:
-            for j in range(n):
-                p = (i-1)*n+j
-                q = (i-1)*n+(j+1) % n
-                faces.append((p, p+n, q+n, q))
-    faces.extend((tuple(range(n)), tuple(reversed(range(cols*n, (cols+1)*n)))))
-    return a.mesh("Seed interior", "core", (0, 0, 0), verts, faces)
-
-
-def _against_glass(local, rng, distance, scale):
-    """Tilt the hull into depth, fitting its true outline behind the sheet."""
-    angle = rng.uniform(-.252, .252)
-    ct, st = cos(angle), sin(angle)
-    tilted = [(x, y*ct-z*st, z*ct+y*st) for x, y, z in local]
-    for form in (tilted, local):
-        near = min(z for x, y, z in form)
-        far = max(z for x, y, z in form)
-        slack = .00415-scale*(far-near)
-        if slack > .00004:
-            depth = PANE_X+distance-near*scale+rng.uniform(.10, .45)*slack
-            return form, depth
-    raise ValueError("Sunflower thickness exceeds the available depth")
+    The two broad meridians of each grain lie on that plane. Their contact
+    is shared in 3D. Vary thickness either side without crossing into the
+    next slice. The pile has no solid backing or hidden support surface.
+    """
+    rng = Random(seed)
+    # A little lateral runout is possible in front of the slide stops.
+    runout = .0018 if spill and x+width/2 < .11185 else 0.
+    inner = BIN_EDGES[0]+.0001-runout
+    lo, hi = sorted((s*inner, s*(MIRROR-inner)))
+    surface = [(lo, DECK), (hi, DECK)]
+    misses = 0
+    for _ in range(260 if spill else 3200):
+        if misses >= 26:
+            break
+        misses += 1
+        kind = _type(rng, s, .56*sin(227*x+seed))
+        # Keep some narrow courses of millet between the larger shells.
+        if kind in ("shell", "groat") and rng.random() < .47:
+            kind = "millet"
+        if .82*SIZES[kind][2] > width-.00005:
+            kind = "groat" if width > .00214 else "millet"
+        data = _grain(kind, rng.randrange(12), False, deep)
+        h = SIZES[kind][2]
+        scale = rng.uniform(.82, min(1.11, (width-.00005)/h))
+        angle = rng.uniform(0., tau)
+        if spill and kind in ("shell", "groat"):
+            angle = rng.choice((-.5*pi, .5*pi))+rng.uniform(-.51, .51)
+        c, b = scale*cos(angle), scale*sin(angle)
+        outline = sorted((c*u-b*v, b*u+c*v) for u, v, d in data[0] if abs(d) < 1e-10)
+        bottom, top = _chain(outline, 1), _chain(outline, -1)
+        toe, low = min(bottom, key=lambda p: p[1])
+        high = max(v for u, v in top)
+        start, end = lo-bottom[0][0], hi-bottom[-1][0]
+        best = None
+        # Try different hollows, then refine the seat toward a lower neighbour.
+        for trial in range(8):
+            if trial < 4:
+                y = rng.uniform(start, end)
+            elif best is not None:
+                y = best[1]+(-.00042, .00042, -.00016, .00016)[trial-4]
+            else:
+                break
+            if not start <= y <= end:
+                continue
+            z = _rest(surface, bottom, y)
+            if z+low <= DECK+1e-10:
+                y = round((y+toe)/WIRE_PITCH)*WIRE_PITCH-toe
+                if not start <= y <= end:
+                    continue
+                z = _rest(surface, bottom, y)
+            if spill:
+                ceiling = min(PANE_BOTTOM-.00019, DECK+.65*(x+.0024-_toe(s, y)))
+            else:
+                ceiling = _crest(s, x, y)
+            if z+high <= ceiling and (best is None or z < best[0]):
+                best = z, y
+        if best is None:
+            continue
+        z, y = best
+        _cover(surface, top, y, z)
+        misses = 0
+        # Lightly vary the two sides while retaining the supporting outline.
+        limit = min(scale*1.14, (width-.00005)/h)
+        front, back = (rng.uniform(.96*scale, limit) for _ in range(2))
+        placed = []
+        for u, v, d in data[0]:
+            px = x+d*(front if d < 0 else back)
+            py, pz = y+c*u-b*v, z+b*u+c*v
+            if spill:
+                # All outlet piles lean forward together. An affine shear
+                # along X preserves their contacts and the X-running wires.
+                px -= .00023+.046*(PANE_BOTTOM-pz)+.007*(s*py-MIRROR/2)
+            placed.append((px, py, pz))
+        yield placed, data[1:], z+low <= DECK+1e-10
 
 
 def _pigment(mesh, tones, veins):
@@ -198,69 +250,89 @@ def _pigment(mesh, tones, veins):
         attr.data.foreach_set("value", veins)
 
 
-def _batch(a, rng, s, y0, y1, name, *, distance=None, spill=False):
-    """Two window strata, exposed top and discharge each form one editable mesh."""
+def _batch(a, s, name, slices, *, spill=False, deep=False):
+    """Join closed, separately selectable grains, retaining per-point pigment."""
     verts, faces, tones, veins = [], [], array("i"), array("f")
-    if distance is not None:
-        bounds = y0, y1, .0164, .260
-    elif spill:
-        bounds = .090, PANE_X, y0, y1
-    else:
-        bounds = PANE_X+.0086, .2578, y0, y1
-    count = 0
-    for kind, variant, u, v, scale, c, b, h in _pack(rng, s, *bounds):
-        local, polys, labels, pigment = _grain(kind, variant, False)
-        placed = []
-        if distance is not None:
-            if v > _crest(s, PANE_X+.0086, u):
-                continue
-            # Occasionally see the second bed between the frontmost pieces.
-            if distance == 0 and rng.random() < .091+.079*sin(178*u-104*v+s):
-                continue
-            form, level = _against_glass(local, rng, distance, scale)
-            for x, y, z in form:
-                placed.append((level+scale*z, u+scale*(c*x-b*y), v+scale*(b*x+c*y)))
-        else:
-            if spill and u < _toe(s, v)-.0012:
-                continue
-            surface = _bank if spill else _crest
-            rise = (surface(s, u+.001, v)-surface(s, u-.001, v))/.002
-            ct = 1/(1+rise*rise)**.5
-            st = rise*ct
-            level = surface(s, u, v) + h*.46/ct
-            for x, y, z in local:
-                along = c*x-b*y
-                placed.append((u+scale*(along*ct-z*st), v+scale*(b*x+c*y),
-                               level+scale*(along*st+z*ct)))
-            if spill:
-                # Settle the actual inclined hull on the irregular bank. Allow
-                # 0.1 mm burial in the feed, never below the top of the wires.
-                lift = max(_bank(s, x, y)-.0001-z for x, y, z in placed)
-                placed = [(x, y, z+lift) for x, y, z in placed]
-                if any(x >= PANE_X-.003 and z >= PANE_BOTTOM for x, y, z in placed):
-                    continue
-        start = len(verts)
-        verts.extend(placed)
-        faces.extend(tuple(start+i for i in face) for face in polys)
-        tones.extend(labels)
-        veins.extend(pigment)
-        count += 1
-    obj = a.mesh(name, FINISHES, (0, 0, 0), verts, faces, smooth=True)
+    count = on_wire = 0
+    wire_error = 0.
+    origin = slices[0][0]
+    for x, width, seed in slices:
+        for placed, (polys, labels, pigment), grounded in _pile(
+                s, x, width, seed, spill=spill, deep=deep):
+            start = len(verts)
+            verts.extend((px-origin, py, pz) for px, py, pz in placed)
+            faces.extend(tuple(start+i for i in face) for face in polys)
+            tones.extend(labels)
+            veins.extend(pigment)
+            count += 1
+            on_wire += grounded
+            if grounded:
+                _, y, z = min(placed, key=lambda p: p[2])
+                wire_error = max(wire_error, abs(y-round(y/WIRE_PITCH)*WIRE_PITCH), abs(z-DECK))
+    obj = a.mesh(name, FINISHES, (origin, 0, 0), verts, faces, smooth=True)
     _pigment(obj.data, tones, veins)
     obj["pieces"] = count
+    obj["on_wires"] = on_wire
+    obj["wire_error_m"] = wire_error
     return obj
 
 
 def _chamber(a, s):
-    y0, y1 = sorted(s*x for x in BIN_EDGES)
+    """Real piles to the rear wall. Link rearranged interior courses in depth."""
+    root = a.link("Left grain" if s > 0 else "Right grain", None, (0, 0, 0))
+    root.empty_display_size = .008
+    batches, sources = [], []
     rng = Random(7204+s)
-    return (
-        _core(a, s, y0, y1),
-        _batch(a, rng, s, y0, y1, "Hulls against acrylic", distance=0),
-        _batch(a, rng, s, y0, y1, "Second seed layer", distance=.00415),
-        _batch(a, rng, s, y0, y1, "Fill crest"),
-        _batch(a, rng, s, y0, y1, "Feed slope", spill=True),
-    )
+    widths = (.00360, .00260, .00370)
+    x = PANE_X+.0001
+    seed = 9240+50*s
+    # Fourteen groups fill 138.6 mm. Each distinct front mesh has its own
+    # packing. Half turns in the interior map wire centres to wire centres.
+    for depth in range(14):
+        order = list(range(3))
+        if depth:
+            rng.shuffle(order)
+        for i in order:
+            width = widths[i]
+            middle = x+width/2
+            if not depth:
+                name = ("Hulls against acrylic", "Second seed layer", "Inner mix")[i]
+                obj = _batch(a, s, name, [(middle, width, seed+i)], deep=i > 0)
+                sources.append(obj)
+            else:
+                source = sources[i]
+                turn = rng.random() < .5
+                y = s*MIRROR if turn else 0.
+                obj = a.link("Stored grain", source.data, (middle, y, 0))
+                obj.rotation_euler.z = pi if turn else 0.
+                obj["pieces"] = source["pieces"]
+                obj["on_wires"] = source["on_wires"]
+            obj.parent = root
+            batches.append(obj)
+            x += width
+
+    # Short, independent piles step down to the deck. Vary course thickness
+    # and leave the loose grains around the pickup a separate footprint.
+    x = PANE_X
+    runout = []
+    outlet_widths = (.0037, .0025, .0035, .00335, .0022, .0036, .0032, .00247, .0037)
+    for i, width in enumerate(outlet_widths):
+        runout.append((x-width/2, width, seed+10+i))
+        x -= width
+    spill = _batch(a, s, "Grain at the outlet", runout, spill=True)
+    spill.parent = root
+    batches.append(spill)
+    front = sources[0]
+    root["pane_gap_m"] = front.location.x+min(v.co.x for v in front.data.vertices)-PANE_X
+    root["outlet_gap_m"] = PANE_BOTTOM-max(v.co.z for v in spill.data.vertices)
+    root["unique_vertices"] = sum(len(o.data.vertices) for o in (*sources, spill))
+    root["wire_contacts"] = sum(o["on_wires"] for o in batches)
+    root["wire_error_m"] = max(o["wire_error_m"] for o in (*sources, spill))
+    print("V11", root.name, root["unique_vertices"], "unique vertices,",
+          spill["pieces"], "outlet grains,", root["wire_contacts"], "wire contacts,",
+          "worst wire error m", root["wire_error_m"], "slide gaps m",
+          root["pane_gap_m"], root["outlet_gap_m"])
+    return (root, *batches)
 
 
 def _single(a, kind, variant, name, at):
@@ -281,14 +353,14 @@ def populate(a):
         middle = attempt % 4 == 0
         x = rng.uniform(.089, .114) if middle else rng.uniform(.038, .085)
         row = 28 if middle else 71
-        y = rng.randint(-row, row)*.00126  # land on a longitudinal wire
+        y = rng.randint(-row, row)*WIRE_PITCH
         if abs(y) < .014 and x < .076:
             continue
         kind = _type(rng, 1 if y > 0 else -1)
         key = (kind, rng.choice((4, 7, 9)) if middle and kind == "groat" else rng.randrange(4))
         scale = rng.uniform(.89, 1.07)
         radius = SIZES[kind][1]*scale/2
-        if not middle and x+radius > .089 and abs(y)+radius > BIN_EDGES[0]:
+        if not middle and x+radius > .089:
             continue
         if any((x-u)**2 + (y-v)**2 < (radius+r)**2 for u, v, r in used):
             continue
