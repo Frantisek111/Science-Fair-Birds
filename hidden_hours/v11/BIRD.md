@@ -149,6 +149,25 @@ Repeat the [W05 build and develop pair](GARDEN-W05.md#commands-and-controls) in 
 
 These are control readings. Check the [neutral Toes and low 689 views](BIRD-W04.md#windows-evidence) for a softened side pattern with the same silhouette. Use the [reopened action](BIRD-CHECK.md) and [rail checks](CLEARANCE.md) at 682, 683, 684 and 689 to confirm contact. The far pad should be 0.925 mm clear at 683 and seated at 684. Retain the 2 µm drift and 5 µm penetration limits. Projected claw overlap alone cannot establish contact.
 
+## Foot scales after Garden W06
+
+I compared [Grasp](review/garden-w06-grasp.jpg) and [Hold](review/garden-w06-hold.jpg) from Windows checkout `39b894a` with the matching W05 veil views. The pink ovals have receded. The near cushion still has a round edge at (960,465) and each toe seems to start abruptly. [IceGrasp](review/garden-w06-icegrasp.jpg) leaves that edge intact. In [Franklin's side view and Sharp's front quarter](refs/GRIP.md) small overlapping scales catch separate short reflections as the shaft widens into the toes. Hobbyfotowiki's shaded foot shows the taper even with very little reflection. The different perches give no exact width for this joint.
+
+The new [foot finish](feet.py) divides the wear on each long shank plate into two unequal patches. Smaller patches follow the front of the joint towards digits II–IV. Their centres use the same signed root offsets on each foot. Colour contrast at the first fold returns gradually at a different distance on each toe, including the hallux. Only **Pigment** and the roughness and specular channels of **Keratin** change. The round outline remains. If the junction still looks like a separate bead in sharp side and reverse views, the next trial should examine the taper of the upper pad into each root above the planted sole. That would require a separate geometry and clearance review.
+
+### Garden W07 comparison on Windows
+
+Repeat the [W06 receipt](GARDEN-W06.md#windows-receipt) in fresh folders with `--kind feet --angle grasp`, veil, tray return zero and the [same daylight settings](#matched-daylight-check-on-windows). Compare each near foot with its own W06 control at native size. The L values below are the recorded W06 p10/50/90.
+
+| Picture and focus | Joint and bamboo controls | Look for |
+|---|---|---|
+| 683 · 0.2505 m | 53/68/85 and 127/134/141 | Follow the near shank from (855,210) into the scales at (960,465). Check both feet for a continuous transition, short uneven reflections, all six forward tips and the separate far shadow. Reject long bright stripes. |
+| 689 · 0.2364 m | 54/68/84 and 124/131/139 | Check the loaded bases against the wood, the thin rear hook rim near (820,525) and the overlap at (1090,665). Use the [sharp reverse](#w03-checks-on-windows) to resolve hidden tips. Check for flashing through the curl. |
+
+Reopen the [flight sweep](BIRD-CHECK.md#reading-the-evidence) with `--only flight`. Check the quarter-picture extrema and compare all ten pad and digit gaps at 682, 683, 684 and 689. Expect unchanged Y ±10 mm anchors, ≤2 µm drift and ≤5 µm penetration.
+
+Independently repeat the [rail study](CLEARANCE.md) with `--only landing --frames 682 683 684 689 701`. In [W02](CLEARANCE-W02.md#landing) the near pad was seated from 682 and the far pad cleared the cylinder by 1.850, 0.925 and 0 mm at 682–684. Check the same seated vertices 14 and 42, zero finite pad spans, and the 0.003849 mm minimum whole-digit cylinder gap across those pictures. The near central claw at 689 still has an unresolved zero lower bound against the mesh. Garden W07 measurements and photographs are pending.
+
 ## Outer eye feathers after Bird W07
 
 I compared the six [W07 eye views](BIRD-W07.md#eyelid) from Windows checkout `0efcdb3` with three 960 px Commons previews. In [Hobbyfotowiki’s view](https://commons.wikimedia.org/wiki/File:Great_tit_(Parus_major),_North_Rhine-Westphalia.jpg) the upper edge nearly disappears into the cap. A few pale marks sit between the dark opening and the cheek. [Franklin’s tilted head](https://commons.wikimedia.org/wiki/File:Parus_major_poised.jpg) has a narrow broken lower edge around a clear reflection. [Sharp’s front quarter](https://commons.wikimedia.org/wiki/File:Great_tit_(Parus_major)_male.jpg) retains a dark interval above the white cheek. These open eyes guide spacing and colour only. [Reference credits](refs/FEATHERS.md) apply to the photographs. All feather geometry is original.
