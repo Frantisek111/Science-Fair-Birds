@@ -148,6 +148,78 @@ Use the integrated revision, fresh private folders, guard and one process at a t
 | Bite −1 through +26 | Use the **grip** component with the real [product](PRODUCT.md). At the bite cue the bill straddles the original kernel at (50, 0, 5.2) mm. During the three-picture hold a world-space constraint transfers that one mesh to the mouth. Inspect the edges and the pull into the throat. |
 | 1068, departure | Check the clean sensor picture with the near eye turned toward the lens. During the later reverse release check the rear claw against the tray lip. |
 
+## Fitting the kernel between the two bill tips
+
+**Physical approval is pending the integrated Windows measurements and paired
+views.** Before this adjustment the Windows inspection at 833–836 found 105
+culmen triangle pairs on each picture, all 105 crossing both supporting
+planes. The first pair was (28556, 104). The nearest vertex record was
+14424 against kernel triangle 105. The mandible had no hits and a coarse
+0–0.05109 mm interval. Counts alone give no penetration depth.
+
+The kernel stays at (50, 0, 5.2) mm through 835. On 833–835 body pitch
+0.65 and head pitch 0.60 give a combined 1.25 rad. Only the mandible takes
+the additional 0.395 rad. In [motion.py](motion.py) the body solve brings
+`MOUTH` to `KERNEL`. In [face.py](face.py) the same head-space point carries
+the original mesh through the world-space constraint. Its inverse rotation
+preserves the orientation at attachment. At 836 the head lifts with the
+same relative grip. The foot targets, bill shape and timing are unchanged.
+
+### Section estimate in millimetres
+
+Take the original head-space grip (41.7, 0, 10.55) and subtract the bill
+hinge (32, 0, 13). For each XZ point on the central ring of [the whole
+kernel](seeds.py), rotate by −1.25 rad about Y and add (9.7, −2.45).
+Use the actual 32-sided ring with its shoulder folds. Culmen vertex 14424
+is sample 88 of the final 112-point row. The centre section uses sample 84
+on each final row, with the mandible rotated about its hinge. Indices start
+at zero.
+
+| Jaw | Central ring edge | Tip XZ | Edge slope | Old signed projection | Revised estimate |
+|---|---|---|---:|---:|---:|
+| Culmen | 7 to 8 | (10.10000, −0.54863) | +0.17074 | −0.00195 | +0.00508 |
+| Mandible | 25 to 24 | (8.83032, −4.23494) | −1.05192 | +0.05125 | +0.00506 |
+
+These are perpendicular projections on lines in the central section.
+The old lower projection falls just beyond the end of its segment. Neither
+row measures the closest pair of full surfaces. For a grip shift (dx, dz)
+and edge slope m the upper projection changes by (m dx − dz) / √(1 + m²).
+The lower takes the opposite sign with its own slope. Moving the grip back
+0.049 mm and down 0.0155 mm gives **(41.651, 0, 10.5345) mm** and aims
+near the middle of the 0.002–0.008 mm seating band on each side.
+
+### Windows holds
+
+1. On the integrated revision containing the [pickup distance refinement](CLEARANCE.md#pickup-surface-distance),
+   use the guarded Windows setup in that guide with a fresh private output.
+   Run `--only pickup --frames 830 831 832 833 834 835 836 --half-frames`.
+   Expect 13 samples. Inspect the raw hits and each jaw's `surface` interval,
+   triangle IDs, `jaw_bill_mm`, `kernel_bill_mm` and direction. Keep the
+   intervals within 0.002–0.008 mm at 833–836. Investigate any transverse
+   intersection, unresolved zero or interval straddling a limit.
+2. Read the approach separately. At 830, 831 and 832 the jaw rotation is
+   0.13904, 0.25596 and 0.35392 rad. At 832 the head lowering blend is
+   already about 99.82% and the lower tip has about 0.40 mm of opening
+   travel left. Check both surfaces for crossings, including the native
+   half pictures through 833. A wider air gap during approach is expected.
+   Hold any earlier opening change for these measurements.
+3. Repeat [the native feeding study](BIRD-CHECK.md) with `--only feeding`.
+   Reopen with scripts disabled. Inspect the Y = 0 upper wire of
+   `Removable wire floor` at X = 50 mm. The wire axis is at Z = 3.78 mm
+   and radius 0.22 mm. Kernel vertex 113 should meet its crest at Z = 4 mm
+   through 835. Check the actual wire triangles and the ±0.005 mm plane
+   tolerance. Confirm zero attachment at 833 and full at 834. At 833.5
+   the weight can be fractional. Both transforms should coincide, keeping
+   the kernel still through 835. Check lift at 836.
+   [Motion W02](MOTION-W02.md#kernel) measured
+   0.336641 mm lift at 836. Record the new reading and check for sliding
+   along the wire or a rotation jump when seeking backwards.
+4. Repeat the [100 mm pickup view](SEEDS.md#windows-inspection) at 834
+   and 836 with the same lens and lighting. Inspect the lip, seam and
+   both jaw edges. Use the same angle at any flagged approach sample.
+   Record the revision, reports, image paths and memory peaks. The pictures
+   show continuity while the surface intervals resolve the small gaps.
+
 ## Native motion checks
 
 For the authorised Windows diagnostic, use a fresh scene, the existing library directory, and the private MapV2 dictionary returned by `edit.read`. With `hidden_hours` on the module path the isolated check is
