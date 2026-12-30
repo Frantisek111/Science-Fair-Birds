@@ -29,6 +29,8 @@ def arguments():
     parser.add_argument("--open-palms", action="store_true",
                         help="Show both hands at rest with an explicit diagnostic camera")
     parser.add_argument("--capture", type=Path, help="New V11 clean camera PNG for the desk")
+    parser.add_argument("--words", action="store_true",
+                        help="Private vocal curves from MapV2, never on a feeder capture")
     parser.add_argument("--light", choices=("day", "sky", "neutral", "rake"), default="day")
     parser.add_argument("--mist", type=float, default=.014, help="Outdoor day scattering per metre")
     parser.add_argument("--bounce", type=float, default=1., help="Outdoor day snow return multiplier")
@@ -68,6 +70,9 @@ def arguments():
         allowed.update({"desk", "hands"})
     if args.component not in allowed:
         parser.error("Select a component supported by this camera")
+    if args.words and (args.kind == "capture"
+                       or args.component not in ("all", "bird", "grip", "product")):
+        parser.error("Keep the camera capture and isolated construction tests clean")
     if args.open_palms and (args.component != "hands" or not args.camera):
         parser.error("Use --open-palms with --component hands and an explicit --camera")
     if args.component == "hands":
@@ -178,6 +183,9 @@ def populate(ctx, a):
         camera_override = cinema.fixed(v[:3], v[3:6], v[6:9], v[9], v[10])
     cinema.light(ctx, a.light, a.mist, a.bounce)
     ctx.camera = cinema.camera(ctx, camera_override, a.sharp)
+    if a.words:
+        from v11 import lettering
+        ctx.pages = lettering.bake(ctx, a.home, camera_override)
     ctx.scene.frame_set(ctx.frame)
     bpy.context.view_layer.update()
 
@@ -234,12 +242,16 @@ def run():
         scene["Capture SHA256"] = render.signature(args.capture)
     recipe = dict(kind=ctx.kind, component=args.component, light=args.light, frame=ctx.frame,
                   version=bpy.app.version_string, settings=settings, exposure=args.exposure,
-                  shutter=args.shutter, detail=args.detail, sharp=args.sharp, words=False,
+                  shutter=args.shutter, detail=args.detail, sharp=args.sharp, words=args.words,
                   denoise=not args.no_denoise, clock=scene["MapV2"], devices=cards, maps=maps,
                   objects=len(scene.objects), meshes=len(bpy.data.meshes),
                   code={p.name: render.signature(p) for p in
                         [*sorted(HERE.glob("*.py")), HERE.parent/"render.py",
                          HERE.parent/"edit.py"]})
+    if args.words:
+        recipe["code"].update({p.name: render.signature(p) for p in
+                               (HERE.parent/"check_words.py", HERE.parent/"score.py",
+                                HERE.parent/"type_design.py")})
     if args.kind in OUTDOOR and args.light == "day":
         recipe["mist_per_m"], recipe["bounce_scale"] = args.mist, args.bounce
     if args.camera:
@@ -266,6 +278,9 @@ def run():
     if ("hand_surfaces" in recipe
             and json.loads(scene["Hand surface measurements"]) != recipe["hand_surfaces"]):
         raise RuntimeError("Hand surface measurements changed across save and reopen")
+    if args.words:
+        from v11 import lettering
+        recipe["lettering"] = lettering.inspect(scene, ctx.pages)
     recipe["project"] = render.signature(project)
     recipe["build_and_reopen"] = round(perf_counter()-before, 3)
     camera = scene.camera
