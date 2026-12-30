@@ -204,6 +204,36 @@ class Performance:
             rotation = Euler(tuple(a+(b-a)*lower for a, b in zip(rotation, angles)))
             look = Euler(tuple(a+(b-a)*lower for a, b in zip(look, glance_down)))
             look.y -= .21*swallow
+        elif 1553 <= frame <= 1617:
+            # 10a. Inspect the tray with one eye, then tip the closed bill
+            # down. The chest settles just behind the neck. Blink on the rise.
+            check = _hold(frame, 1562, 1570)
+            dip = ease(1568, 1574, frame)-ease(1580, 1586, frame)
+            near = _hold(frame, 1586, 1605)
+            position.z -= .00068*(ease(1570, 1576, frame)-ease(1581, 1589, frame))
+            look.x += .070*check-.026*dip+.047*near
+            look.y += .095*check+.397*dip-.079*near
+            look.z += -.184*check+.067*dip-.212*near
+            blink = max(blink, _blink(frame, (1583,)))
+        elif 1668 <= frame <= 1736:
+            # 10c. Cross directly between two bearings, then cock the
+            # head a little farther once the near cheek has come round.
+            turn = ease(1696, 1700, frame)
+            far = ease(1674, 1677, frame)-turn
+            near = turn-ease(1721, 1726, frame)
+            tilt = _hold(frame, 1705, 1716)
+            look.x += -.077*far+.046*near+.106*tilt
+            look.y += -.033*far+.048*near-.040*tilt
+            look.z += .310*far-.249*near
+        elif 1785 <= frame <= 1871:
+            # 10e. Lift from the housing to the sky in two steps, keeping
+            # the near eye open towards the camera on the negative Y side.
+            housing = _hold(frame, 1796, 1808)
+            sky = ease(1812, 1817, frame)-ease(1855, 1863, frame)
+            follow = _hold(frame, 1824, 1842)
+            look.x += -.063*housing+.128*sky-.085*follow
+            look.y += .050*housing-.190*sky-.070*follow
+            look.z += .107*housing-.224*sky-.108*follow
         elif reverse:
             # The camera returns after the desk sequence. The bird is facing
             # away from the product with the same anatomical left and right.

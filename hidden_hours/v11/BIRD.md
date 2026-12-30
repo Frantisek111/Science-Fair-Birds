@@ -181,6 +181,18 @@ Repeat the [W07 receipt](BIRD-W07.md#windows-receipt) at 411 and 393 in fresh pr
 | Bite −12 through +26 | Use the **grip** component with the real [product](PRODUCT.md). Watch the lower bill open above the original kernel at (50, 0, 5.2) mm. During the three-picture hold a world-space constraint transfers that one mesh to the mouth. Inspect the edges and the pull into the throat. |
 | 1068, departure | Check the clean sensor picture with the near eye turned toward the lens. During the later reverse release check the rear claw against the tray lip. |
 
+### Three daylight visits
+
+The [MapV2 cuts](../PRODUCTION.md) retain the earlier tray check, sideways look and afternoon eye reveal. In W07 [Profile](review/bird-w07-profile.jpg) the legs almost coincide. [Front](review/bird-w07-front.jpg) separates them, and [Side719](review/bird-w07-side719.jpg) keeps the near eye visible during a downward turn. Use the short turns and still looks in the [great tit orientation study](https://doi.org/10.1111/2041-210X.70051) and the [feeder observations](https://behavecol.es/es/downloads/publications/great-tits-parus-major-increase-vigilance-time-and-reduce-feedin-105.pdf#page=2) as movement references. The following timings are authored for this cut.
+
+| MapV2 pictures | Check in the Windows study |
+|---|---|
+| 10a · 1553–1617 | Check the tray sideways at 1562. Expose **1575** with the closed bill dipped and the chest settling by up to 0.68 mm. Inspect 1581–1586 at quarter pictures. Expect a single closed join at **1583**, then a clear eye at 1586 and 1599. |
+| 10c · 1668–1736 | Compare the far look at 1688 with the turn at 1696–1700. Expose **1703**, then 1710 to see the slight delayed tilt. Keep the two holds distinct. |
+| 10e · 1785–1871 | Start at the housing at 1796, lift at 1812–1817 and follow a little higher. Expose **1825** with the near eye open. Check 1840 in the same light and let the bill settle by 1863. |
+
+For the planned `--kind visits` camera, look from −Y slightly towards +X to separate the shanks and keep the housing on the right. Try 82–105 mm with a matched rail position and focus on the near eye. Compare daylight at −0.36 EV, shutter zero, 1920 × 804 and twenty samples. Check each cut and its handles on reopening. Breathing continues between gestures. Both pads stay at (0, ±10, 0) mm with zero unroll, the wings folded and the bill closed. Confirm ≤2 µm pad drift, ≤5 µm rail penetration and visible clearance to the [lip, seeds and lens](PRODUCT.md) throughout the dip.
+
 ## Fitting the kernel between the two bill tips
 
 **The grip held in [W06](PRODUCT-W06.md#transfer). The revised approach
