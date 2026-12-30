@@ -37,3 +37,34 @@ The names select inclusive absolute pictures at 24 fps. Start with the first row
 5. Inspect `deck_site`, `nail_case_mm`, `other_key` and `free_digit` over the active key. At the 1255–1256 cut expect unchanged device and grip controls and near-zero `cut_step_mm`, the maximum travel of corresponding skin and nail vertices per hand.
 
 These are whole-picture samples. The deck, rounded case and key footprints are analytical. A bevel can change a marginal result. The triangle check excludes attached cuticles, shared vertices, tangencies and coplanar touches. It can miss enclosure, sleeve contact and motion between pictures. Compare the actual W02 views and 100 mm profiles at 1214 and 1382 for web creases, nail edges, skin response, silhouette, contact shadows and cuff continuity before accepting a pose.
+
+## Localise the first web on the W03 hand
+
+Start with Tap alone on the Windows checkout Mark schedules. Use the same `$homeFilm` and `$blender` as above, a fresh output name and the existing [W03](HAND-MOTION-W03.md) input. This command runs no build or render.
+
+```powershell
+$web = (Resolve-Path 'hidden_hours\v11\web_contact.py').Path
+$study = @('--background','--factory-startup','--disable-autoexec',
+           '--python-exit-code','1','--python',$web,'--','--home',$homeFilm)
+& $blender @study --only tap --out Tests/WebTap01
+if ($LASTEXITCODE) {throw 'Inspect the private web summary and Blender log'}
+```
+
+[web_contact.py](web_contact.py) pins the W03 receipts from `6fb8711` under `Film/V11/Tests`. It checks the hand dependencies, edit, project and trace before reopening, then verifies the saved clock, measurements and linked skin. It never saves the project. A failed receipt needs investigation on the original checkout. Keep the originals and refuse a substitute.
+
+| Selection | Source folder | Measurements in this process |
+|---|---|---|
+| `tap` | HandsTap03 | 1214 left. Check the original full cup first, then 0 and 0.5 on a detached copy. Both wrists, every bone, pad compression and phone pose stay fixed. |
+| `lift` | HandsLift03 | 1170 left at the saved strength. Inspect skin height at 1150, 1160–1162 and 1170. Compare 1150 with 1277 in phone space. |
+| `setdown` | HandsSetdown03 | 1281 left. Trace the middle joints and lowest skin vertex at 1270–1281, including the 1272 turn and 1278–1281 desk crossings. |
+| `enter` | HandsEnter03 | 1382 right. Check pressure on Enter, clearance to the deck and Right Shift. |
+| `relax` | HandsRelax03 | 1396 right. Compare the shortest web edges and their neighbouring faces with Enter. |
+
+For a requested follow-up, change both the selection and output folder, for example `--only setdown --out Tests/WebSetdown01`. Each follow-up inspects the native key values. Joint steps are measured only on consecutive pictures. A bone label names the largest vertex weight. The reported middle tip is a bone endpoint.
+
+### Reading the private summary
+
+* Expect `review` on a reproduced warning. `failed` means the comparison is incomplete. Check the original Tap range against 0.9106–2.3198, the seated right index and three left contacts, 5.347 mm right nail clearance and zero sampled crossings. Inspect the other strengths for new warnings.
+* The same neutral edges as [collision.py](collision.py) have a first endpoint within 12 mm of the thumb/index landmark and length over 0.1 mm. The probe reads the final two levels of subdivision. Compare counts outside 0.5–1.8, percentiles and the neutral area touching long edges against total sampled area. A face below half its neutral area is a local review cue. A lone short edge with ordinary neighbours warrants different treatment from a connected stretch across the palm.
+* `witnesses` tracks the same extreme edges across settings. Read neutral lengths, wrist-local and world endpoints, phone coordinates, direction, adjacent edge ratios and incident face areas. Lengths use mm and areas use mm². For Tap, `reach` estimates which strengths could keep all edge lengths below 1.8 times rest if midpoint error is at most 0.001 mm. A null interval rules out that scalar alone under linear interpolation. This estimate excludes compression, contacts and unsampled motion.
+* Keep the JSON, project and log private. Report only revisions, relative folders, status, anonymous indices, ratios, physical measurements and warnings. For a matched photograph compare the loaded lower bezel with [Alert](review/room-w01-alert.jpg) and [Photo](review/room-w01-photo.jpg). The straight band persists after the right hand withdraws. The [Tap profile](review/room-w01-tap.jpg) shows the pointing nail and reflection, with the supporting web outside the crop. Check the [gesture references](HUMAN.md) separately before modifying the pose.
