@@ -308,6 +308,19 @@ def outside_inputs(home):
     return sorted(assets.values())
 
 
+def source_signatures(kind, component, words):
+    """Keep the saved and reopened checks in step, including the illustrated visits."""
+    modules = [*sorted(HERE.glob("*.py")), HERE.parent/"render.py", HERE.parent/"edit.py"]
+    if kind in ("phone", "desk") and component in ("all", "desk"):
+        modules.append(HERE.parent/"records.py")
+    if words:
+        modules.extend(HERE.parent/name for name in ("check_words.py", "score.py", "type_design.py"))
+    signatures = {path.name: render.signature(path) for path in modules}
+    if len(signatures) != len(modules):
+        raise ValueError("Check for duplicate module names in the V11 study")
+    return signatures
+
+
 def run():
     args, root, dest = arguments()
     before = perf_counter()
@@ -340,14 +353,9 @@ def run():
                   shutter=args.shutter, detail=args.detail, sharp=args.sharp, words=args.words,
                   denoise=not args.no_denoise, clock=scene["MapV2"], devices=cards, maps=maps,
                   objects=len(scene.objects), meshes=len(bpy.data.meshes),
-                  code={p.name: render.signature(p) for p in
-                        [*sorted(HERE.glob("*.py")), HERE.parent/"render.py",
-                         HERE.parent/"edit.py"]})
+                  code=source_signatures(ctx.kind, args.component, args.words))
     if args.words:
         recipe["word_motion"] = scene["Word motion"]
-        recipe["code"].update({p.name: render.signature(p) for p in
-                               (HERE.parent/"check_words.py", HERE.parent/"score.py",
-                                HERE.parent/"type_design.py")})
     if args.kind in OUTDOOR and args.light == "day":
         recipe["mist_per_m"], recipe["bounce_scale"] = args.mist, args.bounce
         recipe["opening_scale"] = args.openings

@@ -40,10 +40,7 @@ def _project(home, src):
     if (kind not in STUDIES or "picture" in study or study["version"] != bpy.app.version_string
             or study["clock"] != render.signature(home/"Private"/"MapV2"/"edit.json")):
         raise ValueError("Require a build-only study with the same Blender and edit")
-    code = [*sorted(HERE.glob("*.py")), HERE.parent/"render.py", HERE.parent/"edit.py"]
-    if study["words"]:
-        code.extend(HERE.parent/name for name in ("check_words.py", "score.py", "type_design.py"))
-    if study["code"] != {p.name: render.signature(p) for p in code}:
+    if study["code"] != stage.source_signatures(kind, study["component"], study["words"]):
         raise ValueError("Use the exact source checkout that built this study")
     blend = (src/(kind+".blend")).resolve(strict=True)
     if blend.parent != src or render.signature(blend) != study["project"]:
