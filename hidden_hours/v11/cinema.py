@@ -366,31 +366,65 @@ def _panorama(world):
     return backgrounds[0]
 
 
-def sun_in(scene):
-    """Keep the original sky rotation, key and relative falloff across all lenses."""
+def _winter_sources(scene):
+    """Follow the actual connections from the background to the measured EXR."""
     world = scene.world
     sky = _panorama(world)
     panorama = sky.inputs['Color'].links[0].from_node
     transform = panorama.inputs['Vector'].links[0].from_node
-    measured = V(world["Opening direction"]).normalized()
+    if (panorama.bl_idname != "ShaderNodeTexEnvironment" or panorama.projection != 'EQUIRECTANGULAR'
+            or transform.bl_idname != "ShaderNodeVectorRotate" or transform.rotation_type != 'Z_AXIS'
+            or transform.invert or transform.inputs["Angle"].is_linked
+            or transform.inputs["Center"].is_linked or any(transform.inputs["Center"].default_value)):
+        raise ValueError("Check the measured equirectangular sky and its Z rotation")
     lamps = [o for o in scene.objects if o.type == 'LIGHT' and o.data.type == 'SUN']
     if len(lamps) != 1 or lamps[0].hide_render:
         raise ValueError("Expected one visible winter sun")
-    sun = lamps[0]
+    return sky, panorama, transform.inputs["Angle"], lamps[0]
+
+
+def _direction(world, heading):
+    elevation = world["Source elevation rad"]
+    return V((cos(heading)*cos(elevation), sin(heading)*cos(elevation), sin(elevation)))
+
+
+def aim_daylight(scene, bearing):
+    """Turn the morning sky and its direct light together on the horizontal plane."""
+    if not -180. <= bearing <= 180.:
+        raise ValueError("Choose a sun bearing between -180 and 180 degrees from +X")
+    world = scene.world
+    _, _, angle, sun = _winter_sources(scene)
+    heading = radians(bearing)
+    source = _direction(world, heading)
+    # Vector Rotate turns the lookup ray into the EXR's original coordinates.
+    # Turning the apparent sky to the left turns that ray to the right.
+    angle.default_value = world["Source azimuth rad"] - heading
+    world["Opening direction"] = tuple(source)
+    sun.rotation_euler = (-source).to_track_quat('-Z', 'Y').to_euler()
+    bpy.context.view_layer.update()
+    return source
+
+
+def sun_in(scene):
+    """Check that the measured sky peak and the direct source have one direction."""
+    world = scene.world
+    sky, panorama, angle, sun = _winter_sources(scene)
+    measured = V(world["Opening direction"]).normalized()
+    peak = _direction(world, world["Source azimuth rad"]-angle.default_value)
     key = sun.data
     toward = (sun.rotation_euler.to_matrix() @ V((0., 0., 1.))).normalized()
     name = world["Weather"]
     diffuse, diameter, watts = SKIES[name]
     strength = sky.inputs["Strength"].default_value
     effective = world["Diffuse radiance"]*strength
-    if (toward.dot(measured) < .999999 or not key.normalize
+    if ((toward-measured).length > .00001 or (toward-peak).length > .00001 or not key.normalize
             or not isclose(effective, diffuse, rel_tol=1.e-5)
             or not isclose(key.angle, radians(diameter), rel_tol=1.e-5)
             or not isclose(key.energy, watts, rel_tol=1.e-5)):
         raise ValueError("Winter sun and recorded sky no longer agree")
     return dict(weather=name, direction=list(toward), angle_rad=key.angle,
                 sun_w_m2=key.energy, rgb=list(key.color), diffuse=effective,
-                background=strength, rotation=transform.inputs["Angle"].default_value,
+                background=strength, rotation=angle.default_value,
                 environment=panorama.image.name)
 
 

@@ -86,3 +86,25 @@ if ($LASTEXITCODE) {throw 'Inspect the feather comparison'}
 ```
 
 Keep the original project signature, lens, shutter, map limit and sky identical across both receipts. Compare the W04 breast, throat and upper crown windows. A brighter entire bird with no change in visible texture warrants another lighting or material pass. Retain the numbered 001068.png with its original receipt for the indoor display. The alternatives have no role in the delivery edit until a look has been selected and rebuilt in the source.
+
+## Casting light across the feeder
+
+The left bank in [W04 SunDay](review/garden-w04-sunday.jpg) was already close to white while the cabinet remained in shade. Compare the board and its rail with the [installed Birdfy](https://cdn.shopify.com/s/files/1/0782/9346/7416/files/Feeder_Bamboo5.6_480x480.jpg?v=1697612277) and the layered edge of the snow with [Luke's low morning sun](https://commons.wikimedia.org/wiki/File:Sun_rays_on_the_snow_in_the_morning.jpg). Look for a narrow edge on the lid, relief on the rail and a falloff across the bamboo. Preserve the seed colours, detail in the white cheek and separation between the toes.
+
+The cabinet faces −X. Angles start on +X and increase toward +Y. The default sun is about 40.5° behind the cabinet. A 128° opening reaches the front from the +Y side, across the bird's far shoulder. A −137° opening travels across the near leg. The same [sky measurement](weather.py) supplies the elevation for all three. The native Z rotation is the measured EXR azimuth minus the chosen world angle. The sun and environment turn as one. Aperture, exposure, mist, daytime energy, soft patches of light and camera position remain fixed.
+
+Use the [Windows process and memory checks](STAGE.md) and a single unlettered full garden build for each angle of view. Start from the thin cloud. In this example `$study` names a fresh V11 Tests folder, with `ArcBuild` an existing build-only product orbit from the same checkout.
+
+```powershell
+$common = @('--background','--factory-startup','--disable-autoexec',
+            '--python-exit-code','1','--python','hidden_hours/v11/develop.py',
+            '--','--home',$homeFilm,'--maps','2048','--input',"$study/ArcBuild")
+& $blender @common --sun-bearing 128 --out "$study/ArcFar"
+if ($LASTEXITCODE) {throw 'Inspect the far light'}
+& $blender @common --sun-bearing -137 --out "$study/ArcNear"
+if ($LASTEXITCODE) {throw 'Inspect the near light'}
+```
+
+Each control produces `Bearing.png` and a receipt describing both skies. It leaves the original study and all source files untouched. Do the same at garden 100, portrait 411, grasp 683 and capture 1068. Compare each exposure with the original from that build. Check the original and new sun vectors, rotation, contrast on the snow, reflections inside the glazing, iris and bill shadows. Keep the trial shots separate from paired lettering and the clean sensor capture.
+
+When a direction is convincing across the cut, pass the same `--sun-bearing` to **stage.py** on all the selected builds. The saved project then carries the rotated sky and matching sun. Develop those builds with no bearing override. Check the numbered PNG against its isolated comparison before adopting it. The take receipts include the actual direction and rotation, so mixing skies in the landing proof fails validation.
