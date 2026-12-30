@@ -40,7 +40,15 @@ def _trace(ctx, frame):
                 for k, w in ((-4, 1), (-2, 4), (0, 6), (2, 4), (4, 1))), V()) / 16
 
 
+def recoil(age, amplitude):
+    """Small damped response in metres after a point of contact."""
+    return amplitude*exp(-.56*age)*sin(2.46*age) if age > 0 else 0.
+
+
 def exterior(ctx, frame):
+    if "Angle" in ctx.scene:
+        from . import angles
+        return angles.optics(ctx, frame, ctx.scene["Angle"])
     kind = ctx.kind
     if kind == "garden":
         t = _smooth(-35, 235, frame) - .5
@@ -80,9 +88,7 @@ def exterior(ctx, frame):
         travel = V((pad.x, 0., pad.z))
         centre = travel.lerp(V((0., 0., -.0006)), lock)
         centre += V((.001, -.0017, .0017))
-        hit = max(0, frame-CONTACT)
-        if hit:
-            centre.z += .00022*exp(-.56*hit)*sin(2.46*hit)
+        centre.z += recoil(frame-CONTACT, .00022)
         direction = V((-.73-.14*v, -1., .23-.152*v)).normalized()
         focal_plane = pad.lerp(V((-.0006, -.0099, 0.)), .76*lock)
         return Setup(centre + direction*(.239-.056*v), centre, focal_plane, 100, 19)
@@ -108,6 +114,9 @@ def _key(obj, frame, props):
 
 
 def camera(ctx, override=None, sharp=False):
+    angle = ctx.scene.get("Angle")
+    if angle and override:
+        raise ValueError("Choose either a moving angle or a fixed diagnostic camera")
     data = bpy.data.cameras.new("36 mm horizontal film gate")
     data.sensor_fit = "HORIZONTAL"
     data.sensor_width = 36.
@@ -115,7 +124,7 @@ def camera(ctx, override=None, sharp=False):
     data.dof.use_dof = not sharp
     data.dof.aperture_blades = 9
     data.dof.aperture_ratio = 1.
-    cam = bpy.data.objects.new("Camera | " + ctx.kind.title(), data)
+    cam = bpy.data.objects.new("Camera | " + (angle or ctx.kind).title(), data)
     ctx.scene.collection.objects.link(cam)
     cam.rotation_mode = 'QUATERNION'
     ctx.scene.camera = cam
