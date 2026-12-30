@@ -32,8 +32,18 @@ The pad guide is an animation target. At full approach, `contact.skin` projects 
 
 Check `display_survey.example_labels` for both devices using the 15 rays per visible label. Read the actual text at normal speed and full scale. A close crop can exclude the display completely. If values are legible, the demonstration disclosure must also be clear. Reject any face, including reflections, bright strip over the bird, apparent click before contact or a finger passing through its neighbour.
 
+### Enter without a stray result
+
+The 19° approach in the initial camera plan could leave a readable count in the upper part of the frame just as **Demonstration data** moves to the heading. The new camera looks down about 36° at the press and 38° on release. The lens, focus on the unpressed key, horizontal bearing and dolly distance stay the same. The aim moves a little lower on the deck. This leaves space around the fingertip and places the lower right of the screen above the image. No sheet contents, disclosure positions or key pressures change.
+
+Inspect 1342, 1377, 1382 and 1395 with the normal gesture lens. `gesture_survey.count.top_px` is the distance from the top of the image to the lowest projected corner of the current count on the reopened camera. Positive means above the top. Compare it with the lower Y of `display_survey.labels["Sheet size"].bounds`, subtracting one and multiplying by image height. Check that the rays agree and that the count stays out of the picture. The 56 mm control can show the count together with its disclosure.
+
+`min_top_px` uses that same visible label at all 89 analytic camera positions, assuming the fixed laptop lid. Check one example from either side of Enter, since the text width can change. Inspect the nearest approach at the reported `closest` picture. A corner outside the gate says nothing about reflections, defocus or the projected finger, so still examine the photographs. Inspect the key legend before and after the index covers it. The saved row and disclosure must be readable at 1431 and again at 1495.
+
 ## Inspect the moving words
 
 Use [paired prints](PLATES.md) at the active lyric pages before approving the layout. Page 13.1 crosses from the detection hold to the high phone shot. Its position on the right leaves the new subject clear. The glass sits low at first, so inspect the actual obstruction by the desk at the foot of the letters. As the phone rises the left side opens. A short change of weight carries the viewer across the keyboard. Leave the saved row and the phone notification readable.
+
+The steeper 100 mm shot places the lettering 8 mm beyond the key plane in optical depth. Its lower edge starts at 59.4% of the image from the bottom. Inspect the lower strokes against the neighbouring raised caps throughout the move. Keep the fingertip, nail and moving key separate from the letter shapes.
 
 Compare the last and first frames at each cut. Pages 15.2 and 16.2 retain their age and use adjacent camera references across 1341/1342 and 1430/1431. The curve stores its reference frame, which is independently recalculated at reopen. Review edge spacing, motion, front-face visibility and the printed glyphs. A clear ray can still fall on a washed-out stroke. No word should appear during an instrumental gap.

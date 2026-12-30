@@ -245,7 +245,9 @@ def _gesture_placement(cut, page):
         return "across", Placement((.064, .536, .307, .885), .041, -4., "LEFT", 1,
                                     "regular" if page.part == 1 else "semi", True, 1.96)
     if cut == "Keystroke":
-        return "press", Placement((.064, .536, .307, .885), .019, -3., "LEFT", 1,
+        # The higher camera looks farther down onto the deck. Carry the
+        # lower strokes above the key tops while leaving the nail clear.
+        return "press", Placement((.064, .594, .307, .885), .008, -3., "LEFT", 1,
                                    "semi" if page.line == 15 or page.part == 2 else "regular",
                                    True, 1.96)
     if cut == "Saved row":
