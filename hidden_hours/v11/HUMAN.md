@@ -74,6 +74,20 @@ The [open pair](review/hand-w02-open.jpg) showed a red line across both sets of 
 
 Up to four examples give the dominant bones or nail names, counts and an approximate location in millimetres. `max_web_ratio` compares the most stretched sampled edge on each hand with its neutral length. Inspect the named region for folds even with zero crossings. This check covers the skin and nails. It does not measure overlap depth, completely enclosed geometry, sleeves against skin or motion between samples.
 
-For W03 run the [isolated motion checks](HAND-CHECKS.md) on Windows. Prioritise `tap`, `enter`, `relax` and `cut`, then `pickup`, `lift`, `hold`, `setdown`, `release`, `date`, `species` and `repeat`. Check both hands even outside the camera gate. Compare web peaks with W02, require an unchanged grip at 1255–1256 and inspect the support transfer for a sudden roll or a passing collision. Review the same seven images at matched exposure before judging the new surfaces.
+## What changed after motion W01
+
+[Zoe’s first native replay](HAND-MOTION-W01.md) measured 16 pictures on Windows at `acb7cab`. The two left self-crossing problems from [the W02 stills](HAND-W02.md) cleared. Left case clearance at the tap reached zero. Enter and Relax had no flags and both hands had zero vertex travel at the 1255–1256 cut. The replay produced no new pictures.
+
+The thumbs still crossed from 1212 through 1216. Every pair involved Left Thumb 2 against Right Thumb 3 or its nail. At 1213 the nail accounted for 12 of 196 pairs. At 1214 all 138 were skin, near (−134.44, −167.21, 131.62) mm. Left thumb/index stretch reached 3.3975 times neutral and middle/ring reached 2.1799. Ring/little compressed to 0.4891. The same strains persisted at the cut after the right hand had withdrawn.
+
+The correction is asymmetric. The right hand turns around the planted index by up to 0.24 radians about the glass normal. At an estimated radius of 100 mm this moves the free thumb along an arc of about 24 mm. That estimate describes the turn and gives no measured clearance. The wrist follows from the loaded patch. Level keys receive zero extra rotation.
+
+The support thumb stays at the same side contact. Its knuckle follows the resting saddle direction with a lift over the near corner. Only the supporting hand receives a second weight blend along connected skin near the thumb web. Calibrated distal vertices remain pinned. The ring and little fingers spread less at their bases while the outer joints finish the curl. Device targets, edit, compression curves and diagnostic thresholds are unchanged.
+
+## Paired follow-up on Windows
+
+Use the [isolated motion command](HAND-CHECKS.md) with `--only tap --out Tests/HandsTap02` in a fresh process. Compare all six rows against `HandsTap01` at 1211–1216. The baseline glass gaps are 5.8765, 2.1395, 0.3229, 0, 0 and 1.6218 mm. Inspect both nails, all four loaded pads, each crossing count and all four `web_ratios` per hand. Check the individual ranges even when only the highest stretch appears in the summary.
+
+Repeat with `cut`, `enter` and `relax` in separate unused folders. Require the exact held cut and preserve the seated Enter return with positive deck clearance. Then check `pickup`, `lift`, `hold`, `setdown`, `release`, `date`, `species` and `repeat` for roll, slide or a passing collision. Compare the 75 mm hover and touch and 100 mm profile with W02, including the wrist framing and space beside the left knuckle. Review all seven matched views before accepting the hands.
 
 W02 on the Windows laptop sampled 3,188 MiB peak GPU use and about 17–32 seconds per isolated view. Those numbers belong to W02. Record W03 memory and wall time separately, including the cost of the new node and skin weights. Real device shadows, wrist framing, nail clearance at the key bevel and crease stability in motion still require native Windows inspection.

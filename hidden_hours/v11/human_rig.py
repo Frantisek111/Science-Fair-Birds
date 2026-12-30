@@ -162,7 +162,7 @@ def _blend_webs(rig, profiles):
         i, j = edge.vertices
         links[i].append(j)
         links[j].append(i)
-    blend = {}
+    blend, saddle = {}, {}
     for v, profile in zip(data.vertices, profiles):
         # Pin the calibrated distal patches and preserve the wrist transition.
         if any(name.endswith(" 3") and strength > 0. for name, strength in profile.items()):
@@ -174,11 +174,19 @@ def _blend_webs(rig, profiles):
         amount = max(.87*web, .52*palm)
         if amount > 0.:
             blend[v.index] = amount
+        # The supporting thumb spreads against a fixed index. Distribute
+        # that pull into the palm on both sides of the measured first web.
+        # The tapping hand and all distal pressure vertices stay unchanged.
+        if rig.left:
+            extent = (p-rig.webs["Thumb/Index"]).length
+            if extent < .032:
+                saddle[v.index] = .83*(1 - ease(extent, .013, .032))
     # Diffuse on the sculpt's own edges. Close opposing surfaces have no
     # influence unless they are connected through the fold of the web.
-    for _ in range(13):
+    for step in range(25 if saddle else 13):
         previous = profiles.copy()
-        for i, t in blend.items():
+        region = blend if step < 13 else saddle
+        for i, t in region.items():
             weights = {k: (1-t)*w for k, w in previous[i].items()}
             for j in links[i]:
                 for k, w in previous[j].items():
