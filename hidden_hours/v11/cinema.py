@@ -96,6 +96,9 @@ def exterior(ctx, frame):
     if kind == "feeding":
         from . import feeding
         return feeding.optics(ctx, frame)
+    if kind in ("lens", "record"):
+        from . import detection
+        return detection.optics(ctx, frame)
     if kind == "garden":
         t = _smooth(-35, 235, frame) - .5
         # Look across the clearing at feeder height. The branch crosses

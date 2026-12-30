@@ -21,11 +21,12 @@ PROOF = (480, 719)
 STUDIES = {
     "garden": ("01", 100), "product": ("02", 243),
     "portrait": ("03", 411), "flight": ("04", 574),
-    "feet": ("05", CONTACT+1), "feeding": ("06", 834), "capture": ("07", CAPTURE),
+    "feet": ("05", CONTACT+1), "feeding": ("06", 834),
+    "lens": ("07", 971), "record": ("07", CAPTURE), "capture": ("07", CAPTURE),
     "phone": ("08", 1212), "desk": ("09", 1396),
 }
 OUTDOOR = frozenset(STUDIES) - {"phone", "desk"}
-WILDLIFE = frozenset({"portrait", "flight", "feet", "feeding", "capture"})
+WILDLIFE = frozenset({"portrait", "flight", "feet", "feeding", "lens", "record", "capture"})
 
 
 @dataclass
