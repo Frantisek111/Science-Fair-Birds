@@ -40,6 +40,8 @@ def arguments():
                         help="World drop from aim to lower reflector in metres")
     parser.add_argument("--low-fill", type=float, default=1.,
                         help="Multiplier for the fixed, low, lateral outdoor return")
+    parser.add_argument("--room-return", choices=("corner", "wide", "none"), default="corner",
+                        help="Return light on the observer's desk. Compare wide against W01")
     parser.add_argument("--openings", type=float, default=1.,
                         help="Multiplier for the fixed outdoor branch and eave highlights")
     parser.add_argument("--camera", type=float, nargs=11,
@@ -70,6 +72,8 @@ def arguments():
         parser.error("Use opening and reflector controls only for exterior daylight studies")
     if args.camera and (not all(map(isfinite, args.camera)) or min(args.camera[-2:]) < .1):
         parser.error("Check the physical camera values")
+    if args.room_return != "corner" and (args.kind in OUTDOOR or args.light != "day"):
+        parser.error("Use a return light control only on the indoor day set")
     if args.angle:
         if args.camera or args.component == "land":
             parser.error("Use a landing angle only with a bird and no camera override")
@@ -220,7 +224,8 @@ def populate(ctx, a):
     if a.camera:
         v = a.camera
         camera_override = cinema.fixed(v[:3], v[3:6], v[6:9], v[9], v[10])
-    cinema.light(ctx, a.light, a.mist, a.bounce, a.openings, a.bounce_drop, a.low_fill)
+    cinema.light(ctx, a.light, a.mist, a.bounce, a.openings, a.bounce_drop, a.low_fill,
+                 a.room_return)
     ctx.camera = cinema.camera(ctx, camera_override, a.sharp)
     if a.words:
         from v11 import lettering
@@ -361,6 +366,10 @@ def run():
         raise RuntimeError("Hand surface measurements changed across save and reopen")
     if "daylight" in recipe and args.component == "all" and ctx.kind in ("garden", "product"):
         recipe["window_reflections"] = cinema.reflected_openings(scene)
+    if args.kind not in OUTDOOR and args.component in ("all", "desk"):
+        from v11 import desk_lens
+        recipe["room_return"] = args.room_return if args.light == "day" else None
+        recipe["display_survey"] = desk_lens.inspect(scene)
     if args.words:
         from v11 import lettering
         recipe["lettering"] = lettering.inspect(scene, ctx.pages)
