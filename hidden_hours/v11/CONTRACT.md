@@ -11,7 +11,7 @@ The current working estimates are in [contract.py](contract.py). The light rolls
 | Landmark | World location or dimension |
 |---|---|
 | Front perch | Centre line (0, y, −0.006), radius 0.006, useful y ±0.095 |
-| Feeder | Body along +X, rear support x 0.300, ground z −1.45 |
+| Feeder | Body along +X, rear support x 0.300, ground z −1.65 to allow [Birdfy's recommended clearance](https://support.birdfy.com/product/birdfy-feeder-bamboo/getting-started/) above snow |
 | Objective | Apex near (0.105, 0, 0.050) looking toward −X |
 | Branch | Upper grip surface at (−1.52, 0.12, 0.085), radius 0.006 at both contacts, tangent Y |
 | Workspace | Separate local set, desk z 0, user at −Y, right +X, monitor toward +Y |
