@@ -141,7 +141,7 @@ class Assembly:
         for key in finishes:
             mesh.materials.append(self.palette[key])
         if grain is not None:
-            mesh.materials.append(self.palette["cut" if material != "blackwood" else material])
+            mesh.materials.append(self.palette["blackcut" if material == "blackwood" else "cut"])
             bamboo.grain_uv(mesh, grain, f"{name} {at}", radius)
         obj = self.link(name, mesh, at)
         if bevel:
@@ -210,6 +210,40 @@ def _grate(a):
     return deck
 
 
+def _apron(a):
+    """Local wear on the upper front arris, away from the contact dowel."""
+    height = LIP_Z+.024
+    ring = rectangle(height, .010, .00058)
+    cuts = [(-.099, 0.)]
+    for y, span, chip in ((-.0771, .0031, .00032), (-.0432, .0011, .00046),
+                          (-.0133, .0036, .00058), (.0031, .0019, .00017),
+                          (.0538, .0011, .00035), (.0871, .0023, .00028)):
+        cuts.extend((y+span*t, chip*d) for t, d in
+                    ((-.56, 0), (-.28, .58), (.13, 1.), (.20, .36), (.56, 0)))
+    cuts.append((.099, 0.))
+    verts, faces = [], []
+    n = len(ring)
+    for y, chip in cuts:
+        p = len(verts)
+        for i, (z, x) in enumerate(ring):
+            if i >= 3*n//4:
+                # The last quadrant joins the front plane to the top surface.
+                t = (i-3*n//4)/(n//4-1)
+                x += chip*t
+                z -= chip*(1-t)*.81
+            verts.append((x, y, z))
+            if p:
+                j = (i+1) % n
+                faces.append((p+i-n, p+j-n, p+j, p+i))
+    faces.extend((tuple(reversed(range(n))), tuple(range(p, p+n))))
+    lip = a.mesh("Tray lip", "board", (LIP_X+.005, 0, (LIP_Z-.024)/2),
+                 verts, faces, grain=1, smooth=True)
+    for face in lip.data.polygons:
+        if face.index >= len(faces)-2 or face.index % (n//4) == n//4-1:
+            face.use_smooth = False
+    return lip
+
+
 def _landing(a):
     a.section("01 · Dowel and removable deck")
     r = contract.RAIL_RADIUS
@@ -218,8 +252,7 @@ def _landing(a):
     rail["radius_m"] = r
     rail["useful_half_span_m"] = .095
     rail["contact_top"] = contract.RAIL_TOP
-    lip = a.panel("Tray lip", "board", (LIP_X + .005, 0, (LIP_Z-.024)/2),
-                  (.010, .198, LIP_Z+.024), .00058, grain=1)
+    lip = _apron(a)
     for s, hand in ((1, "Left"), (-1, "Right")):
         # Local profile axes are Z and X. Keep a clean bore through each cheek.
         holes = [circle(r+.00004, .0055-r, -.035, 64),
@@ -263,9 +296,11 @@ def casework(a):
             a.panel(hand + " slide stop", "board", (.1175, y*s, .0188),
                     (.0112, .003, .0024), .00017, grain=1)
         height = .282 - PANE_BOTTOM
-        panels.append(a.panel(hand + " acrylic slide", "acrylic",
-                              (PANE_X-.0015, s*sum(BIN_EDGES)/2, PANE_BOTTOM+height/2),
-                              (.003, .0558, height), .00026))
+        slide = a.panel(hand + " acrylic slide", "acrylic",
+                        (PANE_X-.0015, s*sum(BIN_EDGES)/2, PANE_BOTTOM+height/2),
+                        (.003, .0558, height), .00049)
+        bamboo.slide_uv(slide.data, s)
+        panels.append(slide)
 
     door = a.panel("Pivoting camera cover", "board", (.120, 0, .148),
                    (.010, .080, .270), .00045, grain=2,
