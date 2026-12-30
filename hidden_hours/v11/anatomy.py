@@ -46,7 +46,7 @@ class Shell:
             self.faces.extend((front, back[::-1]) if reverse else (front[::-1], back))
 
 
-def material(name, roughness, *, grain=0., bump=0., coat=0.):
+def material(name, roughness, *, grain=0., bump=0., coat=0., grain_axes=None):
     mat = bpy.data.materials.new(name)
     mat.use_nodes = True
     nodes, links = mat.node_tree.nodes, mat.node_tree.links
@@ -55,7 +55,7 @@ def material(name, roughness, *, grain=0., bump=0., coat=0.):
     bsdf.inputs["Specular IOR Level"].default_value = .33
     if coat:
         bsdf.inputs["Coat Weight"].default_value = coat
-        bsdf.inputs["Coat Roughness"].default_value = .055
+        bsdf.inputs["Coat Roughness"].default_value = .094
         bsdf.inputs["Coat IOR"].default_value = 1.376
 
     def node(kind, x, y):
@@ -69,8 +69,16 @@ def material(name, roughness, *, grain=0., bump=0., coat=0.):
     if grain:
         rest = node("Attribute", -980, 30)
         rest.attribute_name = "Rest"
+        coords = rest.outputs["Vector"]
+        if grain_axes is not None:
+            rest.location.x -= 235
+            scale = node("VectorMath", -980, 30)
+            scale.operation = 'MULTIPLY'
+            links.new(coords, scale.inputs[0])
+            scale.inputs[1].default_value = grain_axes
+            coords = scale.outputs["Vector"]
         noise = node("TexNoise", -720, 30)
-        links.new(rest.outputs["Vector"], noise.inputs["Vector"])
+        links.new(coords, noise.inputs["Vector"])
         noise.inputs["Scale"].default_value = grain
         noise.inputs["Detail"].default_value = 2.
         noise.inputs["Roughness"].default_value = .56
@@ -127,18 +135,21 @@ def hook(obj, control, pivot, weights, name):
 # Millimetres along X. Each station gives crown, keel, lateral radius.
 # One uninterrupted profile runs from the caudal coverts to the forehead.
 _BODY = (
-    (-36, -6.5, -8, .45), (-32, -1, -11, 6), (-28, 3, -13, 9.1),
-    (-21, 7.5, -14.5, 12.2), (-12, 12, -16.7, 14.4), (-4, 14, -17.5, 15.7),
-    (4, 16.5, -17, 15.9), (10, 20, -14, 14.4), (16, 25.8, -9, 12.25),
-    (20, 27.5, -4, 11.9), (23, 27.3, .4, 11.45), (26, 26, 3, 10.43),
-    (29, 24, 5, 8.75), (31.5, 20.5, 7.2, 6.1), (32.7, 17, 9.5, 3.55),
-    (33.45, 14.4, 11.1, 1.9),
+    (-36, -6.5, -8, .45), (-32, -1, -9.75, 6), (-28, 3, -10.52, 9.1),
+    (-23, 6.46, -11.76, 11.7), (-17, 9.94, -13.72, 13.5),
+    (-11, 12.32, -15.96, 14.66), (-4, 14.15, -17.73, 15.72),
+    (1, 15.48, -18.36, 16.15), (6, 17.68, -17.75, 15.65),
+    (10, 20.17, -15.82, 14.55), (13.5, 22.53, -12.64, 13.26),
+    (17.25, 24.36, -8.13, 12.20), (20.45, 25.29, -3.32, 11.97),
+    (23, 25.34, .4, 11.49), (26, 24.77, 3, 10.52),
+    (28.5, 23.21, 4.7, 9.14), (30.75, 20.85, 6.69, 7.06),
+    (32.44, 17.91, 9.12, 4.16), (33.45, 15.08, 11.1, 1.9),
     (34.6, 13.4, 12.4, .48),
 )
 _CHEEK = (
-    (11.8, 12.2, 12.2), (13.7, 9.1, 15.8), (17., 6.9, 16.25),
-    (20., 6.6, 15.7), (23.5, 7.4, 13.65), (26., 8.45, 13.28),
-    (29., 10.15, 13.2), (32.6, 12.45, 12.45),
+    (11.8, 12.8, 12.8), (13.7, 9.8, 15.69), (17., 7.31, 16.3),
+    (20., 6.82, 15.9), (23.5, 7.21, 14.15), (26., 8.16, 13.7),
+    (29., 10.1, 13.28), (32.6, 12.45, 12.45),
 )
 
 
@@ -169,40 +180,46 @@ def _point(x, section, angle):
     y = -s*width*(1.-.048*c)
     # Soft thigh covers on either side of the keel. The ocular recess
     # follows the narrowing forehead, with a much slighter brow above.
-    thigh = exp(-((x+4.)/6.7)**2-((abs(y)-8.)/3.65)**2)*ease(-.25, -.78, c)
-    z -= 3.9*thigh
+    thigh = exp(-((x+5.25)/7.84)**2-((abs(y)-8.22)/4.51)**2)*ease(-.21, -.79, c)
+    z -= 3.66*thigh
     socket = exp(-((x-25.)/2.5)**2-((z-16.)/2.44)**2)
     brow = exp(-((x-24.65)/3.2)**2-((z-18.7)/1.13)**2)
-    y += s*(1.12*socket-.28*brow)
+    y += s*(.91*socket-.23*brow)
     return Vector((x*.001, y*.001, z*.001))
 
 
-_CAP, _BIB = rgb("141b23"), rgb("1b1c20")
-_CHEEK_WHITE, _NAPE = rgb("ebeae0"), rgb("ced0bc")
-_MANTLE, _RUMP = rgb("838439"), rgb("677584")
-_BREAST, _FLANK, _VENT = rgb("ebcc39"), rgb("b4a75d"), rgb("c8c3a9")
+_CAP, _BIB, _BLUE = rgb("141e2b"), rgb("151923"), rgb("2d3e51")
+_CHEEK_WHITE, _NAPE = rgb("eeeee8"), rgb("ced0bc")
+_MANTLE, _RUMP = rgb("747e47"), rgb("617385")
+_BREAST, _FLANK, _VENT = rgb("e7cc45"), rgb("bfb469"), rgb("dbd6bc")
 
 
 def _pigment(point, cheek):
     x, y, z = point*1000.
-    jitter = .146*sin(3.9*x+.88*y-2.1*z)+.09*sin(2.28*y+4.3*z)
+    jitter = .078*sin(1.41*x+.8*y-.4*z)+.047*sin(2.28*y+4.3*z)
     u = abs(y)+jitter
     flank = _BREAST.lerp(_FLANK, ease(4., 15., u)*.82)
-    flank = flank.lerp(_VENT, max(ease(-12., -26., x), .78*ease(-14., -18., z)
-                                  *ease(5., 9., u)))
-    back = _MANTLE.lerp(_RUMP, ease(-15., -29., x))
+    thigh = exp(-((x+6.)/8.5)**2)*ease(-10., -18., z)*ease(4.5, 8., u)
+    flank = flank.lerp(_VENT, max(ease(-10., -25., x), .94*thigh))
+    back = _MANTLE.lerp(_RUMP, max(ease(-15., -29., x), .31*ease(8., 15., u)))
     coat = flank.lerp(back, ease(-1.5, 3., z+jitter+.13*max(0., -x)))
     # Broad male stripe between the legs, continuous with the black bib.
     width = 3.15 + 1.9*exp(-((x+8.)/9.)**2) + 8.65*ease(4., 17., x)
     tie = ease(.46, -.46, u-width)*ease(1., -3., z)*ease(-26., -18., x)
     coat = coat.lerp(_BIB, tie)
     hood = ease(-.65, .65, x+.32*z-12.5+jitter)
-    coat = coat.lerp(_BIB.lerp(_CAP, ease(5., 19., z)), hood)
+    # Subdued slate at the throat and over the brow, separate from the
+    # highlights contributed by the directional groom and the sky.
+    throat = exp(-((z-3.)/5.5)**2-((x-18.)/7.)**2)
+    crown = ease(17., 25., z)*ease(4., 12., x)
+    dark = _BIB.lerp(_CAP, ease(5., 19., z))
+    dark = dark.lerp(_BLUE, .21*throat+.17*crown)
+    coat = coat.lerp(dark, hood)
     nape = ((x-8.5)/2.75)**2 + (u/4.5)**2
     coat = coat.lerp(_NAPE, ease(1.18, .67, nape)*ease(16., 19., z))
     low, high = cheek
     margin = min(z-low, high-z, x-11.8, 32.6-x, u-2.)+jitter
-    return coat.lerp(_CHEEK_WHITE, ease(-.31, .31, margin))
+    return coat.lerp(_CHEEK_WHITE, ease(-.49, .49, margin))
 
 
 class Bird:

@@ -1,5 +1,5 @@
 """Recessed eyes, curved blink, feathered nares and a two-piece feeding bill."""
-from math import cos, exp, pi, sin, tau
+from math import cos, exp, hypot, pi, sin, tau
 from random import Random
 
 from mathutils import Quaternion, Vector
@@ -8,9 +8,17 @@ from .anatomy import Shell, _section, animate, material, rgb, shape
 from .motion import BILL, EYES, MOUTH, NECK, TIP, ease
 
 
-_PUPIL, _IRIS, _LIMBUS = rgb("070609"), rgb("503523"), rgb("191618")
-_MARGIN, _LID = rgb("574841"), rgb("212127")
-_SAG = .00120
+_PUPIL, _IRIS, _LIMBUS = rgb("040608"), rgb("251f1e"), rgb("101118")
+_MARGIN, _LID = rgb("4a4741"), rgb("181d24")
+_SAG = .001025
+
+
+def _rim(c, s, side, w=0.):
+    """Same aperture on cornea and lids. The outer fold sinks under the cap."""
+    x = (1.005+.285*w)*c
+    height = .906 if s >= 0. else .837
+    height += .009*sin(6.5*c+.37*side)-.017*c
+    return x, .036*x+(height+.32*w)*s
 
 
 def _eye(bird, target, side, label, glass, skin):
@@ -19,22 +27,28 @@ def _eye(bird, target, side, label, glass, skin):
     up = right.cross(normal)*side
 
     def at(x, z, offset=0.):
-        depth = .00258 - _SAG*(x*x+z*z) + offset
-        return right*(.00228*x) + up*(.00203*z) + normal*depth
+        depth = .00227 - _SAG*(x*x+z*z) + offset
+        return right*(.00218*x) + up*(.00204*z) + normal*depth
 
     # The catchlight is a real reflection. The annulus inside the cornea
     # carries narrow radial pigment streaks and a shaded peripheral ring.
     globe, rows = Shell(), []
-    for i in range(49):
-        r = .001 + 1.32*i/48.
+    for i in range(57):
+        r = .001 + 1.082*i/56.
         row = []
         for j in range(144):
             a = tau*j/144.
-            streak = .94+.11*sin(41*a+2*r)+.14*sin(23*a+side)+.074*sin(57*a-r)
-            iris = _IRIS*(streak*(.78+.22*cos(14.*(r-.68))))
-            ink = _PUPIL.lerp(iris, ease(.57, .608, r))
-            ink = ink.lerp(_LIMBUS, ease(.79, .945, r))
-            row.append((at(r*cos(a), r*sin(a)), ink))
+            c, s = cos(a), sin(a)
+            u, v = _rim(c, s, side)
+            # Keep the pupil round. Only the peripheral tissue follows the
+            # almond opening. Roll the edge down behind the moving margin.
+            f = ease(.63, 1., r)
+            x, z = r*(c+f*(u-c)), r*(s+f*(v-s))
+            radius = hypot(x, z)
+            streak = .93+.095*sin(41*a+2*r)+.11*sin(23*a+side)+.064*sin(57*a-r)
+            ink = _PUPIL.lerp(_IRIS*streak, ease(.719, .766, radius))
+            ink = ink.lerp(_LIMBUS, ease(.79, .978, radius))
+            row.append((at(x, z, -.00052*ease(1.01, 1.08, r)), ink))
         rows.append(row)
     globe.strip(rows, reverse=side < 0)
     centre = tuple(range(144))
@@ -44,18 +58,24 @@ def _eye(bird, target, side, label, glass, skin):
     lids, closed, arch = Shell(), [], []
     for sign in (1, -1):
         rows = []
-        for i in range(15):
-            w, row = i/14., []
-            for j in range(73):
-                a = pi*j/72.
-                x = -(1.045+.40*w)*cos(a)
-                edge = .92 if sign > 0 else -.843
-                z = .052*x+(edge+sign*.55*w)*sin(a)
-                shut = z + (.172-.021*sign-edge)*sin(a)*(1.-w)**1.25
+        for i in range(18):
+            w, row = i/17., []
+            for j in range(145):
+                a = pi*j/144.
+                c, s = -cos(a), sign*sin(a)
+                x, z = _rim(c, s, side, w)
+                edge_x, edge_z = _rim(c, s, side)
+                join = .036*edge_x+(.165-.014*sign)*sin(a)
+                shut = z+(join-edge_z)*(1.-w)**1.25
                 # The seam lifts over the dome as the lower lid rises.
-                offset = (.000093+.000049*exp(-((w-.19)/.142)**2)
-                          -.00037*ease(.62, 1., w))
-                ink = _MARGIN.lerp(_LID, ease(0., .45, w))*(.89+.10*sin(27*a+side))
+                scale = .5+.5*cos(68*a+2.7*sin(7.*a+side)+2.25*w)
+                broken = (.48+.23*sin(9*a+sign)+.16*cos(17*a+side)+.13*scale)
+                ridge = exp(-((w-.105)/.106)**2)
+                # The moving fold still overlaps the globe two thirds of
+                # the way out during a blink. Bury only its stationary lip.
+                offset = .000039+.000044*broken*ridge-.00084*ease(.69, 1., w)
+                ink = _LID.lerp(_MARGIN, (.24+.68*broken)*ridge)
+                ink *= .92+.11*scale+.073*sin(11*a-4*w)
                 point = at(x, z, offset)
                 row.append((point, ink))
                 closed.append(at(x, shut, offset))
@@ -70,11 +90,12 @@ def _eye(bird, target, side, label, glass, skin):
 # Millimetres from the hinge. Width, culmen, lower edge, mouth line.
 _HORN = (
     (-2.1, 1.83, 2.19, 1.4, -.35), (0., 2.05, 2.62, 1.68, -.43),
-    (1.7, 1.95, 2.50, 1.65, -.51), (4.1, 1.51, 2.02, 1.35, -.53),
-    (7.4, .865, 1.08, .74, -.47), (9., .48, .54, .38, -.46),
+    (1.7, 1.95, 2.50, 1.65, -.51), (4.1, 1.51, 2.12, 1.35, -.53),
+    (7.4, .865, 1.18, .74, -.47), (9., .48, .57, .38, -.46),
     (9.74, .232, .255, .18, -.50), (10.1, .042, .057, .044, -.55),
 )
-_CULMEN, _LOWER, _CUT = rgb("303139"), rgb("45434a"), rgb("69615b")
+_CULMEN, _LOWER, _CUT = rgb("293849"), rgb("282b35"), rgb("c1b6a1")
+_SLATE = rgb("55677a")
 _GAPE, _NARIS = rgb("1b1519"), rgb("110f13")
 
 
@@ -85,17 +106,26 @@ def _horn_point(x, a, upper, section):
     # Low, nearly flat lingual surface. Recess each naris directly into
     # the convex upper horn, with a slightly raised crescent at its edge.
     rise = v**1.22 if v >= 0 else -.024*v
-    ink = _CULMEN if upper else _LOWER
+    ink = _CULMEN.lerp(_SLATE, .56*ease(.08, .96, v)) if upper else _LOWER
+    # Longitudinal growth lines, with the brightest wear confined to
+    # the cutting edge. Fade out at the measured hinge and distal tip.
+    strand = (.53*sin(19*a+.37*x+1.4*sin(5*a-.24*x))
+              +.31*sin(31*a-.28*x+.69*cos(3*a))+.16*cos(12*a-.46*x))
+    exposed = ease(-.05, .24, v)*ease(.31, 1.82, x)*ease(10., 8.53, x)
+    relief = .018*exposed*strand
+    ink = ink*(1.+.27*exposed*strand)
     dent = 0.
     if upper and v > 0:
-        r2 = ((x-1.42+.5*(v-.62))/.655)**2+((abs(u)-.735)/.097)**2
+        r2 = ((x-1.9+.64*(v-.62))/.67)**2+((abs(u)-.735)/.096)**2
         dent = .26*exp(-1.3*r2)-.044*exp(-((r2-1.13)/.48)**2)
         ink = ink.lerp(_NARIS, ease(1.37, .34, r2))
-    ink = ink.lerp(_CUT, .53*ease(.87, 1., abs(u))+.18*ease(7.7, 10., x))
+    wear = .36+.063*cos(.85*x+u)+.051*sin(3.2*x-.7*u)
+    edge = exp(-((v-.115-.021*strand)/.092)**2)*ease(9.9, 7.55, x)
+    ink = ink.lerp(_CUT, wear*edge*(1. if upper else .52))
     ink = ink.lerp(_GAPE, ease(.05, -.13, v))
-    lip = .043*(1.-ease(8.65, 10., x))
-    z = seam + sign*(lip+h*rise-dent*v)
-    return Vector((x*.001, u*(width-dent)*.001, z*.001)), ink
+    lip = .031*(1.-ease(8.65, 10., x))
+    z = seam + sign*(lip+h*rise+(relief-dent)*v)
+    return Vector((x*.001, u*(width+relief-dent)*.001, z*.001)), ink
 
 
 def _mandible(bird, upper, horn):
@@ -114,28 +144,33 @@ def _mandible(bird, upper, horn):
 def _bristles(bird):
     rng = Random(54628)
     shell = Shell()
-    dark, silver = rgb("191e25"), rgb("4d4945")
+    dark, silver = rgb("171b25"), rgb("55535a")
     for side in (-1, 1):
-        for i in range(92):
-            # Short tapered nasal fans leave a break over each opening.
-            f = (i+rng.random())/92.
-            a = -side*(.04+1.50*f)
-            origin = bird.surface(rng.uniform(.031, .03236), a)-NECK
+        for i in range(176):
+            # Splay the leading few filaments over the bare keratin. Short
+            # fans stop at the back of each naris, leaving the opening clear.
+            f = (i+rng.random())/176.
+            a = -side*(.008+1.72*f)
+            origin = bird.surface(rng.uniform(.03087, .03266), a)-NECK
             n = Vector((0., -sin(a), cos(a)))
             origin -= .00011*n
-            x = rng.uniform(1.63, 3.27) - 1.48*exp(-((f-.59)/.13)**2)
-            angle = pi/2+a
+            rim = min(1.555, abs(a)+rng.uniform(-.067, .055))
+            angle = pi/2-side*rim
+            x = rng.uniform(1.81, 3.68)
+            short = ease(.18, .061, abs(abs(cos(angle))-.735))
+            x += (rng.uniform(1.07, 1.39)-x)*short
             endpoint = _horn_point(x, angle, True, _section(_HORN, x))[0]
-            end = BILL-NECK+endpoint+n*rng.uniform(.00007, .00032)
-            breadth = rng.uniform(.000025, .000066)
+            end = BILL-NECK+endpoint+n*rng.uniform(.00008, .00031)
+            breadth = rng.uniform(.000017, .000045)
             tangent = (end-origin).normalized()
             across = tangent.cross(n).normalized()
             tint = dark.lerp(silver, rng.random()**3)
+            arch = n*rng.uniform(.00041, .00098)+across*rng.uniform(-.00026, .00026)
             rows = []
             for j in range(6):
                 t = j/5.
-                spine = origin.lerp(end, t)+n*(.00036*sin(pi*t))
-                r = breadth*(1.025-t)
+                spine = origin.lerp(end, t)+arch*sin(pi*t)
+                r = breadth*(1.025-t)**.74
                 rows.append([(spine+r*(cos(a0)*across+sin(a0)*tangent.cross(across)),
                               tint*(.85+.22*t)) for a0 in (0., tau/3., 2.*tau/3.)])
             shell.strip(rows)
@@ -144,9 +179,10 @@ def _bristles(bird):
 
 class Face:
     def __init__(self, ctx, bird):
-        glass = material("Iris | Reflected sky", .22, coat=.96)
-        skin = material("Lids | Bare margin", .44, grain=6400., bump=.000009)
-        horn = material("Bill | Dark keratin", .36, grain=5500., bump=.000013)
+        glass = material("Iris | Reflected sky", .29, coat=.86)
+        skin = material("Lids | Bare margin", .57, grain=8600., bump=.000012)
+        horn = material("Bill | Dark keratin", .462, grain=7610., bump=.000029,
+                        grain_axes=(.091, 1.24, 1.))
         bird.eye_targets = tuple(bird.empty(label+" | Eye", bird.head, eye-NECK)
                                  for label, eye in zip(("Near", "Far"), EYES))
         self.lids = [_eye(bird, obj, s, label, glass, skin)
