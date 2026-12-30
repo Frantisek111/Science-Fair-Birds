@@ -121,7 +121,7 @@ TRACTS = (Tract("P", 10, 8.6, 2), Tract("S", 9, 9.6, 1),
           Tract("Carpal", 8, 4.12, 2), Tract("Greater", 9, 5.34, 1),
           Tract("Median", 11, 5.10, 1), Tract("Lesser", 14, 4.25, 1),
           Tract("Under", 12, 5.9, 1), Tract("Alula", 3, 4.15, 2),
-          Tract("Scapular", 12, 4.75, 0))
+          Tract("Scapular", 12, 4.75, 0), Tract("Axillary", 9, 4.93, 0))
 
 
 def _flank(x, z):
@@ -139,21 +139,27 @@ def _depth(kind, u):
     return {"P": -.86+.43*u, "S": -.16+1.12*u, "Greater": 1.06+.7*u,
             "Median": 1.7+.61*u, "Lesser": 2.12+.47*u,
             "Scapular": 2.11+.54*u, "Under": -3.08-.32*u,
-            "Carpal": .45+.39*u, "Alula": 1.49+.15*u}[kind]
+            "Carpal": .45+.39*u, "Alula": 1.49+.15*u,
+            "Axillary": -3.76-.26*u}[kind]
 
 
 def _rest(kind, index, u):
     """Fold into a shallow fan, with the primaries lying *over* the tail."""
-    wave = .115*sin(index*3.78+.19)
+    wave = .112*sin(index*3.78+.19)+.068*cos(index*1.41-.34)
     if kind == "P":
         x, z = 5.32-14.35*u, -1.26-.84*u
-        tx, tz = x-PRIMARY[index-1]+7., -1.24+2.35*u
+        # The folded hand is above the tail, but the long inner margins
+        # settle down over its upper surface beyond the back of the rump.
+        # The small outermost primary stays high at the wrist.
+        settle = smooth(27., 54., PRIMARY[index-1]-x)
+        tx, tz = x-PRIMARY[index-1]+7., -1.12+1.16*u-3.74*settle
     elif kind == "S":
         x, z = 5.5-15.35*u, -.97+8.53*u
-        tx, tz = x-SECONDARY[index-1]+4., .56+6.33*u
+        tx, tz = x-SECONDARY[index-1]+4., -2.95+8.18*u+.39*sin(pi*u)
     elif kind == "Greater":
         x, z = 5.65-11.71*u, .12+8.3*u
-        tx, tz = -15.44-5.78*u+.21*cos(index*2.7), -3.21+11.38*u+.41*sin(pi*u)
+        tx = -15.57-5.24*u+.126*cos(index*2.7)-.38*sin(pi*u)
+        tz = -3.24+11.24*u+.46*sin(pi*u)
     elif kind == "Median":
         x, z = 6.88-12.65*u, 1.69+8.26*u
         tx, tz = -10.75-6.95*u, -.85+9.32*u
@@ -163,6 +169,11 @@ def _rest(kind, index, u):
     elif kind == "Under":
         x, z = 4.93-14.52*u, -1.+7.*u
         tx, tz = -10.-12.*u, -4.04+6.91*u
+    elif kind == "Axillary":
+        # These tuck between the flank and the inner wing. Keep them
+        # shy of the lower edge so white underwing never rims the wrist.
+        x, z = 5.26-12.14*u, 5.24+3.01*u
+        tx, tz = -11.21-12.65*u, -.46+4.13*u
     elif kind == "Carpal":
         x, z = 6.41-10.55*u, .19-1.6*u
         tx, tz = -8.81-8.74*u, -4.3+.11*u
@@ -182,9 +193,11 @@ def _air(kind, index, u, f):
         normal = f.hand
         base = f.wrist.lerp(f.knuckle, .05+.94*u)
         if kind == "Alula":
-            base = f.wrist+X*(2.5+.7*u)+normal*(.81+.7*u)
-            theta = 104.+19.*u+12*f.brake
-            rise = .13+.14*f.brake
+            # Keep the thumb feathers on the leading surface in cruise.
+            # A small slot opens above the palm as the bird brakes.
+            base = f.wrist+X*(.8+.95*u+1.3*f.brake)+normal*(.36+.45*u+.7*f.brake)
+            theta = 95.+10.*u+(12.+5.*u)*f.brake
+            rise = .047+.12*f.brake
         else:
             if kind == "P":
                 theta = (21., 29., 37., 46., 56., 67., 77., 87., 97., 104.)[index-1]
@@ -199,6 +212,15 @@ def _air(kind, index, u, f):
         base = f.shoulder.lerp(f.elbow, .88*u)+f.cover*(2.42-1.2*u)
         normal = f.cover
         direction = -X + f.span*(.029+.56*u)-.062*normal
+    elif kind == "Axillary":
+        # The underside needs its own cover between the shoulder and
+        # elbow. The inner shafts lie against the body and the outer ones
+        # spread onto the bases of the secondaries as the humerus lifts.
+        normal = f.cover
+        base = f.shoulder.lerp(f.elbow, .065+.89*u)-normal*(.59+1.12*sin(pi*u))
+        along = (f.elbow-f.shoulder).normalized()
+        span = (along-X*along.x).normalized()
+        direction = -X+span*(.114+.36*u)-normal*(.163-.083*u)
     else:
         normal = f.fore
         base = f.wrist.lerp(f.elbow, u)
@@ -247,16 +269,28 @@ def _seated(obj, blade, root, aim, u, inverse):
         v = 1000.*blade.side*y-line
         tilt = (aim.z-root.z)/blade.length
         x1 = root.x+mm*dx+tilt*.73*v
-        z1 = root.z+(aim.z-root.z)*s+.43*sin(pi*s)+v*(.69 if blade.long else .87)
+        # The inner web of the last tertials turns over onto the wedge
+        # of the rump. Their edges present as narrow lines in profile.
+        sweep = sin(pi*s)
+        width = .69 if blade.long else .87
+        if kind == "S":
+            width *= 1.-.56*smooth(.627, .98, u)*smooth(.05, 2.67, v)
+        z1 = root.z+(aim.z-root.z)*s+.43*sweep+v*width
+        if blade.long:
+            z1 -= (1.25-.91*u)*sweep*s
+        elif kind == "Greater":
+            # The last millimetres of opposed tips overlap along one
+            # shallow diagonal. Keep a little wear in that alignment.
+            x1 -= (.41*v+.083*sin(3.21*v+blade.phase))*smooth(.47, .96, t)
         # Exposed rims retain the local cambers and their small stem relief.
         # The deep part enters the leading-edge plumage instead of a gap.
         # A feather's leading margin lies over the preceding one. Prevent
         # the full flight camber from swallowing that fine pale selvage.
         relief = 1000.*z-rise
         if kind == "S":
-            relief = .22*relief - .101*v
+            relief = .184*relief - .085*v - .061*max(0., v-.84)**2*smooth(.62, .99, u)
         elif kind == "P":
-            relief = .28*relief - .047*v
+            relief = .218*relief - .041*v
         elif kind == "Greater":
             relief = .39*relief - .054*v
         else:

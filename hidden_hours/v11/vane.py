@@ -44,20 +44,40 @@ def material():
     noise.inputs["Detail"].default_value = 2.
     noise.inputs["Roughness"].default_value = .58
     join(rest.outputs["Vector"], noise.inputs["Vector"])
-    tone = node("MixRGB", -337, 364)
+    # Also resolve groups of coarser branching barbs. A single 86 micron
+    # field falls below one pixel in a wider lens, leaving featureless webs.
+    # Both textures share the bent, rest-space line of each barb right
+    # through the fold and the wing's elastic deflection.
+    bundle = node("TexNoise", -785, -578)
+    bundle.label = "Groups of interlocked barbs"
+    bundle.inputs["Scale"].default_value = .265
+    bundle.inputs["Detail"].default_value = 1.65
+    bundle.inputs["Roughness"].default_value = .49
+    join(rest.outputs["Vector"], bundle.inputs["Vector"])
+    grain_field = node("MixRGB", -536, -183)
+    grain_field.inputs[0].default_value = .58
+    join(noise.outputs["Fac"], grain_field.inputs[1])
+    join(bundle.outputs["Fac"], grain_field.inputs[2])
+    modulation = node("MapRange", -536, 110)
+    modulation.inputs["From Min"].default_value = .26
+    modulation.inputs["From Max"].default_value = .74
+    modulation.inputs["To Min"].default_value = .53
+    modulation.inputs["To Max"].default_value = 1.36
+    join(grain_field.outputs[0], modulation.inputs["Value"])
+    tone = node("MixRGB", -320, 364)
     tone.blend_type = 'MULTIPLY'
-    tone.inputs[0].default_value = .35
+    tone.inputs[0].default_value = .94
     join(side.outputs[0], tone.inputs[1])
-    join(noise.outputs["Fac"], tone.inputs[2])
+    join(modulation.outputs["Result"], tone.inputs[2])
     grain = node("Bump", -336, -105)
     grain.inputs["Strength"].default_value = .22
     grain.inputs["Distance"].default_value = .000023
-    join(noise.outputs["Fac"], grain.inputs["Height"])
+    join(grain_field.outputs[0], grain.inputs["Height"])
     base = nodes["Principled BSDF"]
     base.location = (-85, 363)
     base.inputs["Roughness"].default_value = .555
     base.inputs["Specular IOR Level"].default_value = .26
-    base.inputs["Sheen Weight"].default_value = .046
+    base.inputs["Sheen Weight"].default_value = .071
     join(tone.outputs[0], base.inputs["Base Color"])
     join(grain.outputs[0], base.inputs["Normal"])
     thin = node("BsdfTranslucent", -61, -265)
@@ -76,20 +96,24 @@ def material():
 def _tone(kind, i, t, u, noise):
     edge = smooth(.855, .994, abs(u))
     leading = smooth(-.71, -.956, u)
-    edge_start = .872+.018*noise-.035*abs(u)+.011*sin(2.56*i+u*5.36)
-    end = smooth(edge_start, edge_start+.067, t)
+    edge_start = .876+.011*noise-.023*abs(u)+.008*sin(2.56*i+u*5.36)
+    end = smooth(edge_start, edge_start+.049, t)
     # P counts from wrist out. S includes the three stepped tertials.
     if kind == "P":
         top = INK.lerp(SLATE, .25*(1.-t)+.19)
-        top = top.lerp(ASH, .80*leading + .095*edge)
+        trim = smooth(-.735, -.951, u)*smooth(.12, .43, t)
+        top = top.lerp(ASH, .89*trim + .058*edge)
         underside = SLATE.lerp(SILVER, .28+.34*t)
     elif kind == "S":
-        top = INK.lerp(SLATE, .25+.16*t)
-        trim = smooth(-.776, -.965, u)*smooth(.14, .41, t)
+        top = INK.lerp(SLATE, .265+.12*t+.049*sin(1.48*i+.6))
+        trim = smooth(-.782, -.974, u)*smooth(.14, .41, t)
         if i >= 7:
-            top = top.lerp(CHALK, .74*max(trim, .62*edge, smooth(.976, .997, t)))
+            # The pale margin thins as it turns around the tip. A white
+            # cap on the whole distal surface drew three regular wedges.
+            worn = smooth(.922, .998, u)*(.30+.09*noise)
+            top = top.lerp(CHALK, .79*max(trim, worn, .16*smooth(.986, .999, t)))
         else:
-            top = top.lerp(SILVER, .095*edge+.68*trim)
+            top = top.lerp(SILVER, .066*edge+.77*trim)
         underside = SLATE.lerp(SILVER, .39+.19*t)
     elif kind == "R":
         top = INK.lerp(SLATE, .62 if i < 4 else .27)
@@ -101,6 +125,10 @@ def _tone(kind, i, t, u, noise):
             stripe = .68*leading*smooth(.64, .85, t)
         top = top.lerp(CHALK, stripe)
         underside = SLATE.lerp(CHALK, .31+.62*stripe)
+    elif kind == "Axillary":
+        top = SLATE.lerp(ASH, .34+.108*noise)
+        underside = ASH.lerp(CHALK, .64+.081*noise-.14*abs(u))
+        underside = underside.lerp(MOSS, .17*(1.-t))
     elif kind == "Under":
         top = underside = ASH.lerp(SILVER, .66+.13*noise)
     elif kind == "Alula":
@@ -113,7 +141,9 @@ def _tone(kind, i, t, u, noise):
         top = SLATE.lerp(ASH, .26-.17*t+.17*edge+.04*noise)
         if kind == "Greater":
             # The white bar belongs only to these greater-covert tips.
-            top = top.lerp(INK, .38-.27*leading).lerp(CHALK, end*(.87+.081*noise))
+            top = top.lerp(INK, .38-.27*leading)
+            top = top.lerp(ASH, .32*leading*smooth(.46, .74, t))
+            top = top.lerp(CHALK, end*(.85+.058*noise+.046*sin(i*1.95)))
         elif kind == "Lesser":
             top = top.lerp(MOSS, .09+.24*(1.-t))
         elif kind == "Carpal":
@@ -165,6 +195,12 @@ class Vane:
         shoulder = .068+.932*sqrt(smooth(.03, .31, t))
         closing = .78-.17*outer if self.long else .64
         tip = max(.013, sqrt(max(0., 1.-(max(0., t-closing)/(1.-closing))**2)))
+        if kind == "Greater":
+            # Short broad terminals meet almost flush in the folded bar.
+            # Feather-specific wear keeps their boundary slightly irregular.
+            closing = .779+.038*cos(self.phase+.45*u)
+            profile = max(0., (t-closing)/(1.-closing))
+            tip = max(.013, max(0., 1.-profile**2.93)**.385)
         trim = 1.-cut*smooth(.47, .99, abs(u))
         spread = self.width*broad*neck*shoulder*tip*trim
         delta = spread*u
@@ -261,11 +297,22 @@ class Vane:
             height = self.rng.uniform(.044, .193)
             curl = self.rng.uniform(-.090, .14)
             width = self.rng.uniform(.018, .046)
+            fringe = self.kind == "Greater" and k%3 == 2
+            if fringe:
+                # Extend a broken fringe from the distal web, not just
+                # the sides of the vane. Reuse the same number of strips.
+                start = .84+.083*inner
+                tip = .952+.038*outer
+                inner *= .68
+                extension = .114+.121*sin(self.phase+1.57*k)+.185*outer
             for step in range(4):
                 w = step/3.
                 t = start+(tip-start)*w
                 u = sign*(inner+(outer-inner)*w+curl*sin(pi*w))
                 x, y, z = self.sample(t, u)
+                if fringe:
+                    x += extension*w*w
+                    y += sign*(.17+.28*inner)*w*w
                 a, b = _tone(self.kind, self.i, t, u, .34*sin(.73*k+2.*w))
                 breadth = width*(1.-.94*w*w)
                 for d in (-breadth, breadth):
