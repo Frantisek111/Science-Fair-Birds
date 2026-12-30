@@ -217,7 +217,7 @@ def _inventory(root):
               group["Unique triangles"], "unique triangles,", group["Placed triangles"], "placed")
 
 
-def build(ctx):
+def build(ctx, *, ridge=False):
     """Assemble a complete garden or report a missing input before rendering."""
     from . import branch, forest, terrain, weather
     from .motion import seconds
@@ -232,7 +232,7 @@ def build(ctx):
 
     clock = partial(seconds, depart=ctx.event("12", "depart"))
     g = SimpleNamespace(ctx=ctx, root=root, group=group, lib=Library(ctx), seconds=clock)
-    g.sun = weather.world(g)
+    g.sun = weather.world(g, ridge=ridge)
     g.bark = _willow(g.lib)
     g.shoot = mottled("Cinnamon shoots", (.054, .020, .014), (.19, .092, .035), 86)
     g.bud = mottled("Closed buds", (.042, .012, .008), (.27, .066, .029), 185, .48, .00007)

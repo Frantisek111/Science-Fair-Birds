@@ -11,8 +11,8 @@ from .branch import Batch, UP
 from .contract import GROUND, PROOF
 
 
-def _measure(image):
-    """Average a 1.4° patch, avoiding hot pixels and the edited lower hemisphere."""
+def _upper(image):
+    """Linear RGB and luminance above the horizon, excluding the edited lower half."""
     width, height = image.size
     if (width, height) != (4096, 2048) or not image.is_float:
         raise ValueError(f"Expected a linear 4K equirectangular EXR, got {image.name}")
@@ -23,6 +23,13 @@ def _measure(image):
     y = np.einsum("ijk,k->ij", rgb, np.array((.2126, .7152, .0722), dtype=np.float32))
     if not np.isfinite(y).all() or y.max() <= 0:
         raise ValueError("Invalid sky radiance in " + image.name)
+    return rgb, y
+
+
+def _measure(image):
+    """Average a 1.4° patch, avoiding hot pixels in the overcast sky."""
+    width, height = image.size
+    rgb, y = _upper(image)
     bins = y.reshape(height//32, 16, width//16, 16).mean(axis=(1, 3))
     j, i = np.unravel_index(bins.argmax(), bins.shape)
     # Cycles looks up u = .5 - atan2(y, x)/tau and v = .5 + elevation/pi.
@@ -40,13 +47,67 @@ def _measure(image):
     return float(azimuth), float(elevation), float(diffuse), tuple(map(float, channels))
 
 
-def world(g):
-    path = g.lib.find("snow_field_puresky", (".exr",))
+def _sunrise(image):
+    """Transfer the measured bright core to one editable low sun, once."""
+    rgb, y = _upper(image)
+    rows, w = y.shape
+    step = tau/w
+    j, i = np.unravel_index(y.argmax(), y.shape)
+    # Estimate the cloud radiance just outside the disk. Use a local
+    # patch with horizontal wrap so a seam never cuts the measurement.
+    dy, dx = np.mgrid[-26:27, -26:27]
+    d = (dx*cos((j+.5)*step))**2+dy**2
+    annulus = (d >= (1.2*pi/180./step)**2) & (d < (1.9*pi/180./step)**2)
+    annulus &= (j+dy >= 0) & (j+dy < rows)
+    ring = rgb[j+dy[annulus], (i+dx[annulus]) % w].max(axis=1)
+    cap = float(np.float32(2.*np.percentile(ring, 95)))
+    if not 0. < cap < y[j, i]:
+        raise ValueError("Check the original unclipped Rocky Ridge sun")
+
+    # The world shader takes the component-wise minimum with this same
+    # ceiling. Only integrate what it removes. At this resolution one
+    # pixel spans 0.08789 degrees along the equator.
+    jj, ii = np.nonzero(np.any(rgb > cap, axis=2))
+    if not 4 <= len(jj) < 4096:
+        raise ValueError("Check the extent of the low sun in the 4K environment")
+    excess = np.maximum(0., rgb[jj, ii].astype(np.float64)-cap)
+    a, e = pi-(ii+.5)*step, (jj+.5)*step
+    rays = np.column_stack((np.cos(a)*np.cos(e), np.sin(a)*np.cos(e), np.sin(e)))
+    flux = (excess @ np.array((.2126, .7152, .0722)))*np.cos(e)
+    axis = flux @ rays
+    axis /= np.linalg.norm(axis)
+    share = float(flux[(rays @ axis) >= cos(pi/90.)].sum()/flux.sum())
+    source = atan2(axis[1], axis[0])
+    elevation = atan2(axis[2], np.hypot(*axis[:2]))
+    if not (share > .99 and 0. < elevation < pi/12.):
+        raise ValueError(f"Check the isolated low sun, {share=}, {elevation=}")
+
+    # For equal angular pixels, horizontal response weights the sky
+    # by its solid angle and angle of incidence. A matte white surface
+    # returns this weighted mean. Store what the disk alone contributed.
+    lat = (np.arange(rows)+.5)*step
+    weights = np.sin(lat)*np.cos(lat)
+    total = np.average(rgb.mean(axis=1, dtype=np.float64), axis=0, weights=weights)
+    disk = (weights[jj] @ excess)/(w*weights.sum())
+    channels = total-disk
+    if not (np.all(channels > 0) and np.all(disk >= 0) and disk.max() > 0):
+        raise ValueError("Invalid sunrise separation")
+    diffuse = float(channels @ np.array((.2126, .7152, .0722)))
+    return ((source, elevation, diffuse, tuple(map(float, channels))),
+            {"Disk horizontal RGB": tuple(map(float, disk)),
+             "Disk pixels": len(jj), "Disk fraction": share, "Sky ceiling": cap})
+
+
+def world(g, *, ridge=False):
+    slug = "rocky_ridge_puresky" if ridge else "snow_field_puresky"
+    path = g.lib.find(slug, (".exr",))
     image = bpy.data.images.load(str(path), check_existing=True)
-    source, elevation, diffuse, channels = _measure(image)
+    readings, disk = _sunrise(image) if ridge else (_measure(image), None)
+    source, elevation, diffuse, channels = readings
     heading = atan2(.64, .75)
     sun = Vector((cos(heading)*cos(elevation), sin(heading)*cos(elevation), sin(elevation)))
-    sky = bpy.data.worlds.new("Winter  •  Snow field, morning break")
+    title = "Rocky Ridge" if ridge else "Snow field, morning break"
+    sky = bpy.data.worlds.new("Winter  •  "+title)
     sky.use_nodes = True
     g.ctx.scene.world = sky
     tree = sky.node_tree
@@ -64,7 +125,20 @@ def world(g):
     env.projection = 'EQUIRECTANGULAR'
     tree.links.new(coords.outputs["Generated"], rotate.inputs["Vector"])
     tree.links.new(rotate.outputs["Vector"], env.inputs["Vector"])
-    tree.links.new(env.outputs["Color"], light.inputs["Color"])
+    colour = env.outputs["Color"]
+    if disk:
+        for key, value in disk.items():
+            sky[key] = value
+        ceiling = tree.nodes.new("ShaderNodeVectorMath")
+        ceiling.operation = 'MINIMUM'
+        ceiling.label = "Separate measured solar disk"
+        ceiling.inputs[1].default_value = (disk["Sky ceiling"],)*3
+        ceiling.location = light.location.copy()
+        light.location.x += 220.
+        output.location.x += 220.
+        tree.links.new(colour, ceiling.inputs[0])
+        colour = ceiling.outputs[0]
+    tree.links.new(colour, light.inputs["Color"])
     tree.links.new(light.outputs[0], output.inputs["Surface"])
     # An unoccluded horizontal white diffuse swatch receives 0.70 from sky alone.
     light.inputs["Strength"].default_value = .70/diffuse

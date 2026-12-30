@@ -15,6 +15,9 @@ _EAVE = "Snow return | Open side of the eave"
 SKIES = {"cloud": (.70, 3.2, 1.56),
          "veil": (.475, 1.18, 4.55),
          "frost": (.406, .96, 5.53),
+         # For this clear sky set total horizontal return. Both parts
+         # are measured from one original panorama in weather._sunrise.
+         "ridge": (.83, .535, None),
          "break": (.345, .84, 7.65)}
 
 _FROST_SKY = (.776, .938, 1.122)
@@ -466,6 +469,27 @@ def _frost_balance(world):
     tree.links.new(gain.outputs[0], socket)
 
 
+def _winter_energy(world):
+    """Horizontal diffuse return, diameter, direct normal energy and tint."""
+    name = world["Weather"]
+    target, diameter, watts = SKIES[name]
+    if name != "ridge":
+        return target, diameter, watts, _FROST_SUN if name == "frost" else (1., .914, .808)
+    sky = _sky_energy(world)
+    disk = world["Disk horizontal RGB"]
+    height = sin(world["Source elevation rad"])
+    direct = sum(a*b for a, b in zip(disk, (.2126, .7152, .0722), strict=True))
+    if not (sky > 0. and direct > 0. and height > 0. and min(disk) >= 0.
+            and world["Disk fraction"] > .99 and 4 <= world["Disk pixels"] < 4096):
+        raise ValueError("Check the measured sunrise above the winter garden")
+    strength = target/(sky+direct)
+    # A horizontal Lambertian white face returns E * sin(elevation) / pi.
+    # Recover the normal energy and the colour of the separated light.
+    peak = max(disk)
+    watts = strength*peak*pi/height
+    return strength*sky, diameter, watts, tuple(x/peak for x in disk)
+
+
 def _winter_sources(scene):
     """Follow the actual connections from the background to the measured EXR."""
     world = scene.world
@@ -478,12 +502,35 @@ def _winter_sources(scene):
                 or (V(gain.inputs[1].default_value)-V(_FROST_SKY)).length > 1.e-6):
             raise ValueError("Check the measured winter sky colour balance")
         panorama = gain.inputs[0].links[0].from_node
+    elif world["Weather"] == "ridge":
+        split = panorama
+        cap = world["Sky ceiling"]
+        if (split.bl_idname != "ShaderNodeVectorMath" or split.operation != 'MINIMUM'
+                or split.mute or not split.inputs[0].is_linked or split.inputs[1].is_linked
+                or not cap > 0. or tuple(split.inputs[1].default_value) != (cap,)*3):
+            raise ValueError("Check the measured ceiling on the sunrise background")
+        panorama = split.inputs[0].links[0].from_node
+        if (panorama.bl_idname != "ShaderNodeTexEnvironment" or not panorama.image
+                or panorama.image.name != "rocky_ridge_puresky_4k.exr" or panorama.mute
+                or not panorama.inputs['Vector'].is_linked or sky.inputs["Strength"].is_linked
+                or split.inputs[0].links[0].from_socket.name != "Color"):
+            raise ValueError("Use the original 4K Rocky Ridge EXR")
     transform = panorama.inputs['Vector'].links[0].from_node
     if (panorama.bl_idname != "ShaderNodeTexEnvironment" or panorama.projection != 'EQUIRECTANGULAR'
             or transform.bl_idname != "ShaderNodeVectorRotate" or transform.rotation_type != 'Z_AXIS'
             or transform.invert or transform.inputs["Angle"].is_linked
             or transform.inputs["Center"].is_linked or any(transform.inputs["Center"].default_value)):
         raise ValueError("Check the measured equirectangular sky and its Z rotation")
+    if world["Weather"] == "ridge":
+        outputs = [node for node in world.node_tree.nodes
+                   if node.bl_idname == "ShaderNodeOutputWorld" and node.is_active_output]
+        source = transform.inputs["Vector"]
+        if (len(outputs) != 1 or not outputs[0].inputs["Surface"].is_linked
+                or outputs[0].inputs["Surface"].links[0].from_node != sky
+                or sky.mute or transform.mute or not source.is_linked
+                or source.links[0].from_node.bl_idname != "ShaderNodeTexCoord"
+                or source.links[0].from_socket.name != "Generated"):
+            raise ValueError("Keep the measured panorama on the active world output")
     lamps = [o for o in scene.objects if o.type == 'LIGHT' and o.data.type == 'SUN']
     if len(lamps) != 1 or lamps[0].hide_render:
         raise ValueError("Expected one visible winter sun")
@@ -523,7 +570,7 @@ def sun_in(scene):
     key = sun.data
     toward = (sun.rotation_euler.to_matrix() @ V((0., 0., 1.))).normalized()
     name = world["Weather"]
-    diffuse, diameter, watts = SKIES[name]
+    diffuse, diameter, watts, tint = _winter_energy(world)
     strength = sky.inputs["Strength"].default_value
     effective = _sky_energy(world)*strength
     if ((toward-measured).length > .00001 or (toward-peak).length > .00001 or not key.normalize
@@ -535,6 +582,13 @@ def sun_in(scene):
                   sun_w_m2=key.energy, rgb=list(key.color), diffuse=effective,
                   background=strength, rotation=angle.default_value,
                   environment=panorama.image.name)
+    if name == "ridge":
+        if (V(key.color)-V(tint)).length > 1.e-6:
+            raise ValueError("Check the colour measured from the low solar disk")
+        record.update(sky_rgb=list(world["Diffuse radiance RGB"]),
+                      disk_rgb=list(world["Disk horizontal RGB"]), pixels=world["Disk pixels"],
+                      share=world["Disk fraction"], ceiling=world["Sky ceiling"],
+                      elevation=world["Source elevation rad"])
     if name == "frost":
         if (V(key.color)-V(_FROST_SUN)).length > 1.e-6:
             raise ValueError("Check the colour of the low direct source")
@@ -646,16 +700,17 @@ def light(ctx, look, mist=.014, bounce=1., openings=1., drop=BOUNCE_DROP, low_fi
     source = V(ctx.garden.sun).normalized()
     if source.z <= 0:
         raise ValueError("Check sky orientation against the ground plane")
-    diffuse, diameter, direct = SKIES[weather]
     sky = ctx.scene.world
     sky["Weather"] = weather
     if frost:
         _frost_balance(sky)
+    diffuse, diameter, direct, tint = _winter_energy(sky)
     _panorama(sky).inputs["Strength"].default_value = diffuse/_sky_energy(sky)
-    key = bpy.data.lights.new("Soft break in the cloud", 'SUN')
+    label = "Low sun over the ridge" if weather == "ridge" else "Soft break in the cloud"
+    key = bpy.data.lights.new(label, 'SUN')
     key.normalize = True
     key.angle, key.energy = radians(diameter), direct
-    key.color = _FROST_SUN if frost else (1., .914, .808)
+    key.color = tint
     sun = bpy.data.objects.new(key.name, key)
     ctx.scene.collection.objects.link(sun)
     sun.rotation_euler = (-source).to_track_quat('-Z', 'Y').to_euler()

@@ -39,7 +39,7 @@ def arguments():
                         help="Omit the title, question and credit on an unlettered background study")
     parser.add_argument("--light", choices=("day", "sky", "neutral", "rake"), default="day")
     parser.add_argument("--weather", choices=tuple(cinema.SKIES), default="cloud",
-                        help="Outdoor daylight at the measured winter sun direction")
+                        help="Outdoor daylight from Snow Field, or Rocky Ridge for ridge")
     parser.add_argument("--sun-bearing", type=float,
                         help="World azimuth of the winter light in degrees from +X toward +Y")
     parser.add_argument("--mist", type=float, default=.014, help="Outdoor day scattering per metre")
@@ -286,7 +286,7 @@ def _outside(ctx, a):
         ctx.product = product.build(ctx)
     if a.component in ("all", "land"):
         from v11 import environment
-        ctx.garden = environment.build(ctx)
+        ctx.garden = environment.build(ctx, ridge=a.weather == "ridge")
         if a.fir_spray:
             from v11 import spray
             spray.build(ctx.garden)
