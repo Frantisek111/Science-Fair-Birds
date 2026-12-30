@@ -155,7 +155,18 @@ def _near_fir(g, group):
     grains.emit(group, "Silver fir  •  Loose grains", g.ice)
 
 
-def _umbel(stalks, husks, frost, p, span, rng):
+def _bowed_stem(path):
+    """Keep the rooted third upright, then turn the dry stem towards −Y."""
+    # Rotate each original span about X, retaining its length and lateral
+    # wander. Ease the neck up a little under the spreading seed head.
+    arc = path[:4]
+    turns = (.14, .47, .825, 1.08, 1.17, 1.14)
+    for a, b, angle in zip(path[3:-1], path[4:], turns, strict=True):
+        arc.append(arc[-1] + Matrix.Rotation(angle, 3, 'X') @ (b-a))
+    return arc
+
+
+def _umbel(stalks, husks, frost, p, span, rng, incline=None):
     """Dried umbels with bent secondary spokes and dark cup-shaped husks."""
     exposed = rng.random()
     bend = _radial(rng.random()*tau)*rng.uniform(.09, .47)
@@ -164,6 +175,11 @@ def _umbel(stalks, husks, frost, p, span, rng):
         offset = radial*span*rng.uniform(.19, 1.)
         tip = p+offset+UP*span*(.93-.54*offset.length/span+bend.dot(radial))
         kink = p.lerp(tip, .55) - UP*.006 + bend*span*.19
+        if incline is not None:
+            # The spokes follow the bowed neck. The little cups open
+            # upwards and catch snow on their upper rims as before.
+            kink = p + incline @ (kink-p)
+            tip = p + incline @ (tip-p)
         stalks.tube(*smooth_path([p, kink, tip], [.00083, .00053, .00031], 2), 6)
         for j in range(rng.randint(2, 5)):
             cup = tip+(_radial(j*1.571+i)*.003 + UP*rng.uniform(.0015, .005))
@@ -211,7 +227,7 @@ def _border(g, group):
                                (3.28, -2.36, 1.42, 6), (2.07, 3.18, 1.23, 7),
                                (-3.36, 1.27, 1.18, 5), (4.54, -.18, 1.51, 8),
                                (3.3, 3.82, 1.07, 5), (6.2, 2.59, 1.24, 7)):
-        for _ in range(count):
+        for plant in range(count):
             base = _foot(g, x+rng.uniform(-.092, .092), y+rng.uniform(-.07, .07))-UP*.027
             lean = Vector((rng.uniform(-.18, .16), rng.uniform(-.16, .21), 0))
             tip = base + lean + UP*reach*rng.uniform(.72, 1.08)
@@ -219,13 +235,28 @@ def _border(g, group):
             path, widths = smooth_path([base, base.lerp(tip, .33)+lean*.23,
                                         base.lerp(tip, .72)+elbow, tip],
                                        [.0051, .0039, .0025, .0013], 3)
+            # DAWN-RAYS-W01 identifies this plant by its first 90 vertices
+            # and first spoke (face 88). Use the same plant in every shot.
+            bowed = (x, y, plant) == (-1.91, -.925, 0)
+            if bowed:
+                path = _bowed_stem(path)
+            head = Matrix.Rotation(.93, 3, 'X') if bowed else None
             stalks.tube(path, widths, 9)
-            _umbel(stalks, husks, frost, tip, rng.uniform(.032, .065), rng)
+            _umbel(stalks, husks, frost, path[-1], rng.uniform(.032, .065), rng, head)
             j = rng.randrange(3, 7)
             bud = path[j] + elbow*1.53 + UP*rng.uniform(.12, .29)
-            stalks.tube(*smooth_path([path[j], path[j].lerp(bud, .43)-UP*.041, bud],
+            knee = path[j].lerp(bud, .43)-UP*.041
+            axis = UP
+            if bowed:
+                # The side stem springs from the same ring. Carry the
+                # whole offshoot and its pod round the bend together.
+                turn = Matrix.Rotation((.37, .72, 1.13, 1.62)[j-3], 3, 'X')
+                knee = path[j] + turn @ (knee-path[j])
+                bud = path[j] + turn @ (bud-path[j])
+                axis = turn @ UP
+            stalks.tube(*smooth_path([path[j], knee, bud],
                                      [.0028, .0018, .0011], 3), 7)
-            husks.oval(bud, (.008, .008, .019), sides=10, rings=5, rough=.18)
+            husks.oval(bud, (.008, .008, .019), axis, sides=10, rings=5, rough=.18)
     for run, bed in g.windrows:
         height = rng.uniform(.21, .53)
         for p in bed:
