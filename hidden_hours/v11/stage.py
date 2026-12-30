@@ -241,16 +241,55 @@ def arguments():
         if (not args.capture.is_relative_to(root) or not args.capture.is_file()
                 or args.capture.name != "001068.png"):
             parser.error("Select a V11 clean 001068.png")
-        receipt = args.capture.with_name("study.json")
-        if not receipt.is_file():
-            parser.error("The V11 1068 capture must have a study receipt")
-        ref = json.loads(receipt.read_text(encoding="utf-8"))
-        if (ref.get("kind") != "capture" or ref.get("component") != "all"
-                or ref.get("frame") != 1068
-                or ref.get("clock") != render.signature(args.home/"Private"/"MapV2"/"edit.json")
-                or ref.get("words", True) or ref.get("picture") != render.signature(args.capture)):
-            parser.error("The supplied picture does not match the clean feeder study")
+        try:
+            _sensor(args.capture, render.signature(args.home/"Private"/"MapV2"/"edit.json"))
+        except ValueError as exc:
+            parser.error(str(exc))
     return args, root, dest
+
+
+def _sensor(path, clock):
+    receipt = path.with_name("study.json")
+    if not receipt.is_file():
+        raise ValueError("The V11 1068 capture must have a study receipt")
+    ref = json.loads(receipt.read_text(encoding="utf-8"))
+    if (path.name != "001068.png" or ref.get("kind") != "capture"
+            or ref.get("component") != "all" or ref.get("frame") != 1068
+            or ref.get("clock") != clock or ref.get("words", True)
+            or ref.get("picture") != render.signature(path)):
+        raise ValueError("The supplied picture does not match the clean feeder study")
+    return dict(picture=ref["picture"], layout_sha256=ref.get("fir_bank", {}).get("layout_sha256"))
+
+
+def display_capture(scene):
+    """Follow the actual linked sensor image. A sleeping phone can have no picture."""
+    if scene.get("Study") not in ("phone", "desk") or scene.get("Component") == "hands":
+        return None
+    records = []
+    for image in bpy.data.images:
+        if not image.users or image.source != 'FILE' or image.packed_file:
+            continue
+        path = Path(bpy.path.abspath(image.filepath, library=image.library))
+        if path.name == "001068.png":
+            records.append(_sensor(path.resolve(strict=True), scene["MapV2"]))
+    if not records:
+        return None
+    if len(records) != 1 or records[0]["picture"] != scene.get("Capture SHA256"):
+        raise ValueError("Check the single original capture on the handset")
+    return records[0]
+
+
+def presentation(study):
+    """Keep control foliage out of the selected photographs, including phone plates."""
+    if study["kind"] in OUTDOOR and study["component"] in ("land", "all"):
+        source = study.get("fir_bank", {})
+    elif any(name == "001068.png" for name, size in study["maps"]):
+        source = study.get("display_capture", {})
+    else:
+        return
+    if not source or not source.get("layout_sha256"):
+        raise ValueError("Use --bank-needles on the outdoor study or its clean 1068 capture "
+                         "before printing in Stills")
 
 
 def configure(ctx, a):
@@ -488,6 +527,10 @@ def run():
                   code=source_signatures(ctx.kind, args.component, args.words))
     if args.words:
         recipe["word_motion"] = scene["Word motion"]
+    if args.kind not in OUTDOOR and args.component in ("all", "desk"):
+        recipe["display_capture"] = display_capture(scene)
+        if dest.is_relative_to(root/"Stills"):
+            presentation(recipe)
     if args.kind in OUTDOOR and args.light == "day":
         recipe["mist_per_m"], recipe["bounce_scale"] = args.mist, args.bounce
         recipe["opening_scale"] = args.openings
@@ -538,6 +581,7 @@ def run():
             or scene.get("Eave placement") != args.eave
             or scene.get("Fir spray") != ("Lower silver fir" if args.fir_spray else None)
             or scene.get("Word motion") != recipe.get("word_motion")
+            or display_capture(scene) != recipe.get("display_capture")
             or validate(scene, args.frame) != maps or len(scene.objects) != recipe["objects"]):
         raise RuntimeError("The study changed across save and reopen")
     if ("hand_surfaces" in recipe
@@ -553,6 +597,8 @@ def run():
     if args.bank_needles:
         from v11 import fir_bank
         recipe["fir_bank"] = fir_bank.inspect(scene)
+    if dest.is_relative_to(root/"Stills"):
+        presentation(recipe)
     if ctx.kind == "feeding":
         from v11 import feeding
         recipe["feeding_survey"] = feeding.inspect(scene)

@@ -4,7 +4,7 @@ Use the [Windows still setup](STAGE.md) for `$blender`, `$homeFilm` and `@base`.
 
 ```powershell
 $v = 'Tests/Pair01'
-& $blender @base --kind feet --angle grasp --frame 683 --words --build-only --width 1920 --samples 20 --shutter 0.22 --out "$v/Build"
+& $blender @base --kind feet --angle grasp --frame 683 --bank-needles --words --build-only --width 1920 --samples 20 --shutter 0.22 --out "$v/Build"
 if ($LASTEXITCODE) {throw 'Inspect the build'}
 
 $print = @('--background','--factory-startup','--disable-autoexec',
@@ -18,6 +18,14 @@ if ($LASTEXITCODE) {throw 'Inspect the pairing checks'}
 ```
 
 Inspect the lettered RGB16 PNG privately before the last command. Confirm a single visible page. Both exposures reopen the original build. The second removes **Voice | In the scene** from the [view layer](https://docs.blender.org/manual/en/5.0/scene_layout/collections/collections.html) throughout the shutter, including any neighbouring cue on a handle. It checks the remaining objects and leaves the saved project untouched. Keep the product lettering, key legends and **Demonstration data** on active displays.
+
+## Choosing a presentation photograph
+
+The original lettered print stays in Tests. Use a new folder under Stills for the selected clean photograph. Build any outdoor scene with the garden using **--bank-needles**. Check **fir_bank.layout_sha256** on the reopened build. A full outdoor presentation built directly in Stills also selects these [shoots](FIR-BANK.md). Printing a Tests garden into Stills, alone or with **--clean-of**, requires the same detail. The earlier control remains available under Tests.
+
+For the phone, use a matching clean **001068.png** from the new sensor study. A display that actually links the photograph records its digest and original layout in **display_capture**. Both processes compare it with the sensor receipt and the checked clock. A sleeping display with no image link needs no layout comparison. The demonstration log keeps its labels.
+
+On Windows, try a current checkout with a Tests garden control without the shoots and with a Tests phone showing the original Garden05 capture. For each, change only the destination to a fresh Stills folder when developing. Expect an explanation mentioning **--bank-needles** before that directory exists. A private paired source has the same check. Compare the selected new sensor and the live phone photo using the two digest fields. Keep the clean and lettered originals in their registered locations.
 
 ## Read the evidence
 

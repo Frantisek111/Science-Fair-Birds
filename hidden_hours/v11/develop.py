@@ -62,6 +62,7 @@ def _scene(study, blend):
             or scene.get("Eave placement") != study.get("eave", {}).get("placement")
             or scene.get("Fir spray") != ("Lower silver fir" if "fir_spray" in study else None)
             or scene.get("Word motion") != study.get("word_motion")
+            or stage.display_capture(scene) != study.get("display_capture")
             or len(scene.objects) != study["objects"] or stage.validate(scene, f) != study["maps"]):
         raise ValueError("Saved objects, camera, maps or scene identity changed")
     size = study["settings"]
@@ -390,6 +391,8 @@ def run():
     study, blend = _project(home, src)
     if "take" in study:
         parser.error("Develop an ordinary still here. Use expose.py for a reviewed landing take.")
+    if dest.is_relative_to(root/"Stills"):
+        stage.presentation(study)
     if lettered and (study["words"] is not True or study["kind"] == "capture"
                      or len(study["lettering"]["visible"]) != 1
                      or blend != src/(study["kind"]+".blend")
