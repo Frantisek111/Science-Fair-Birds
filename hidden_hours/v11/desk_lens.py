@@ -1,11 +1,50 @@
 """Meter the glass and follow the observer's gesture, in the coordinates of the set."""
-from math import sqrt
+from math import cos, hypot, sin, sqrt
 
 import bpy
 from mathutils import Vector as V
 
 from . import interaction
 from .cinema import Setup, _smooth
+
+
+def hourly(kind, frame):
+    return kind == "desk" and 1953 <= frame < 2373
+
+
+def _ledger(ctx, frame):
+    """Stay on the principal picture's lens, even on an exposure handle."""
+    chapter = next(s for s in ctx.timeline["scenes"] if s["id"] == "11")
+    offset, = chapter["cuts"]
+    first, count = chapter["start"], chapter["n"]
+    cut = first + offset
+    if (first, count, cut) != (1953, 420, 2026):
+        raise ValueError("Check the original MapV2 sheet cut")
+
+    if ctx.frame < cut:
+        # Find the right edge of the display with a slight arc. The
+        # foreground never gets closer to the axis than the left margin.
+        t = _smooth(first-10, cut-1, min(frame, cut-1))
+        width, x, y = .566-.045*t, .076+.004*t, -.007+.008*t
+        lens, tilt, stop = 67., -.290+.148*t, 15.
+    else:
+        # The last four pictures of the phrase survive the change of
+        # lens. Move in on the following rest, then give back the margin
+        # before the voice returns. The bars stay on the physical LCD.
+        f = max(cut, frame)
+        dates = cut + round((count-1-offset)*.11)
+        push = _smooth(2030, dates, f) * (1.-_smooth(2134, 2170, f))
+        settle = _smooth(2170, first+count-1, f)
+        width = .521-.195*push-.036*settle
+        x, y = .080*(1.-push)-.002*settle, .001+.006*push+.003*settle
+        lens, tilt, stop = 81., 0., 13.
+
+    distance = width*lens/36.
+    target = V(interaction.SCREEN.point((x, y, -.00062)))
+    axis = V(interaction.SCREEN.vector((sin(tilt), 0., cos(tilt))))
+    eye = target + axis*distance
+    focus = V(interaction.SCREEN.point((0., y, -.00062)))
+    return Setup(eye, target, focus, lens, stop)
 
 
 def _track(ctx, frame):
@@ -16,6 +55,8 @@ def _track(ctx, frame):
 
 
 def optics(ctx, frame):
+    if hourly(ctx.kind, ctx.frame):
+        return _ledger(ctx, frame)
     cue = interaction.cues(ctx)
     phone = _track(ctx, frame)
     if ctx.kind == "phone":
@@ -79,6 +120,25 @@ def _glints(scene, glass, size):
     return fields
 
 
+def _projection(scene, matrix, limits):
+    """Project a rectangle to the gate and measure its shorter upright edge."""
+    camera = scene.camera
+    lens = camera.matrix_world.inverted() @ matrix
+    ratio = camera.data.lens/camera.data.sensor_width
+    w, h = scene.render.resolution_x, scene.render.resolution_y
+    l, b, r, t = limits
+    points = []
+    for i, j in ((l, b), (l, t), (r, b), (r, t)):
+        x, y, z = lens @ V((i, j, 0.))
+        if z >= -camera.data.clip_start:
+            return dict(bounds=None, min_height_px=0.)
+        points.append((.5-x*ratio/z, .5-y*ratio*w/(z*h)))
+    xx, yy = zip(*points)
+    span = min(hypot(w*(xx[i+1]-xx[i]), h*(yy[i+1]-yy[i])) for i in (0, 2))
+    bounds = (min(xx), min(yy), max(xx), max(yy))
+    return dict(bounds=[round(v, 5) for v in bounds], min_height_px=round(span, 2))
+
+
 def _label(scene, graph, layer, glass):
     """Look at the patch above each measured label through the real camera."""
     camera = scene.camera
@@ -107,7 +167,8 @@ def _label(scene, graph, layer, glass):
             ray = world-eye
             if scene.ray_cast(graph, eye, ray.normalized(), distance=ray.length-.000025)[0]:
                 covered += 1
-    return dict(in_frame=on_gate, covered=covered)
+    projection = _projection(scene, obj.matrix_world, (left, top-height, left+width, top))
+    return dict(in_frame=on_gate, covered=covered, **projection)
 
 
 def inspect(scene):
@@ -119,6 +180,7 @@ def inspect(scene):
               "Activity", "Event source", "Station") if phone else
              ("Workbook", "Disclosure", "Edited record", "ID | A017", "Date | A017",
               "Time | A017", "Species | A017"))
+    chart = hourly(scene["Study"], scene.frame_current)
     graph = bpy.context.evaluated_depsgraph_get()
     prefix = "Phone | " if phone else "Notebook | "
     fields = {}
@@ -126,6 +188,11 @@ def inspect(scene):
         if layer.hide_render or not layer.visible_camera:
             continue
         name = layer.name.removeprefix(prefix).split(".")[0]
-        if name in names:
-            fields[name] = _label(scene, graph, layer, glass)
-    return dict(glare=_glints(scene, glass, glass["active_m"]), labels=fields)
+        if name in names or (chart and layer.type == 'FONT' and "ink_mm" in layer):
+            # Keep disjoint text blocks with the same base name distinguishable.
+            key = layer.name.removeprefix(prefix) if name in fields else name
+            fields[key] = _label(scene, graph, layer, glass)
+    result = dict(glare=_glints(scene, glass, glass["active_m"]), labels=fields)
+    if chart:
+        result["chart_area"] = _projection(scene, glass.matrix_world, (-.139, -.052, .139, .052))
+    return result

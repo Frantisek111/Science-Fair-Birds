@@ -107,6 +107,16 @@ _LAYOUTS = {
     "keys": Placement((.690, .546, .937, .864), .152, 6., "RIGHT", -1, "semi", True, 2.),
     "row": Placement((.676, .353, .924, .717), .162, 5., "RIGHT", 1, "regular", True, 1.96),
     "edge": Placement((.063, .546, .273, .866), .128, -7., "LEFT", 1, "semi", True, 1.88),
+    # Keep the graph and its visible disclosure clear. The angled lid
+    # straightens before the camera moves in to read the date columns.
+    "lid": Placement((.716, .407, .934, .819), .096, 5., "RIGHT", -1, "regular", True, 1.97),
+    "column": Placement((.706, .223, .938, .597), .081, -3., "LEFT", 1,
+                        "semi", True, 2.08, register=2025),
+    "tick": Placement((.731, .568, .939, .848), .072, -6., "RIGHT", 1, "semi", False, 2.02),
+    "stack": Placement((.715, .389, .907, .817), .114, 5., "LEFT", 1, "regular", True, 1.86),
+    "still": Placement((.694, .244, .922, .555), .087, 3., "RIGHT", -1, "light", False, 2.24),
+    "count": Placement((.708, .313, .942, .753), .094, 6., "RIGHT", -1, "semi", True, 2.),
+    "away": Placement((.705, .512, .927, .886), .122, -4., "LEFT", 1, "regular", True, 1.92),
 }
 
 
@@ -130,7 +140,8 @@ _MARKS = {
     "flight": {6: ("ahead", "wing"), 7: ("ahead", "rise"), 8: ("wing", "brake")},
     "feet": {8: ("lip", "ice"), 9: ("ice", "grip", "lip")},
     "phone": {13: ("rail",), 14: ("pick", "tap"), 17: ("rail", "pick")},
-    "desk": {15: ("edge", "keys"), 16: ("keys", "row"), 17: ("row", "edge")},
+    "desk": {15: ("edge", "keys"), 16: ("keys", "row"), 17: ("row", "edge"),
+             23: ("lid", "column"), 24: ("tick", "stack", "still"), 25: ("count", "away")},
 }
 
 
