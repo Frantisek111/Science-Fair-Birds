@@ -62,6 +62,8 @@ def arguments():
                         help="Measure the original soft return or move it clear of the cabinet")
     parser.add_argument("--fir-spray", action="store_true",
                         help="Include the lower silver fir branch opposite the clear panels")
+    parser.add_argument("--bank-needles", action="store_true",
+                        help="Replace the distant conifer fans with instanced needled shoots")
     parser.add_argument("--camera", type=float, nargs=11,
                         help="Override with eye XYZ, aim XYZ, focus XYZ, mm and f-number")
     parser.add_argument("--opening-route", choices=("dawn",),
@@ -96,6 +98,9 @@ def arguments():
     if args.fir_spray and (args.kind not in OUTDOOR or args.component != "all"
                            or args.light != "day" or args.take):
         parser.error("Use a complete outdoor daylight study for the reflected fir")
+    if args.bank_needles and (args.kind not in OUTDOOR or args.component not in ("land", "all")
+                              or args.light != "day" or args.take):
+        parser.error("Inspect the conifer crowns in an outdoor daylight still with the garden")
     if ((args.openings != 1. or args.low_fill != 1. or args.bounce_drop != cinema.BOUNCE_DROP
          or args.tray_return or args.weather != "cloud" or args.sun_bearing is not None)
             and (args.kind not in OUTDOOR or args.light != "day")):
@@ -287,6 +292,9 @@ def _outside(ctx, a):
     if a.component in ("all", "land"):
         from v11 import environment
         ctx.garden = environment.build(ctx, ridge=a.weather == "ridge")
+        if a.bank_needles:
+            from v11 import fir_bank
+            fir_bank.build(ctx.garden)
         if a.fir_spray:
             from v11 import spray
             spray.build(ctx.garden)
@@ -538,6 +546,9 @@ def run():
     if args.fir_spray:
         from v11 import spray
         recipe["fir_spray"] = spray.inspect(scene)
+    if args.bank_needles:
+        from v11 import fir_bank
+        recipe["fir_bank"] = fir_bank.inspect(scene)
     if ctx.kind == "feeding":
         from v11 import feeding
         recipe["feeding_survey"] = feeding.inspect(scene)
