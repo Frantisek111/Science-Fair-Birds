@@ -46,7 +46,8 @@ class Shell:
             self.faces.extend((front, back[::-1]) if reverse else (front[::-1], back))
 
 
-def material(name, roughness, *, grain=0., bump=0., coat=0., grain_axes=None):
+def material(name, roughness, *, grain=0., bump=0., coat=0., grain_axes=None,
+             keratin=False):
     mat = bpy.data.materials.new(name)
     mat.use_nodes = True
     nodes, links = mat.node_tree.nodes, mat.node_tree.links
@@ -66,6 +67,18 @@ def material(name, roughness, *, grain=0., bump=0., coat=0., grain_axes=None):
     ink = node("Attribute", -700, 360)
     ink.attribute_name = "Pigment"
     color = ink.outputs["Color"]
+    if keratin:
+        # A continuous surface can turn from compliant tissue into a dry
+        # shield or polished horn without a material seam at a ring of faces.
+        layer = node("Attribute", -710, 680)
+        layer.attribute_name = "Keratin"
+        channels = node("SeparateXYZ", -430, 680)
+        links.new(layer.outputs["Vector"], channels.inputs["Vector"])
+        for channel, field in zip("XYZ", ("Roughness", "Subsurface Weight",
+                                          "Specular IOR Level")):
+            links.new(channels.outputs[channel], bsdf.inputs[field])
+        bsdf.inputs["Subsurface Scale"].default_value = .00019
+        bsdf.inputs["Subsurface Radius"].default_value = (1., .61, .38)
     if grain:
         rest = node("Attribute", -980, 30)
         rest.attribute_name = "Rest"
@@ -95,6 +108,15 @@ def material(name, roughness, *, grain=0., bump=0., coat=0., grain_axes=None):
         links.new(relief.outputs["Normal"], bsdf.inputs["Normal"])
     links.new(color, bsdf.inputs["Base Color"])
     return mat
+
+
+def keratin_finish(obj, values):
+    """Local roughness, scattering weight and specular level in vertex order."""
+    if len(values) != len(obj.data.vertices):
+        raise ValueError(f"{obj.name} needs one keratin sample per vertex")
+    layer = obj.data.attributes.new("Keratin", 'FLOAT_VECTOR', 'POINT')
+    layer.data.foreach_set("vector", [v for sample in values for v in sample])
+    return obj
 
 
 def shape(obj, name, points):

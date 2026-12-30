@@ -4,7 +4,7 @@ from random import Random
 
 from mathutils import Quaternion, Vector
 
-from .anatomy import Shell, _section, animate, material, rgb, shape
+from .anatomy import Shell, _section, animate, keratin_finish, material, rgb, shape
 from .motion import BILL, EYES, MOUTH, NECK, TIP, ease
 
 
@@ -94,8 +94,8 @@ _HORN = (
     (7.4, .865, 1.18, .74, -.47), (9., .48, .57, .38, -.46),
     (9.74, .232, .255, .18, -.50), (10.1, .042, .057, .044, -.55),
 )
-_CULMEN, _LOWER, _CUT = rgb("293849"), rgb("282b35"), rgb("c1b6a1")
-_SLATE = rgb("55677a")
+_CULMEN, _LOWER, _CUT = rgb("282d35"), rgb("28272c"), rgb("bcafa0")
+_SLATE = rgb("424951")
 _GAPE, _NARIS = rgb("1b1519"), rgb("110f13")
 
 
@@ -106,7 +106,7 @@ def _horn_point(x, a, upper, section):
     # Low, nearly flat lingual surface. Recess each naris directly into
     # the convex upper horn, with a slightly raised crescent at its edge.
     rise = v**1.22 if v >= 0 else -.024*v
-    ink = _CULMEN.lerp(_SLATE, .56*ease(.08, .96, v)) if upper else _LOWER
+    ink = _CULMEN.lerp(_SLATE, .43*ease(.08, .96, v)) if upper else _LOWER
     # Longitudinal growth lines, with the brightest wear confined to
     # the cutting edge. Fade out at the measured hinge and distal tip.
     strand = (.53*sin(19*a+.37*x+1.4*sin(5*a-.24*x))
@@ -116,8 +116,13 @@ def _horn_point(x, a, upper, section):
     ink = ink*(1.+.27*exposed*strand)
     dent = 0.
     if upper and v > 0:
+        # A low central ridge and two shallow channels break up the reflection.
+        # Keep the contact faces, hinge and distal taper unchanged.
+        crown = exp(-(u/.17)**2)-.37*exp(-((abs(u)-.39)/.22)**2)
+        relief += .047*exposed*crown*ease(.24, .81, v)*ease(8.43, 6.21, x)
         r2 = ((x-1.9+.64*(v-.62))/.67)**2+((abs(u)-.735)/.096)**2
-        dent = .26*exp(-1.3*r2)-.044*exp(-((r2-1.13)/.48)**2)
+        hood = .038+.061*ease(.59, .77, v)
+        dent = .26*exp(-1.3*r2)-hood*exp(-((r2-1.13)/.48)**2)
         ink = ink.lerp(_NARIS, ease(1.37, .34, r2))
     wear = .36+.063*cos(.85*x+u)+.051*sin(3.2*x-.7*u)
     edge = exp(-((v-.115-.021*strand)/.092)**2)*ease(9.9, 7.55, x)
@@ -125,20 +130,29 @@ def _horn_point(x, a, upper, section):
     ink = ink.lerp(_GAPE, ease(.05, -.13, v))
     lip = .031*(1.-ease(8.65, 10., x))
     z = seam + sign*(lip+h*rise+(relief-dent)*v)
-    return Vector((x*.001, u*(width+relief-dent)*.001, z*.001)), ink
+    p = Vector((x*.001, u*(width+relief-dent)*.001, z*.001))
+    basal = ease(3.83, .91, x)
+    rough = .529+.064*strand*exposed+.061*basal-.073*edge-.055*ease(7., 9.91, x)
+    return p, ink, (rough, .031+.053*basal, .256+.053*edge)
 
 
 def _mandible(bird, upper, horn):
-    rows = []
+    rows, finish = [], []
     reach = 10.1 if upper else 9.78
     for i in range(129):
         x = -2.1+(reach+2.1)*i/128.
         section = _section(_HORN, x)
-        rows.append([_horn_point(x, tau*j/112., upper, section) for j in range(112)])
+        row = []
+        for j in range(112):
+            p, ink, surface = _horn_point(x, tau*j/112., upper, section)
+            row.append((p, ink))
+            finish.append(surface)
+        rows.append(row)
     shell = Shell()
     shell.strip(rows, caps=True, reverse=not upper)
     name = "Culmen" if upper else "Mandible | Gape"
-    return bird.mesh(name, shell, horn, bird.head, BILL-NECK)
+    obj = bird.mesh(name, shell, horn, bird.head, BILL-NECK)
+    return keratin_finish(obj, finish)
 
 
 def _bristles(bird):
@@ -146,19 +160,19 @@ def _bristles(bird):
     shell = Shell()
     dark, silver = rgb("171b25"), rgb("55535a")
     for side in (-1, 1):
-        for i in range(176):
+        for i in range(208):
             # Splay the leading few filaments over the bare keratin. Short
             # fans stop at the back of each naris, leaving the opening clear.
-            f = (i+rng.random())/176.
+            f = (i+rng.random())/208.
             a = -side*(.008+1.72*f)
             origin = bird.surface(rng.uniform(.03087, .03266), a)-NECK
             n = Vector((0., -sin(a), cos(a)))
             origin -= .00011*n
             rim = min(1.555, abs(a)+rng.uniform(-.067, .055))
             angle = pi/2-side*rim
-            x = rng.uniform(1.81, 3.68)
+            x = rng.uniform(1.87, 3.8)+.24*sin(19.*f+side)
             short = ease(.18, .061, abs(abs(cos(angle))-.735))
-            x += (rng.uniform(1.07, 1.39)-x)*short
+            x += (rng.uniform(1.37, 1.71)-x)*short
             endpoint = _horn_point(x, angle, True, _section(_HORN, x))[0]
             end = BILL-NECK+endpoint+n*rng.uniform(.00008, .00031)
             breadth = rng.uniform(.000017, .000045)
@@ -181,8 +195,8 @@ class Face:
     def __init__(self, ctx, bird):
         glass = material("Iris | Reflected sky", .29, coat=.86)
         skin = material("Lids | Bare margin", .57, grain=8600., bump=.000012)
-        horn = material("Bill | Dark keratin", .462, grain=7610., bump=.000029,
-                        grain_axes=(.091, 1.24, 1.))
+        horn = material("Bill | Dark keratin", .529, grain=7610., bump=.000029,
+                        grain_axes=(.091, 1.24, 1.), keratin=True)
         bird.eye_targets = tuple(bird.empty(label+" | Eye", bird.head, eye-NECK)
                                  for label, eye in zip(("Near", "Far"), EYES))
         self.lids = [_eye(bird, obj, s, label, glass, skin)
