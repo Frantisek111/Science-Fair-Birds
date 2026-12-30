@@ -108,6 +108,16 @@ _LAYOUTS = {
     "turn": Placement((.486, .715, .807, .909), .016, -3., "LEFT", 1, "regular", False,
                       2.54, register=880),
     "look": Placement((.346, .692, .682, .908), .027, 3., "RIGHT", -1, "semi"),
+    # The barrel sits on the right. Follow the left-hand space through the
+    # reverse cut. The response begins on the same side as the indoor rail.
+    "barrel": Placement((.073, .492, .417, .816), .006, -4., "LEFT", 1,
+                        "regular", True, 2.44),
+    "aperture": Placement((.081, .338, .389, .612), .006, 2., "LEFT", 1,
+                          "semi", False, 2.41, right_limit=.412),
+    "through": Placement((.081, .338, .389, .612), .142, 2., "LEFT", 1,
+                         "semi", False, 2.41, right_limit=.412),
+    "reply": Placement((.602, .588, .924, .882), .136, 3., "RIGHT", -1,
+                       "regular", False, 2.27),
     # The observer's hand defines a negative space beside the phone.
     "pick": Placement((.069, .523, .405, .819), .112, -5., "LEFT", 1, "regular", True, 1.94),
     "tap": Placement((.077, .609, .450, .901), .121, 3., "RIGHT", -1, "semi", True, 2.02),
@@ -138,6 +148,8 @@ _SHOTS = {
     "flight": ("wing", "ahead", "rise", "brake"),
     "feet": ("ice", "lip", "grip"),
     "feeding": ("perch", "dip", "seed", "turn", "look"),
+    "lens": ("barrel", "aperture"),
+    "record": ("through", "reply"),
     "phone": ("pick", "tap", "rail"),
     "desk": ("keys", "row", "edge"),
 }
@@ -150,6 +162,8 @@ _MARKS = {
     "flight": {6: ("ahead", "wing"), 7: ("ahead", "rise"), 8: ("wing", "brake")},
     "feet": {8: ("lip", "ice"), 9: ("ice", "grip", "lip")},
     "feeding": {9: ("perch", "perch", "perch"), 10: ("dip", "seed"), 11: ("turn", "look")},
+    "lens": {11: ("barrel", "barrel"), 12: ("barrel", "aperture")},
+    "record": {12: ("through", "through"), 13: ("reply",)},
     "phone": {13: ("rail",), 14: ("pick", "tap"), 17: ("rail", "pick")},
     "desk": {15: ("edge", "keys"), 16: ("keys", "row"), 17: ("row", "edge"),
              23: ("lid", "column"), 24: ("tick", "stack", "still"), 25: ("count", "away")},
@@ -347,6 +361,7 @@ _ENTRIES = {
     "portrait": (.004, -.009, 7., .74), "flight": (.026, -.006, 4., .49),
     "feet": (.003, -.004, 3., .43), "phone": (.014, -.016, 5., .58),
     "desk": (.009, .004, 4., .54), "feeding": (.012, -.006, 4., .55),
+    "lens": (.009, -.007, 5., .51), "record": (.008, -.005, 4., .57),
 }
 
 
@@ -420,6 +435,13 @@ def _animate(collection, page, style, key, setup, frames, scene, kind):
     obj["Layout"], obj["Offset m"] = key, style.depth
     _visibility(obj, page)
     start, stop = page.first, page.stop
+    if not tracked and kind in ("lens", "record"):
+        from .detection import CUT, WINDOWS
+        first, end = WINDOWS[kind]
+        if start < CUT < stop:
+            style = replace(style, register=CUT-1 if kind == "lens" else CUT)
+        if start < end and stop > first:
+            start, stop = max(start, first), min(stop, end)
     if not tracked and "Angle" in scene:
         from .angles import BY_NAME
         cut = BY_NAME[scene["Angle"]]

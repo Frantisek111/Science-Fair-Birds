@@ -122,6 +122,15 @@ def arguments():
         from v11.feeding import FIRST, STOP
         if not FIRST <= args.frame < STOP or args.component not in ("all", "grip"):
             parser.error("Use --kind feeding with the bird and its tray at pictures 755–942")
+    if args.kind in ("lens", "record"):
+        from v11.detection import CAPTURE, WINDOWS
+        first, stop = WINDOWS[args.kind]
+        if (not first <= args.frame < stop or args.component not in ("all", "grip")
+                or args.camera or args.angle or args.sharp or args.capture is not None):
+            parser.error(f"Choose the unmodified {args.kind} lens with bird and tray "
+                         f"at pictures {first}–{stop-1}")
+        if args.frame >= CAPTURE and args.shutter:
+            parser.error("Keep the fixed photograph at zero shutter")
     if args.words:
         from v11.desk_lens import hourly
         graph = args.component == "desk" and hourly(args.kind, args.frame)
@@ -220,31 +229,40 @@ def configure(ctx, a):
     return settings
 
 
+def _outside(ctx, a):
+    if a.component in ("all", "product", "grip"):
+        from v11 import product
+        ctx.product = product.build(ctx)
+    if a.component in ("all", "land"):
+        from v11 import environment
+        ctx.garden = environment.build(ctx)
+    if ctx.kind in WILDLIFE and a.component != "land":
+        from v11 import anatomy
+        actor = ctx
+        if ctx.kind == "feeding":
+            from v11 import feeding
+            actor = feeding.actor_keys(ctx)
+        ctx.bird = anatomy.build(actor)
+        if a.component != "body":
+            from v11 import feathers
+            ctx.plumage = feathers.build(ctx)
+        if ctx.product is not None:
+            from v11 import impact
+            ctx.frost = impact.build(ctx)
+
+
 def populate(ctx, a):
     if a.angle:
         ctx.scene["Angle"] = a.angle
     if a.opening_route:
         ctx.scene["Opening route"] = a.opening_route
-    if ctx.kind in OUTDOOR:
-        if a.component in ("all", "product", "grip"):
-            from v11 import product
-            ctx.product = product.build(ctx)
-        if a.component in ("all", "land"):
-            from v11 import environment
-            ctx.garden = environment.build(ctx)
-        if ctx.kind in WILDLIFE and a.component != "land":
-            from v11 import anatomy
-            actor = ctx
-            if ctx.kind == "feeding":
-                from v11 import feeding
-                actor = feeding.actor_keys(ctx)
-            ctx.bird = anatomy.build(actor)
-            if a.component != "body":
-                from v11 import feathers
-                ctx.plumage = feathers.build(ctx)
-            if ctx.product is not None:
-                from v11 import impact
-                ctx.frost = impact.build(ctx)
+    if ctx.kind in ("lens", "record"):
+        from v11 import detection
+        physical = detection.exposure(ctx)
+        _outside(physical, a)
+        detection.hold(ctx, physical)
+    elif ctx.kind in OUTDOOR:
+        _outside(ctx, a)
     elif a.component == "hands":
         from v11 import hand
         ctx.hands = hand.build(ctx, neutral=True) if a.open_palms else hand.build(ctx)
@@ -342,10 +360,11 @@ def run():
     mapping = args.home/"Private"/"MapV2"/"edit.json"
     timeline = edit.read(mapping)
     first, last = max(0, args.frame-1), min(2879, args.frame+1)
-    if args.take:
+    if args.take or args.kind in ("lens", "record"):
         from v11.check_bird import CLOCK
         if render.signature(mapping) != CLOCK:
-            raise ValueError("Check the verified landing map")
+            raise ValueError("Check the verified MapV2 edit")
+    if args.take:
         cut = angles.BY_NAME[args.angle]
         first, last = cut.first-1, cut.stop
     ctx = Study(bpy.context.scene, root/"Library", args.kind, args.frame, first, last, timeline,
@@ -425,6 +444,9 @@ def run():
     if ctx.kind == "feeding":
         from v11 import feeding
         recipe["feeding_survey"] = feeding.inspect(scene)
+    if ctx.kind in ("lens", "record"):
+        from v11 import detection
+        recipe["detection_survey"] = detection.inspect(scene)
     if args.kind not in OUTDOOR and args.component in ("all", "desk"):
         from v11 import desk_lens
         recipe["room_return"] = args.room_return if args.light == "day" else None
