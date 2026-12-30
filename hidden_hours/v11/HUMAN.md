@@ -90,13 +90,13 @@ The [W02 replay](HAND-MOTION-W02.md) at `170b5d5` cleared all self and between-h
 
 In the [phone gesture reference](https://images.unsplash.com/photo-1634043319642-68e6d6288800?w=800&fit=max&fm=jpg&q=78) the index leads alone. Three fingers curl underneath and leave a small opening opposite the thumb. In the [keyboard reference](https://images.unsplash.com/photo-1758874573138-f3dd1ed25c7e?w=644&h=640&fit=max&fm=jpg&q=79) the fingers make low unequal arches, with pale nail margins and light breaking at the joints. Both previews inform posture and light only. Neither supplies texture or geometry.
 
-## Editing the new grip
+## The first cupped grip in motion W03
 
 **First web cup** is an editable left-hand shape key. Calibration uses the full tap cue in every study so that the same shape serves a single picture and an entire range. The palm rolls and lowers slightly as the third pad takes weight. The fit draws the first web toward the wrist and away from the glass, then shares strain along connected edges. The contact patches stay pinned. Three 1 mm probes measure how the actual armature rotates a local displacement. Their inverse maps the adjustment back into the undeformed skin. Subdivision, neutral pose and zero compression are restored before the collision baseline. The key fades with support and pinch.
 
 The pointing pad is measured again at a shallower angle. Its two longer links relax separately after the spring returns. Each free finger follows its own bend through the phone tuck and keyboard release. The finger backs follow the bend through vertical. The skin has shallower wrist tendons and broken creases at the joints. The nail sides curl into the fold and the pale margin narrows toward the corners. The central margins range from roughly 0.53 to 0.77 mm with a 0.29 mm wall. The cuff turns back on a 3.5 mm radius with short folds on the inside of the wrist. Its knit coordinates remain attached to the cloth.
 
-## Paired Windows comparison
+## Paired Windows comparison for W03
 
 Use the [motion check](HAND-CHECKS.md) in separate fresh processes with `--only tap --out Tests/HandsTap03`, then `cut`, `enter` and `relax` with matching new folders. Preserve the W02 measurements for comparison. Check the saved controls, all four web ranges on each hand, nail and skin crossings, patch offsets and deck clearances. Keep the 0.5–1.8 review band. A clean triangle count cannot clear a stretched web.
 
@@ -107,4 +107,24 @@ Use the [motion check](HAND-CHECKS.md) in separate fresh processes with `--only 
 | 1255–1257 | Match both hands across the cut. W02 showed zero corresponding skin and nail travel from 1255 to 1256. Check the first web again with the other hand clear. |
 | 1382, 1396 | Compare [Enter](review/room-w01-enter.jpg), [Log](review/room-w01-log.jpg) and [the key profile](review/room-w01-key.jpg). Keep Enter seated through the return, with positive clearance to the nail, other keys and deck. W02 deck gaps were 2.805 and 9.065 mm. Look for an opening hand at release. |
 
-Use the remaining windows in [HAND-CHECKS.md](HAND-CHECKS.md) for pickup, the bend through vertical, setdown, N, T, travel between keys and repeated Enter. Inspect the new case bevels and cuff against the modeled devices. The probes cover whole pictures and omit sleeve-to-skin contact. Record costs and image evidence separately for this revision. Native checks and visual acceptance are pending.
+Use the remaining windows in [HAND-CHECKS.md](HAND-CHECKS.md) for pickup, the bend through vertical, setdown, N, T, travel between keys and repeated Enter. Inspect the case bevels and cuff against the modeled devices. The probes cover whole pictures and omit sleeve-to-skin contact.
+
+## Editing the flat pinch and supported grip
+
+[Motion W03](HAND-MOTION-W03.md) kept all three left contacts at Tap and recorded zero crossings between the hands. In [the five follow-up measurements](HAND-WEB-W01.md), the full cup reduced the neutral area touching long edges at 1214 from 268.045 to 112.515 mm². Even so, 146 edges stayed over 1.8 times rest throughout the control range. A separate patch under Thumb 3 reached 7.148 mm below the desk at 1281 with the cup at zero.
+
+[The new fit](saddle.py) uses the same connected cage for two poses. **First web cup** takes the loaded Tap pose at 1214. **Flat pinch** takes the seated phone at 1281. Each begins with a pull toward the near end of the phone. The fit shares the load across the palm and first thumb joint, limits shear along both diagonals of each quad and corrects its projected area. The other webs and the distal patches stay pinned. The two fits run once during calibration. Their native key values sum to the pinch amount, with support determining the share of the cup.
+
+**Thumb pad roll** works independently of the web. The phone wall is the pivot plane. A small turn about its normal raises the tip. The loaded skin and thick nail decide how far the bone needs to rise. The soft side of the pad moves relative to the nail bed and the final rim is measured again to place the joint. On the left skin object inspect **Flat thumb roll in radians** and **Seated thumb shift in mm**. The latter is a vector in the rest mesh frame. The roll stays full below 11 mm of low-edge clearance during the pinch and releases by 72 mm. The last middle joint curls relative to the second link as clearance rises. The right thumb opens at the base on key release. No phone, desk, key or edit control changes.
+
+## Held comparisons for motion W04
+
+Use the [native replay](HAND-CHECKS.md) in fresh Windows folders such as `Tests/HandsTap04`. Keep the W03 projects and the W01 web measurements intact. The saved `build.Left.first_web` and `build.Right.first_web` rows include the shortest and longest relative edges, the original witness ratios in `watched`, face area extrema and the neutral area touching long edges. The hero reference covered 1,739 edges and 935 faces per hand. The reopened replay independently measures the web edge ranges, patches and crossings on its sampled pictures. The new face statistics are build measurements.
+
+| Window | Held comparison |
+|---|---|
+| Tap and Cut | At 1214 check left 35419–35422 against 2.31979 and 17306–35418 against 2.28386. Inspect the full patch for compression as well as stretch. Match the W03 glass gaps above, the three seated support pads, nail clearances and zero corresponding vertex travel at 1255–1256. |
+| Lift and Setdown | Compare 1150 with 1277. Follow Middle 3 through 1160–1162 and 1271–1273, then the thumb at 1278–1281. Require positive desk clearance and an empty `skin_below_desk`. Use `desk_site` for the nearest vertex, bone and phone coordinates. W03 bottomed at left vertex 34252. |
+| Enter and Relax | At 1382 compare deck and Right Shift clearances with 1.128 and 1.541 mm. At 1395–1397 inspect right 35404–35405, formerly 0.46298 times rest, and the 23 faces below half area. Check the key return and all free fingers. |
+
+Review either edge extreme outside 0.5–1.8 times rest, any face below half area, any crossings, a wrist step above 15 mm or a joint step above 25°. Keep the 0.20 mm normal and 0.70 mm lateral pad limits. Use the matched room views and 100 mm crops above to inspect web folds, case bevels, cuff, nail seating and shadows. Numerical and photographic acceptance of this revision await Windows.

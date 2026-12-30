@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import bpy
 from mathutils import Euler, Matrix, Vector as V
 
-from . import collision, human_pose, human_rig, interaction, skin
+from . import collision, human_pose, human_rig, interaction, saddle, skin
 
 
 def _rounded(x, y, width, height, radius):
@@ -90,12 +90,14 @@ def _clearance(rig, state, surface):
     inverse = case.inverted()
     keys = [(name, key, state.key_top(name)[2]) for name, key in interaction.KEYS.items()]
     desk, handset = (float("inf"), ""), (float("inf"), "")
+    desk_site, below = {}, {}
     deck = (float("inf"), "")
     deck_site = {}
     nail_gap = float("inf")
     neighbour = (float("inf"), "", "")
     active = (float("inf"), "")
     contacts = {}
+    tissue = {}
     for obj in (rig.body, *rig.nails, rig.sleeve):
         with human_rig.evaluated(obj) as mesh:
             world = obj.matrix_world.copy()
@@ -103,6 +105,8 @@ def _clearance(rig, state, surface):
             if obj == rig.body:
                 contacts = _contacts(rig, state, mesh, world)
             points = [world @ v.co for v in mesh.vertices]
+            if obj == rig.body and hasattr(surface.rest, "first_web"):
+                tissue["first_web"] = surface.rest.first_web.measure(mesh, points)
             if obj != rig.sleeve:
                 surface.add(obj, mesh, points)
             is_nail = obj != rig.body and obj != rig.sleeve
@@ -112,6 +116,11 @@ def _clearance(rig, state, surface):
                     raise ValueError("Non-finite deformed hand on " + obj.name)
                 if z - interaction.DESK_Z < desk[0]:
                     desk = z - interaction.DESK_Z, obj.name
+                    desk_site = dict(vertex=vertex.index, bone=collision.bone(obj, vertex),
+                                     phone_mm=[round(v*1000, 5) for v in local @ vertex.co])
+                if obj == rig.body and z < interaction.DESK_Z:
+                    name = collision.bone(obj, vertex)
+                    below[name] = below.get(name, 0) + 1
                 gap = _case_gap(local @ vertex.co)
                 if is_nail:
                     nail_gap = min(nail_gap, gap)
@@ -138,13 +147,14 @@ def _clearance(rig, state, surface):
                     elif z-top < neighbour[0]:
                         neighbour = z-top, label, obj.name
     return dict(pads=contacts, desk_mm=round(1000*desk[0], 3), desk_part=desk[1],
+                desk_site=desk_site, skin_below_desk=below,
                 deck_mm=round(1000*deck[0], 3) if deck[1] else None, deck_part=deck[1],
                 deck_site=deck_site, nail_case_mm=round(1000*nail_gap, 3),
                 case_mm=round(1000*handset[0], 3), case_part=handset[1],
                 active_key_mm=round(1000*active[0], 3) if active[1] else None,
                 active_part=active[1],
                 other_key_mm=round(1000*neighbour[0], 3) if neighbour[1] else None,
-                other_key=neighbour[1], key_part=neighbour[2])
+                other_key=neighbour[1], key_part=neighbour[2], **tissue)
 
 
 def _neutral(rigs):
@@ -156,6 +166,8 @@ def _neutral(rigs):
             with human_rig.evaluated(obj) as mesh:
                 world = obj.matrix_world.copy()
                 surface.add(obj, mesh, [world @ v.co for v in mesh.vertices])
+                if obj == rig.body:
+                    surface.first_web = saddle.Reference(surface.web, mesh)
         controls.append(surface)
     return controls
 
@@ -171,6 +183,11 @@ def verify(ctx, hands):
             row = {s.rig.side: _clearance(s.rig, state, s) for s in pair}
             warnings = []
             for side, values in row.items():
+                web = values["first_web"]
+                if web["above_1_8"] or web["below_half"] or web["faces_below_half"]:
+                    warnings.append(side + " thumb saddle")
+                if values["skin_below_desk"]:
+                    warnings.append(side + " skin below desk")
                 for key in ("desk_mm", "deck_mm", "case_mm", "active_key_mm", "other_key_mm"):
                     if values[key] is not None and values[key] < -.15:
                         warnings.append(side + " " + key)
@@ -202,7 +219,7 @@ def build(ctx, *, neutral=False):
         group = bpy.data.collections.new("Left | Support" if left else "Right | Touch")
         collection.children.link(group)
         rig = human_rig.Hand(source, group, materials, left, ctx.detail == "hero")
-        human_pose.calibrate(rig, interaction.sample(ctx, ctx.event("08", "tap")) if left else None)
+        human_pose.calibrate(rig, ctx)
         rigs.append(rig)
     bpy.data.meshes.remove(source)
     hands = SimpleNamespace(left=rigs[0], right=rigs[1], collection=collection, checks={})
