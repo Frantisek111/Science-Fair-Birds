@@ -455,22 +455,12 @@ def _turned_grip(images):
     return mat
 
 
-def _mottled(name, dark, light, rough, scale, depth, metal=0, *, hull=False):
+def _mottled(name, dark, light, rough, scale, depth, metal=0):
     mat, bsdf, _ = _surface(name, light, rough, metal)
     tree = mat.node_tree
     coord = _node(tree, "TexCoord", -1150, 0)
     grain = _noise(tree, coord.outputs["Object"], scale, -895, 0)
     colour = _ramp(tree, grain, dark, light, -470, 240)
-    if hull:
-        # Interpolate pigment across the actual husk, including faded tips.
-        streak = _node(tree, "Attribute", -893, 668, "Seed coat")
-        streak.attribute_name = "Hull striation"
-        ivory = _ramp(tree, grain, (.136, .087, .054), (.53, .42, .302), -530, 716)
-        mix = _node(tree, "MixRGB", -220, 441, "Sunflower striations")
-        tree.links.new(streak.outputs["Fac"], mix.inputs[0])
-        tree.links.new(colour, mix.inputs[1])
-        tree.links.new(ivory, mix.inputs[2])
-        colour = mix.outputs[0]
     tree.links.new(colour, bsdf.inputs["Base Color"])
     sheen = _node(tree, "MapRange", -535, -115)
     sheen.inputs["To Min"].default_value = rough + .08
@@ -478,6 +468,87 @@ def _mottled(name, dark, light, rough, scale, depth, metal=0, *, hull=False):
     tree.links.new(grain, sheen.inputs["Value"])
     tree.links.new(sheen.outputs["Result"], bsdf.inputs["Roughness"])
     _relief(bsdf, grain, depth, .18)
+    return mat
+
+
+SEED_AXIS = "Seed axis"
+SEED_COAT = "Seed fold and ends"
+SEED_TONE = "Seed tone"
+
+
+def _seed_finish(key, dark, light, worn, rough):
+    """Keep long fibres, the fold, polish and wear in the same seed frame."""
+    mat, bsdf, _ = _surface(key.title(), light, rough)
+    tree = mat.node_tree
+    link = tree.links.new
+    kernel, husk = key == "groat", key == "shell"
+    long = kernel or husk
+
+    def field(name, socket, x, y):
+        attr = _node(tree, "Attribute", x, y, name)
+        attr.attribute_name = name
+        return attr.outputs[socket]
+
+    axis = field(SEED_AXIS, "Vector", -3290, 30)
+    tone = field(SEED_TONE, "Fac", -3060, -320)
+    rates = (13., 2.1, 8.) if long else (5.5, 1.8, 5.)
+    fibres = _stock_field(tree, axis, rates, -3060, 50, "Along the seed")
+    offset = _node(tree, "VectorMath", -2810, 50, "Shift each coat")
+    offset.operation = 'ADD'
+    link(fibres, offset.inputs[0])
+    link(tone, offset.inputs[1])
+    grain = _noise(tree, offset.outputs[0], 1., -2580, 50)
+    tint = _combine(tree, 'MULTIPLY', tone, .36, -2310, -460)
+    fleck = _combine(tree, 'MULTIPLY', grain, .64, -2310, -250)
+    value = _combine(tree, 'ADD', fleck, tint, -2040, -305)
+
+    # Interpolate a signed coordinate before narrowing the fold. A painted
+    # vertex line would spread over a whole facet on a low-sided millet.
+    marks = field(SEED_COAT, "Vector", -2770, 780)
+    split = _node(tree, "SeparateXYZ", -2510, 780, "Across · strength · wear")
+    link(marks, split.inputs[0])
+    runout = _range(tree, grain, (.24, .76), (-.018, .018), -2300, 330, "Uneven edge")
+    seam = _combine(tree, 'ADD', split.outputs["X"], runout, -2070, 560)
+
+    def stroke(at, width, gain, y):
+        dist = _combine(tree, 'SUBTRACT', seam, at, -1840, y)
+        across = _node(tree, "Math", -1630, y)
+        across.operation = 'ABSOLUTE'
+        link(dist, across.inputs[0])
+        band = _range(tree, across.outputs[0], (.005, width), (gain, 0.),
+                      -1420, y, "Feather the edge", smooth=True)
+        return _combine(tree, 'MULTIPLY', band, split.outputs["Y"], -1190, y)
+
+    if husk:
+        streak = field("Hull striation", "Fac", -1650, 1080)
+        stripe = _range(tree, streak, (.085, .68), (0., .73), -1390, 1080, "Faded ivory")
+        neighbour = stroke(0., .061, 1., 560)
+        pale = _combine(tree, 'MAXIMUM', stripe, neighbour, -945, 730)
+        height = grain
+    elif kernel:
+        crease = stroke(0., .068, 1., 150)
+        pale = stroke(.073, .058, .52, 690)
+        cut = _combine(tree, 'MULTIPLY', crease, .28, -940, 90)
+        value = _combine(tree, 'SUBTRACT', value, cut, -720, 30)
+        height = _combine(tree, 'SUBTRACT', grain, crease, -930, -570)
+    else:
+        pale = stroke(0., .115, .56, 570)
+        height = _combine(tree, 'ADD', grain, pale, -930, -570)
+
+    wear = split.outputs["Z"]
+    edge = _combine(tree, 'MAXIMUM', pale, wear, -685, 810)
+    pigment = _ramp(tree, value, dark, light, -493, 360)
+    coat = _node(tree, "MixRGB", -240, 680, "Husk, bract or broken heart")
+    link(edge, coat.inputs[0])
+    link(pigment, coat.inputs[1])
+    coat.inputs[2].default_value = (*worn, 1.)
+    link(coat.outputs[0], bsdf.inputs["Base Color"])
+    polish = _range(tree, value, (.22, .78), (rough+.093, rough-.084),
+                    -715, -250, "Surface polish")
+    dry = _combine(tree, 'MULTIPLY', wear, .14, -705, -650)
+    finish = _combine(tree, 'ADD', polish, dry, -470, -190)
+    link(finish, bsdf.inputs["Roughness"])
+    _relief(bsdf, height, .000074 if kernel else .000037 if husk else .000018, .38)
     return mat
 
 
@@ -556,13 +627,12 @@ def materials(ctx):
     bsdf.inputs["Emission Strength"].default_value = 1.9
     palette["led"] = led
 
-    for key, dark, light, rough in (
-        ("shell", (.019, .011, .008), (.079, .050, .034), .48),
-        ("groat", (.49, .245, .075), (.85, .642, .37), .59),
-        ("millet", (.32, .15, .043), (.70, .458, .169), .52),
-        ("straw", (.49, .316, .141), (.857, .703, .432), .58),
-        ("red", (.12, .028, .008), (.381, .135, .035), .49),
+    for key, dark, light, worn, rough in (
+        ("shell", (.012, .009, .008), (.062, .052, .044), (.51, .413, .282), .49),
+        ("groat", (.38, .248, .143), (.792, .64, .41), (.87, .759, .555), .57),
+        ("millet", (.35, .18, .066), (.67, .455, .19), (.788, .623, .362), .415),
+        ("straw", (.485, .337, .16), (.804, .682, .462), (.839, .74, .532), .438),
+        ("red", (.128, .029, .012), (.338, .113, .045), (.49, .254, .119), .426),
     ):
-        palette[key] = _mottled(key.title(), dark, light, rough, 1870, .000048,
-                                hull=key == "shell")
+        palette[key] = _seed_finish(key, dark, light, worn, rough)
     return palette
