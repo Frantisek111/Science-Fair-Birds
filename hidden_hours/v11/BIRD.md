@@ -174,7 +174,7 @@ I compared the six [W07 eye views](BIRD-W07.md#eyelid) from Windows checkout `0e
 
 In [Open](review/bird-w07-open.jpg) the short dark ends follow the aperture. At [392](review/bird-w07-eye392.jpg), [393](review/bird-w07-eye393.jpg) and [394](review/bird-w07-eye394.jpg) they leave a stationary row near x 760–1040, y 225–345. A smooth pale strip shows near x 895–1050, y 610–640 below the lid. In [Blink](review/bird-w07-blink.jpg) the bare outer edge makes the closed eye look round even though the seam is continuous.
 
-[Orbital down](face.py) now places 16 small fans on the cap side and 11 on the cheek side of each eye. The roots start beneath the outer fold. On the lower side a few grey bases taper to dark ends. The moving edge starts at `w = 0` on the open rim. The fixed tips end at `w = 0.35–0.694` on the outer side. These are local fold coordinates. Check projection from both camera angles. Each eye retains 108 ribbons, 3,240 vertices and 3,888 triangles. The lid material uses roughness 0.71 and an 18 µm bump distance in the existing closed-surface coordinates. The aperture, 57 × 144 iris, lid vertices, 33 µm overlap and animation keys stay fixed.
+The [W08 fringe](BIRD-W08.md#eyelid-and-glints) had 16 small fans above each eye and 11 below. Each eye had 108 ribbons, 3,240 vertices and 3,888 triangles. The lid had uniform roughness 0.71 and an 18 µm bump distance in the closed-surface coordinates.
 
 ### W08 Windows comparison
 
@@ -183,6 +183,29 @@ Repeat the [W07 receipt](BIRD-W07.md#windows-receipt) at 411 and 393 in fresh pr
 * **Open and [Head](review/bird-w07-head.jpg), 411.** Preserve the brown iris and the whole near catch. Check both corners and the lower cheek for a floating tip, a continuous light ring or any strand across the pupil. Confirm the smaller daylight catch against [Garden W05](GARDEN-W05.md#head-at-411) under veil.
 * **Blink and Eye392–394.** Check the same upper and lower strips through closure. Only the moving lid should cut the reflection at 392. Expect a single dark join at 393 and a narrow opening at 394. W07 counted 4,183 / 886 / 0 / 0 pixels above Pillow L 125 in Open / Eye392 / Eye393 / Eye394, using x [820,1080) and y [240,540). Compare the original prints and inspect the iris directly. A zero count alone cannot show closure.
 * **Motion.** Inspect the quarter-picture handles around 393 and the next blink at 447 for sliding, exposed roots or light leaks. Compare Front at 411 with the sharp Sensor and Axis views at 1068 for overlap at the near and far eyes after the head turn.
+
+## Skin and down after Bird W08
+
+I compared the [W08 prints](BIRD-W08.md#eyelid-and-glints) from Windows checkout `c133a73` with W07. The row across the closed lid has gone. In [Open](review/bird-w08-open.jpg) the dark ends still stand apart over bare arcs near x 900–940 and 1000–1040. In [Eye393](review/bird-w08-eye393.jpg) a broad, smooth dome catches the light above the seam. A strip between the lower shadow and white cheek remains visible near x 875–1050, y 605–635.
+
+The [three open eyes above](#outer-eye-feathers-after-bird-w07) and [Artūras Rožė’s front quarter](https://commons.wikimedia.org/wiki/File:Great_Tit_(Parus_major)_male.jpg) suggest a few light points at the cheek with a narrow dark interval below the eye. See the [credits](refs/BREAST.md). These previews cannot resolve a closed lid, strand dimensions or skin relief. [A comparative study of bird blinks](https://www.mdpi.com/2076-2615/13/23/3656) describes different mechanisms even among passerines. This rig retains its authored two-lid action. It has no separate nictitating membrane.
+
+The [W09 source](face.py) places 72 small fans above and 64 below each eye. They emerge near the base, overlap towards the nape and taper at unequal lengths. Pale cheek bases mingle with dark tips. Each eye has 680 ribbons of ten three-point rows, giving 20,400 vertices and 24,480 triangles in **Orbital down**. In the local fold coordinate the open edge is `w = 0`, roots are at 0.90–0.97 and fixed tips stay within 0.35–0.694. Check projected clearance from both sides.
+
+The **Palpebral folds** mesh keeps the two 29 × 145 surfaces. Subtle variations in pigment, roughness and reflection move with the skin. The broad folds fade out before the turned lip. Fine grain runs mainly across the closed lid with an estimated 26 µm shader bump distance. The W08 lid vertex positions, 33 µm upper overlap term, blink and arc keys, 57 × 144 iris, cornea and light are unchanged.
+
+### W09 Windows comparison
+
+Repeat the [W08 poses](BIRD-W08.md#windows-receipt) in fresh folders using the [same lenses](VIEWS.md), neutral square softbox, 1920 × 804, twenty samples, −0.36 EV and zero shutter. Reopen with scripts disabled. Compare the 165 mm sharp views at 88.9 mm focus before the 148 mm portraits.
+
+| Print | Check against W08 |
+|---|---|
+| [Open](review/bird-w08-open.jpg) and [Head](review/bird-w08-head.jpg), 411 | Follow both corners. Look for an irregular transition into the cap, short pale ends at the cheek and a thin bare lip. Reject a continuous halo, separated strokes across the iris or any cut into the catch. |
+| [Eye392](review/bird-w08-eye392.jpg) | Only the upper lid should interrupt the square reflection. Look for a stationary stripe across the moving skin. |
+| [Eye393](review/bird-w08-eye393.jpg) and [Blink](review/bird-w08-blink.jpg) | Follow the single dark seam end to end. Reject any glint, tip across the join, evenly spaced wrinkles or return of the W06 vertical bands. Check the dome at portrait size. |
+| [Eye394](review/bird-w08-eye394.jpg) | Confirm the dark opening directly. The W08 count above Pillow L 125 in x [820,1080), y [240,540) was 4,193 / 886 / 0 / 0 for Open / 392 / 393 / 394. Both the closed seam and the reopened slit give zero. |
+
+Inspect quarter pictures through the handles at 393 and repeat at 447 in a separate keyed range. Look for lip flicker, sliding texture and floating roots. Use Front at 411 and Sensor and Axis at 1068 for the far silhouette. Compare the separate [daylit eye](review/garden-w06-eye.jpg) at 411 for one compact glint. All W09 image and motion checks are pending.
 
 ## Action time
 

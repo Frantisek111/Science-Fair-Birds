@@ -10,6 +10,7 @@ from .motion import BILL, EYES, MOUTH, NECK, TIP, ease
 
 _PUPIL, _IRIS, _LIMBUS = rgb("040608"), rgb("251f1e"), rgb("101118")
 _MARGIN, _LID = rgb("48423e"), rgb("151b22")
+_SLATE_DOWN, _ASH_DOWN = rgb("293849"), rgb("bdbfbe")
 _FOLD_GRAIN = "Palpebral grain"
 _APEX = .00190
 _SAG = .001025
@@ -33,55 +34,76 @@ def _overlap(c, s, side, w):
     return s*(1.-w)**2*hood*(.105+.009*sin(13.*c+side))
 
 
+def _rim_fan(shell, rng, at, side, sign, root):
+    """Five short filaments share a bend where down meets the lid."""
+    cheek = 0. if sign > 0 else ease(.46, 1.13, root)*ease(2.50, 1.78, root)
+    lean = .118+.037*sin(4.*root+side)+rng.uniform(-.031, .031)-.032*cheek
+    origin = rng.uniform(.90, .97)
+    reach = rng.uniform(.394, .614)
+    hue = _LID.lerp(_SLATE_DOWN, rng.uniform(.14, .77))
+    for strand in range(-2, 3):
+        drift = .013*strand+rng.uniform(-.004, .004)
+        stop = reach+.018*abs(strand)+rng.uniform(-.044, .044)
+        breadth = rng.uniform(.0028, .0064)
+        curl = rng.uniform(-.019, .019)
+        emerge = rng.uniform(.135, .275)
+        height = rng.uniform(.000054, .000078)+.000023*cheek
+        # Interleave a few pale cheek fibres with dark neighbours. Keep
+        # their lightest part at the base, clear of the moist edge.
+        pale = cheek*.46*rng.random()**2
+        rows = []
+        for step in range(10):
+            t, row = step/9., []
+            # The open aperture is w=0. Even the longest tip ends at
+            # w >= .35. Both lids move inwards beneath this fringe.
+            w = origin+(stop-origin)*t
+            mid = root-lean*t+drift*(.66+.34*t)+curl*sin(pi*t)
+            width = breadth*(.16+.84*ease(0., emerge, t))*(1.-.98*ease(.29, 1., t))
+            lift = -.000083+(.000083+height)*ease(0., emerge, t)
+            lift += .000009*sin(pi*t)-.00084*ease(.75, 1., w)
+            ink = hue.lerp(_ASH_DOWN, pale*(1.-.97*ease(.12, .87, t)))
+            for d in (-1, 0, 1):
+                angle = mid+d*width
+                c, s = -cos(angle), sign*sin(angle)
+                x, z = _rim(c, s, side, w)
+                if sign > 0:
+                    z -= _overlap(c, s, side, w)
+                point = at(x, z, lift-.000007*abs(d)*(1.-t))
+                row.append((point, ink*(1.-.14*abs(d))))
+            rows.append(row)
+        shell.strip(rows, loop=False, reverse=side*sign < 0)
+
+
 def _orbital_down(bird, target, side, label, down, at):
-    """Short groups rooted in the stationary rim, swept towards the nape."""
+    """Space the roots around the socket. Let the freer ends overlap."""
     rng, shell = Random(4581+side), Shell()
-    blue, ash = rgb("293849"), rgb("bdbfbe")
-    # Signed radians from the rear corner. Break the cap into small fans
-    # and leave more of the dark lower margin visible towards the bill.
-    groups = (.23, .36, .44, .68, .75, .91, 1.09, 1.17, 1.31, 1.52, 1.59,
-              1.83, 1.97, 2.19, 2.49, 2.64,
-              -.38, -.52, -.75, -.84, -1.12, -1.24, -1.33, -1.61, -1.72, -2.02, -2.34)
-    for anchor in groups:
-        sign = 1 if anchor > 0 else -1
-        a = abs(anchor)+rng.uniform(-.029, .029)
-        lean = rng.uniform(.105, .254)
-        origin = rng.uniform(.88, .97)
-        reach = rng.uniform(.40, .64)
-        emerge = rng.uniform(.13, .32)
-        hue = _LID.lerp(blue, rng.uniform(.11, .65))
-        cheek = 0. if sign > 0 else ease(.41, 1.08, a)*ease(2.57, 1.81, a)
-        pale = cheek*rng.uniform(.09, .41)
-        for strand in range(4):
-            drift = (.026*(strand-2)+rng.uniform(-.011, .011)) if strand else 0.
-            stop = reach+rng.uniform(-.05, .054)
-            breadth = rng.uniform(.005, .011) if strand else rng.uniform(.018, .026)
-            start = emerge+rng.uniform(-.038, .034)
-            curl = rng.uniform(-.03, .043)
-            height = rng.uniform(.000063, .000089)+.000024*cheek
-            rows = []
-            for step in range(10):
-                t, row = step/9., []
-                # The open aperture is w=0. Even the longest tip ends at
-                # w >= .35. Both lids move inwards beneath this fringe.
-                w = origin+(stop-origin)*t
-                mid = a+lean*(1.-t)+drift*(.18+.82*t)+curl*sin(pi*t)
-                width = breadth*(.08+.92*ease(start-.06, start+.23, t))
-                width *= 1.-.989*ease(start+.12, 1., t)
-                lift = -.000083+(.000083+height)*ease(0., start+.21, t)
-                lift += .000011*sin(pi*t)-.00084*ease(.75, 1., w)
-                ink = hue.lerp(ash, pale*(1.-.86*ease(.38, 1., t)))
-                for d in (-1, 0, 1):
-                    angle = mid+d*width
-                    c, s = -cos(angle), sign*sin(angle)
-                    x, z = _rim(c, s, side, w)
-                    if sign > 0:
-                        z -= _overlap(c, s, side, w)
-                    point = at(x, z, lift-.000018*abs(d)*(1.-t))
-                    row.append((point, ink*(1.-.19*abs(d))))
-                rows.append(row)
-            shell.strip(rows, loop=False, reverse=side*sign < 0)
+    # Radians from the rear corner. Keep both corners bare and the
+    # narrower cheek tract below the opening, as in the W08 study.
+    for sign, count, start, end in ((1, 72, .40, 2.89), (-1, 64, .55, 2.59)):
+        for i in range(count):
+            root = start+(end-start)*(i+rng.uniform(.17, .83))/count
+            _rim_fan(shell, rng, at, side, sign, root)
     bird.mesh(label+" | Orbital down", shell, down, target)
+
+
+def _lid_finish(a, w, side, sign, roll):
+    """Broken shallow folds travel with the skin between lip and roots."""
+    corner = sin(a)
+    tissue = ease(.082, .19, w)*ease(.76, .52, w)*ease(0., .32, corner)
+    # Furrows bend with the lid and die away at different longitudes.
+    bend = 1.8*sin(4.*a+side+3.*w)+.69*sin(15.*a+9.*w+sign)
+    fold = sin(27.*w+bend+sign)*(.51+.36*sin(9.*a-11.*w+side))
+    fold += .24*sin(19.*a+.53*bend+14.*w)
+    # The drier skin under the short down darkens into the cheek.
+    root = ease(.48, .75, w+.058*sin(12.*a+side)+.025*sin(31.*a+sign))
+    root *= ease(0., .27, corner)
+    ink = _LID.lerp(_MARGIN, .082+.161*roll*corner+.043*tissue*(1.+fold))
+    ink = ink.lerp(_PUPIL, .78*ease(.019, .003, w))
+    ink *= .96+.04*sin(5.*a+side+13.*w)+.026*sin(8.*a-17.*w+sign)
+    ink *= (1.+.18*tissue*fold)*(1.-.33*root)
+    rough = .71-.078*tissue*fold+.065*root
+    specular = .33+.061*tissue*fold-.073*root
+    return ink, (rough, 0., specular)
 
 
 def _eye(bird, target, side, label, glass, skin, down):
@@ -120,7 +142,7 @@ def _eye(bird, target, side, label, glass, skin, down):
     globe.faces.append(centre if side < 0 else centre[::-1])
     bird.mesh(label+" | Iris and cornea", globe, glass, target)
 
-    lids, closed, arch = Shell(), [], []
+    lids, closed, arch, finish = Shell(), [], [], []
     for sign in (1, -1):
         rows = []
         for i in range(29):
@@ -141,14 +163,12 @@ def _eye(bird, target, side, label, glass, skin, down):
                 # the overlap made the old centre seam change sides.
                 corner = sin(a)
                 roll = exp(-((w-.037-.004*sin(6.*a+side))/.024)**2)
-                crease = ease(.019, .003, w)
                 offset = .000031+.000009*roll*corner-.00084*ease(.75, 1., w)
                 closed_lift = .000018*roll
                 if sign > 0:
                     closed_lift += .000033*ease(.088, .015, w)
-                ink = _LID.lerp(_MARGIN, .082+.161*roll*corner)
-                ink = ink.lerp(_PUPIL, .78*crease)
-                ink *= .96+.04*sin(5.*a+side+13.*w)+.026*sin(8.*a-17.*w+sign)
+                ink, surface = _lid_finish(a, w, side, sign, roll)
+                finish.append(surface)
                 point = at(x, z, offset)
                 row.append((point, ink))
                 closed.append(at(x, shut, offset+corner*closed_lift))
@@ -157,6 +177,7 @@ def _eye(bird, target, side, label, glass, skin, down):
             rows.append(row)
         lids.strip(rows, loop=False, reverse=side*sign > 0)
     lid = bird.mesh(label+" | Palpebral folds", lids, skin, target)
+    keratin_finish(lid, finish)
     # The open fold is a narrow strip. Sample grain on the unfurled
     # surface so its pores cannot stretch into bars during closure.
     field = lid.data.attributes.new(_FOLD_GRAIN, 'FLOAT_VECTOR', 'POINT')
@@ -276,8 +297,9 @@ def _bristles(bird):
 class Face:
     def __init__(self, ctx, bird):
         glass = material("Iris | Reflected sky", .36, coat=.76)
-        skin = material("Lids | Bare margin", .71, grain=8640., bump=.000018,
-                        grain_attribute=_FOLD_GRAIN)
+        skin = material("Lids | Bare margin", .71, grain=8640., bump=.000026,
+                        grain_attribute=_FOLD_GRAIN, grain_axes=(.57, .81, 1.54),
+                        keratin=True)
         down = material("Cap | Lid fringe", .72, grain=8640., bump=.000012)
         horn = material("Bill | Dark keratin", .578, grain=7170., bump=.000024,
                         grain_axes=(.137, 1.33, 1.), keratin=True)
