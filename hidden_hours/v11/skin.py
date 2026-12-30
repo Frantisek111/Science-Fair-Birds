@@ -306,22 +306,31 @@ def complexion(side, group):
     return s.mat, pressure
 
 
+def _nail_surface(title, tint, roughness):
+    """Keep the physical zones editable with a continuous finish across their borders."""
+    s = _Surface(title, tint, roughness)
+    rough, scatter, contrast = s.components(s.attr("Nail finish"))
+    grain = s.noise(s.attr("Nail grain"), 1.)
+    # The grain breaks up the reflected strip along the plate. It is most
+    # visible in colour where the pale free end leaves the nail bed.
+    fibre = s.mix((.86, .84, .82, 1.), (1.14, 1.16, 1.18, 1.), grain, -6)
+    tone = s.mix(s.attr("Nail bed", "Color"), fibre, contrast, -4, "MULTIPLY")
+    variation = s.scale_add(grain, .18, -.09, -6)
+    rough = s.math("ADD", rough, variation, -4)
+    for key, value in (("Base Color", tone), ("Roughness", rough),
+                       ("Normal", s.bump(grain, .000014, .26, -2)),
+                       ("IOR", 1.44), ("Specular IOR Level", .36), ("Coat Weight", 0.),
+                       ("Subsurface Scale", .00032), ("Subsurface Radius", (1., .61, .39)),
+                       ("Subsurface Weight", scatter)):
+        s.feed(s.bsdf, key, value)
+    return s
+
+
 def finishes(ctx):
     detail = _detail_group(_photograph(ctx))
-    nail = _Surface("Observer | Rose nail bed", (.45, .208, .177), .43)
-    grain = nail.noise(nail.attr("Nail grain"), 1.)
-    nail.feed(nail.bsdf, "Base Color", nail.attr("Nail bed", "Color"))
-    nail.feed(nail.bsdf, "Normal", nail.bump(grain, .000022, .31, -1))
-    variation = nail.math("MULTIPLY", grain, .17, -4)
-    nail.feed(nail.bsdf, "Roughness", nail.math("ADD", .345, variation, -3))
-    nail.feed(nail.bsdf, "IOR", 1.44)
-    nail.feed(nail.bsdf, "Specular IOR Level", .36)
-    nail.feed(nail.bsdf, "Coat Weight", .032)
-    nail.feed(nail.bsdf, "Coat Roughness", .37)
-    nail.feed(nail.bsdf, "Subsurface Scale", .00038)
-    nail.feed(nail.bsdf, "Subsurface Weight", .23)
-    edge = _Surface("Observer | Thin free edge", (.568, .392, .328), .47)
-    fold = _Surface("Observer | Cuticle", (.37, .152, .113), .56)
+    nail = _nail_surface("Observer | Rose nail bed", (.49, .224, .192), .39)
+    edge = _nail_surface("Observer | Thin free edge", (.548, .384, .330), .47)
+    fold = _nail_surface("Observer | Cuticle", (.39, .166, .126), .56)
 
     wool = _Surface("Observer | Moss grey merino", (.064, .084, .073), .83)
     m = wool.math
@@ -424,6 +433,43 @@ def sleeve(rig, material):
     return rig.attach(cloth, "Forearm", (material,), 1)
 
 
+def _nail_sample(index, phase, t, u, x, along):
+    """Sample the neutral plate. Rows reach the end of the bed at 1 and the tip at 2."""
+    def fade(value, low, high):
+        a = min(1., max(0., (value-low)/(high-low)))
+        return a*a*(3-2*a)
+
+    # Metres in the distal bone frame. Let fine lines wander gently but
+    # stay with the plate as the finger rolls over a key or the glass.
+    grain = (x/.00040 + .12*sin(610*along + phase), along/.0038, phase)
+    side = abs(u)
+    fold = max(1-fade(t, .043, .115), fade(side, .74, .94))
+    groove = exp(-((side-.79)/.072)**2)*(1-min(t, 1.)**4)
+    groove += .70*exp(-((t-.079)/.028)**2)*(1-.32*side)
+
+    # The pale base extends furthest on the thumb. Deeper at the sides,
+    # the proximal fold hides most of it on the smaller fingers.
+    extent = (.248, .202, .184, .142, .107)[index] - .21*u*u + .017*sin(phase+u)
+    moon = 1-fade(t, extent-.047, extent+.047)
+    wash = .58*sin(phase+2.3*u+3*t) + .27*sin(5.5*u-4*t+.64*phase) + .15*cos(phase)
+    band = exp(-((t-.94-.011*sin(phase+3*u))/.047)**2)
+    bed = (.490 + .021*wash + .037*moon + .012*band,
+           .224 - .011*wash + .078*moon - .018*band,
+           .192 - .009*wash + .076*moon - .015*band)
+
+    # Vary the transition to keratin over the existing curved margin.
+    # The two sides of the groove meet the same warm fold as the root.
+    free = fade(t + .085*sin(phase+3.1*u), .94, 1.59)
+    free *= .89 - .15*u*u + .06*sin(phase+2.4*u)
+    ivory, skin = (.548, .384, .330), (.390, .166, .126)
+    plate = tuple(a + free*(b-a) for a, b in zip(bed, ivory))
+    tone = tuple(a + fold*(b-a) - shadow*groove
+                 for a, b, shadow in zip(plate, skin, (.031, .021, .018)))
+    finish = (.389 + .012*sin(phase) + .086*free + .147*fold + .025*groove,
+              .34 - .14*free - .08*fold, (.18 + .62*free)*(1-.64*fold))
+    return grain, (*tone, 1.), finish
+
+
 def nails(rig, materials, surface):
     """Fit the bed to the actual neutral skin, then rigidly bind to each tip."""
     tree = BVHTree.FromPolygons([v.co for v in surface.vertices],
@@ -444,7 +490,8 @@ def nails(rig, materials, surface):
         length = (.884, .905, .901, .887, .871)[index] + .006*rig.sign
         skew = (.018, -.009, .012, -.014, .022)[index]*rig.sign
         margin = (.00077, .00070, .00066, .00061, .00053)[index]
-        pts, faces, coords, zones, tones = [], [], [], [], []
+        pts, faces, zones, samples = [], [], [], []
+        phase = 1.71*(index+1) + .63*rig.sign
         steps = 24
         # The last three rows span a measured free margin. Let the very
         # end run back into the pad instead of projecting a dark shelf.
@@ -479,25 +526,21 @@ def nails(rig, materials, surface):
                     height = .00016 - .00021*(t-1.)**2
                 height -= .00029*u**10
                 pts.append(hit + normal*height)
-                coords.append((x/.00032, progress*3, 0.))
-                # Pink capillary bed under translucent keratin, a shallow
-                # proximal crescent, and a less saturated band before the tip.
-                moon = exp(-((progress-.115+.22*u*u)/.079)**2)
-                edge = .034*progress**6 + .068*moon - .067*u**4
-                rose = .032*sin(9*progress + 1.3*u + digit.lengths[2]*230)
-                tones.append((.514 + edge + rose, .237 + 1.29*edge - .41*rose,
-                              .214 + 1.22*edge - .31*rose, 1.))
+                samples.append(_nail_sample(index, phase, t, u, x, along*digit.lengths[2]))
                 if i and j:
                     k = len(pts) - 1
                     faces.append((k-steps-2, k-steps-1, k, k-1))
                     zones.append(2 if i <= 3 or j <= 2 or j > steps-2 else 1 if t > 1. else 0)
         mesh = _mesh(rig.side + " | " + digit.name + " nail", pts, faces)
         grain = mesh.attributes.new("Nail grain", "FLOAT_VECTOR", "POINT")
-        for item, coord in zip(grain.data, coords):
+        for item, (coord, _, _) in zip(grain.data, samples, strict=True):
             item.vector = coord
         bed = mesh.attributes.new("Nail bed", "FLOAT_COLOR", "POINT")
-        for item, tint in zip(bed.data, tones):
+        for item, (_, tint, _) in zip(bed.data, samples, strict=True):
             item.color = tint
+        finish = mesh.attributes.new("Nail finish", "FLOAT_VECTOR", "POINT")
+        for item, (_, _, response) in zip(finish.data, samples, strict=True):
+            item.vector = response
         obj = rig.attach(mesh, digit.bones[-1], (materials.nail, materials.edge, materials.cuticle), 1)
         for face, zone in zip(mesh.polygons, zones):
             face.material_index = zone
