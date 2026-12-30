@@ -11,7 +11,9 @@ BOUNCE_DROP = .465
 
 # Diffuse white sky value, sun diameter in degrees, direct energy. Keep the
 # total on sunlit, level snow fairly close as the sky becomes more directional.
-SKIES = {"cloud": (.70, 3.2, 1.56), "break": (.345, .84, 7.65)}
+SKIES = {"cloud": (.70, 3.2, 1.56),
+         "veil": (.475, 1.18, 4.55),
+         "break": (.345, .84, 7.65)}
 
 
 class Setup(NamedTuple):

@@ -265,12 +265,58 @@ def _clean_receipt(study, source, root, dest):
                                          "exposure", "sharp", "denoise", "texture_limit")})
 
 
+def _day_comparison(scene, study, plain):
+    """Limit reference prints to the original unlettered exterior and its camera."""
+    from v11 import cinema
+    _check_camera(scene, study)
+    if (study["component"] != "all" or study["light"] != "day" or study["words"]
+            or study.get("winter_sky") != cinema.sun_in(scene)
+            or study.get("daylight") != cinema.openings_in(scene)
+            or scene.view_settings.look != "AgX - Medium High Contrast"
+            or scene.view_settings.gamma != 1.):
+        raise ValueError("Compare only standard unlettered exterior daylight photographs")
+    if not plain:
+        return
+    if study["kind"] not in ("portrait", "capture"):
+        raise ValueError("Only compare dark feather reflections at the branch or feeder lens")
+    mat = bpy.data.materials["Parus major | Hood and breast"]
+    gain = mat.node_tree.nodes["Black feather reflections"]
+    if (gain.operation != "MULTIPLY" or not gain.inputs[0].is_linked
+            or gain.inputs[1].is_linked or gain.inputs[1].default_value != 1.
+            or len(gain.outputs[0].links) != 3):
+        raise ValueError("Check the original black feather material")
+    gain.inputs[1].default_value = 0.
+    bpy.context.view_layer.update()
+
+
+def _agx_print(scene, dest, settings, original):
+    """Print the same denoised linear result through AgX without the contrast look."""
+    image = bpy.data.images["Render Result"]
+    view = scene.view_settings
+    look = view.look
+    path = dest/"AgX.png"
+    if image.type != "RENDER_RESULT" or view.view_transform != "AgX" or path.exists():
+        raise ValueError("Need the original AgX result and a fresh reference path")
+    try:
+        view.look = "None"
+        image.save_render(filepath=str(path), scene=scene)
+    finally:
+        view.look = look
+    if not render.complete(path, settings) or render.signature(path) == original:
+        raise ValueError("Check the two appearance prints")
+    return dict(name=path.name, look="None", picture=render.signature(path))
+
+
 def run():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--home", required=True, type=Path)
     parser.add_argument("--input", required=True, type=Path, help="Build-only study directory")
     parser.add_argument("--out", required=True, type=Path, help="New still directory")
     parser.add_argument("--clean-of", type=Path, help="Matching private lettered Tests folder")
+    parser.add_argument("--compare-agx", action="store_true",
+                        help="Also print the same daylight result without added contrast")
+    parser.add_argument("--plain-barbs", action="store_true",
+                        help="Suppress only the extra directional return on dark contour tips")
     parser.add_argument("--maps", type=int, default=0, choices=(0, 1024, 2048, 4096, 8192))
     args = parser.parse_args(sys.argv[sys.argv.index("--")+1:])
     if os.name != "nt" or not bpy.app.background or bpy.data.filepath:
@@ -294,6 +340,11 @@ def run():
                      or (src/"study.json").resolve() != src/"study.json"):
         parser.error("Pair only an original build-only study with one visible vocal page")
     scene = _scene(study, blend)
+    if args.compare_agx or args.plain_barbs:
+        if (lettered or not src.is_relative_to(root/"Tests")
+                or not dest.is_relative_to(root/"Tests") or "winter_sky" not in study):
+            parser.error("Use unlettered outdoor Tests for the daylight comparison")
+        _day_comparison(scene, study, args.plain_barbs)
     study["devices"] = render.optix()
     study["texture_limit"] = args.maps
     study["assembled_in"] = src.relative_to(root).as_posix()
@@ -329,9 +380,17 @@ def run():
         if _match(lettered, record) != original:
             raise RuntimeError("The lettered exposure changed during rendering")
         record = _clean_receipt(record, original, root, dest)
-    photo = dest/f"{study['frame']:06d}.png"
+    if args.plain_barbs:
+        # A control cannot supply 001068.png to a desk study.
+        photo = dest/"Plain.png"
+        record["control"] = "Black feather reflections at zero"
+    else:
+        photo = dest/f"{study['frame']:06d}.png"
     tmp.rename(photo)
     record.update(fresh_load_s=loaded, render_seconds=elapsed, picture=render.signature(photo))
+    if args.compare_agx:
+        record["contrast"] = dict(look=scene.view_settings.look,
+                                  other=_agx_print(scene, dest, study["settings"], record["picture"]))
     with (dest/"study.json").open("x", encoding="utf-8") as file:
         json.dump(record, file, indent=2, allow_nan=False)
     print("Verified", photo.name, "in", elapsed, "seconds", flush=True)
