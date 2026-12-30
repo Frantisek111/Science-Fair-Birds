@@ -192,7 +192,10 @@ class Performance:
             d = frame-self.bite
             lower = ease(-42, -1, d)*(1.-ease(1, 17, d))
             swallow = pulse(14, 23, 44, d)
-            gape = .395*ease(-6, -1, d)*(1.-ease(17, 26, d))
+            # Open above the kernel. Take up the last 0.020 rad from
+            # outside its shoulder, easing into the fitted grip at bite-1.
+            gape = .395*ease(-12, -7, d)*(1.-ease(17, 26, d))
+            gape += .020*pulse(-12, -7, -1, d)
             gape += .055*pulse(13, 19, 23, d)
             angles = Euler((0., .65, 0.))
             glance_down = Euler((0., .60, 0.))

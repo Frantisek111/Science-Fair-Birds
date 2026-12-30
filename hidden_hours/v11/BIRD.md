@@ -145,15 +145,16 @@ Use the integrated revision, fresh private folders, guard and one process at a t
 | 574, 608–609 | Track from −Y. Compare wing height, leg tuck and silhouette, then check extension during braking. |
 | 682–684 | Use the oblique macro from −X and −Y near rail height. The near pad seats at 682. At 683 the far pad should still be 0.925 mm above the rail. It seats at 684. |
 | 687–689, 709–710 | The hips descend, the digits curl and the tibial cuffs move into the thighs. Check the hocks and the return to a folded pose with the feet fixed. |
-| Bite −1 through +26 | Use the **grip** component with the real [product](PRODUCT.md). At the bite cue the bill straddles the original kernel at (50, 0, 5.2) mm. During the three-picture hold a world-space constraint transfers that one mesh to the mouth. Inspect the edges and the pull into the throat. |
+| Bite −12 through +26 | Use the **grip** component with the real [product](PRODUCT.md). Watch the lower bill open above the original kernel at (50, 0, 5.2) mm. During the three-picture hold a world-space constraint transfers that one mesh to the mouth. Inspect the edges and the pull into the throat. |
 | 1068, departure | Check the clean sensor picture with the near eye turned toward the lens. During the later reverse release check the rear claw against the tray lip. |
 
 ## Fitting the kernel between the two bill tips
 
-**Physical approval is pending the integrated Windows measurements and paired
-views.** Before this adjustment the Windows inspection at 833–836 found 105
-culmen triangle pairs on each picture, all 105 crossing both supporting
-planes. The first pair was (28556, 104). The nearest vertex record was
+**The grip held in [W06](PRODUCT-W06.md#transfer). The revised approach
+awaits Windows measurements and pictures.** Before the grip adjustment
+the Windows inspection at 833–836 found 105 culmen triangle pairs on
+each picture. All 105 crossed both supporting planes. The first pair
+was (28556, 104). The nearest vertex record was
 14424 against kernel triangle 105. The mandible had no hits and a coarse
 0–0.05109 mm interval. Counts alone give no penetration depth.
 
@@ -163,7 +164,7 @@ the additional 0.395 rad. In [motion.py](motion.py) the body solve brings
 `MOUTH` to `KERNEL`. In [face.py](face.py) the same head-space point carries
 the original mesh through the world-space constraint. Its inverse rotation
 preserves the orientation at attachment. At 836 the head lifts with the
-same relative grip. The foot targets, bill shape and timing are unchanged.
+same relative grip. The foot targets, bill shape and transfer timing stay fixed.
 
 ### Section estimate in millimetres
 
@@ -188,21 +189,62 @@ The lower takes the opposite sign with its own slope. Moving the grip back
 0.049 mm and down 0.0155 mm gives **(41.651, 0, 10.5345) mm** and aims
 near the middle of the 0.002–0.008 mm seating band on each side.
 
+### Opening above the shoulder
+
+The [W02 clearance study](CLEARANCE-W02.md#jaw-evidence) found 231,
+238, 228, 232, 246 and 220 finite lower-jaw crossings at successive
+half pictures from 830 to 832.5.
+At 832.5 triangles 28840 and 343 shared a 0.068850 mm intersection line.
+Its length gives no penetration depth. At 832 the descent was 99.82%
+complete but the jaw still had 0.04108 rad to open, about 0.40 mm at the
+tip. The upper jaw cleared throughout. Changing the dive would also move
+the upper edge and the grip.
+
+The mandible now opens from rest at 822 to 0.415 rad at 827. It takes up
+the extra 0.020 rad smoothly by 833. Both turns use a cubic with zero end
+speeds. The angle is 0.405 rad at 830 and about 0.39648 at 832. From
+833 the original 0.395 rad hold, lift, second opening and swallow
+retain their keys.
+
+At 833 the W02 closest lower point in bill space was (8.83072, 0,
+−4.23400) mm. Increasing the gape by one milliradian moves it about
+9.7 µm toward world −X and 1.2 µm up. Project the local motion
+(−4.234, 0, −8.831) µm against the measured direction to the kernel
+(0.72477, 0.00048, 0.68899). It adds about 9.15 µm of separation per
+milliradian near the seat. The extra angle at 832 therefore allows
+roughly 14 µm for the last part of the closing movement. This local
+estimate excludes the moving head and changes in the closest triangles.
+
+The seated hinge height is 5.2 + 9.651 sin(1.25) + 2.4655 cos(1.25)
+≈ 15.136 mm. The central lower tip is at Z ≈ 5.421 mm. Every point
+of the lower horn lies within 9.85 mm of the hinge. In the closed
+bill frame up to X = 9 mm, the absolute Y and Z bounds are 2.068
+and 2.279 mm. Beyond that point they shrink to 0.498 and 0.979 mm at
+most, with X ≤ 9.78 mm. This leaves over 1.28 mm above the 4 mm wire
+crest even with the whole reach pointing down at the seat.
+
+At 827 the descent still has 5.80% to go. The body origin is at least
+33.13 mm high, body pitch about 0.60246 and combined pitch 1.17573 rad.
+Rotate the neck offset (12, 0, 9) and the hinge offset (20, 0, 4) by
+those respective pitches. Ignoring the small yaw gives a conservative
+hinge height above 16.82 mm. Even the full 9.85 mm reach then clears
+the 6.4 mm top of the kernel by over 0.57 mm. This is why the jaw
+finishes opening here. Check the actual interpolated surfaces.
+
 ### Windows holds
 
-1. On the integrated revision containing the [pickup distance refinement](CLEARANCE.md#pickup-surface-distance),
-   use the guarded Windows setup in that guide with a fresh private output.
-   Run `--only pickup --frames 830 831 832 833 834 835 836 --half-frames`.
-   Expect 13 samples. Inspect the raw hits and each jaw's `surface` interval,
-   triangle IDs, `jaw_bill_mm`, `kernel_bill_mm` and direction. Keep the
-   intervals within 0.002–0.008 mm at 833–836. Investigate any transverse
-   intersection, unresolved zero or interval straddling a limit.
-2. Read the approach separately. At 830, 831 and 832 the jaw rotation is
-   0.13904, 0.25596 and 0.35392 rad. At 832 the head lowering blend is
-   already about 99.82% and the lower tip has about 0.40 mm of opening
-   travel left. Check both surfaces for crossings, including the native
-   half pictures through 833. A wider air gap during approach is expected.
-   Hold any earlier opening change for these measurements.
+1. Use the [guarded Windows setup](CLEARANCE.md#pickup-surface-distance)
+   with the extended pickup diagnostic and fresh private output. Key the
+   full feeding interval 792–878. Request
+   `--only pickup --frames 822 823 824 825 826 827 828 829 830 831 832 833 834 835 836 --quarter-frames --full-keys`.
+   Expect 57 reopened samples including the closed start, widest opening,
+   832.75 and the full transfer. For a first pass starting at 826 expect 41.
+2. Inspect both jaws' hit counts, `surface` intervals, triangle IDs,
+   `jaw_bill_mm`, `kernel_bill_mm` and `wire_plane.height_mm`. Require
+   positive separation on approach, each interval inside 0.002–0.008 mm
+   at 833–836 and positive height above the wire throughout. Investigate
+   any crossing, unresolved zero, downward overshoot or abrupt change of
+   direction. Quarter pictures can miss shorter events.
 3. Repeat [the native feeding study](BIRD-CHECK.md) with `--only feeding`.
    Reopen with scripts disabled. Inspect the Y = 0 upper wire of
    `Removable wire floor` at X = 50 mm. The wire axis is at Z = 3.78 mm
@@ -210,13 +252,16 @@ near the middle of the 0.002–0.008 mm seating band on each side.
    through 835. Check the actual wire triangles and the ±0.005 mm plane
    tolerance. Confirm zero attachment at 833 and full at 834. At 833.5
    the weight can be fractional. Both transforms should coincide, keeping
-   the kernel still through 835. Check lift at 836.
-   [Motion W02](MOTION-W02.md#kernel) measured
-   0.336641 mm lift at 836. Record the new reading and check for sliding
-   along the wire or a rotation jump when seeking backwards.
-4. Repeat the [100 mm pickup view](SEEDS.md#windows-inspection) at 834
-   and 836 with the same lens and lighting. Inspect the lip, seam and
-   both jaw edges. Use the same angle at any flagged approach sample.
+   the kernel still through 835. Check both feet and seek backwards for
+   any sliding or rotation jump. At 835.5 compare lift to **0.085282 mm**
+   on full keys. The W02 control with 829–837 keys
+   (`--frames 830 831 832 833 834 835 836 --half-frames` without
+   `--full-keys`) gave 0.046793 mm. Blender's automatic handles differ
+   with the keyed span. Both gave 0.336679 mm at 836.
+4. Repeat the [100 mm pickup view](PRODUCT-W06.md#transfer) at 827, 830,
+   832, 834 and 836 with the same lens and lighting. Inspect the lip,
+   seam and both jaw edges. At 834 the left tip meets the pale rim near
+   pixel (900, 402) in the 1920-wide image. Dark wires obscure its edge.
    Record the revision, reports, image paths and memory peaks. The pictures
    show continuity while the surface intervals resolve the small gaps.
 
