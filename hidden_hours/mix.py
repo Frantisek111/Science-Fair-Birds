@@ -67,12 +67,12 @@ def knock(rng, stiffness):
     return base
 
 
-def prepare_effects(scenes, *, landing=None):
+def prepare_effects(scenes, *, landing=None, wing_sweeps=None):
     first, end = scenes[0].start, scenes[-1].start+scenes[-1].n
     effects = np.zeros(((end-first)*FRAME, 2), dtype=np.float32)
     cues = []
 
-    def place(label, frame, waveform, gain, pan=0., delay=0.):
+    def place(label, frame, waveform, gain, pan=0., delay=0., apex=None):
         index = round((frame-first)*FRAME+delay*RATE)
         a = max(0, index)
         b = min(len(effects), index+len(waveform))
@@ -87,6 +87,8 @@ def prepare_effects(scenes, *, landing=None):
                 raise ValueError("Expected one complete pair of feet on the bamboo")
             landing[label] = (a, sound)
         cues.append(dict(cue=label, global_frame=round(frame, 3), local_sample=a, count=b-a))
+        if apex is not None and a <= index+apex < b:
+            cues[-1]["apex_sample"] = index+apex
 
     for ctx in scenes:
         rng = np.random.default_rng(95461 + ctx.start)
@@ -104,19 +106,28 @@ def prepare_effects(scenes, *, landing=None):
             release = ctx.event("launch" if ctx.id == "04" else "depart")
             place("Timber release", start+release, knock(rng, 1.65), .032, -.17)
             place("Snow slip", start+release, rush(rng, .41, 1950, 8500, .011, .075), .025)
-            # Share the source clip clock with the 609-bone FBX performance.
-            from robin_time import downstrokes
+            # The prototype follows its own FBX timing. The new bird supplies
+            # its continuous measured wrist sweeps, including any across cuts.
+            if wing_sweeps is None:
+                from robin_time import downstrokes
+                beats = ((i, 1.) for i in downstrokes(ctx))
+            else:
+                beats = wing_sweeps[ctx.id]
             previous = release
-            for i in downstrokes(ctx):
+            for i, weight in beats:
                 j = i-release
                 if ctx.id == "12" and j > 58:
                     break
+                if wing_sweeps is not None and (not i >= previous or not 0. < weight <= 1.):
+                    raise ValueError("Check the measured wing sweep order and weight")
                 stretch = min(2.5, max(.74, (i-previous)/7))
                 previous = i
                 gain = .032*exp(-j/28) if ctx.id == "12" else .038+.01*ctx.u(i)
                 whoosh = rush(rng, .26*stretch, 225, rng.uniform(1650, 2800)/stretch,
                               .031*stretch, .052*stretch)
-                place("Wing", start+i, whoosh, gain, -.18+.36*ctx.u(i), -.062*stretch)
+                apex = None if wing_sweeps is None else int(np.argmax(np.abs(whoosh)))
+                advance = .062*stretch if apex is None else apex/RATE
+                place("Wing", start+i, whoosh, gain*weight, -.18+.36*ctx.u(i), -advance, apex)
         if ctx.id == "05":
             hit = start+ctx.contact
             place("Near pad", hit, knock(rng, .84), .105, -.08)
