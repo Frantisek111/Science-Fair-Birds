@@ -1,5 +1,5 @@
 """Editable handset and notebook hardware. All modelling dimensions are metres."""
-from math import asin, pi
+from math import asin, cos, pi, sin
 from types import SimpleNamespace
 
 import bpy
@@ -16,6 +16,7 @@ LINK_SPAN = .008
 LINK_DEPTH = .0005
 STROKES = ("N", "T", "Enter")
 CABLE_ENTRY = (.390, .318)
+RIM_HEIGHT = .00036
 
 
 class Parts:
@@ -323,6 +324,12 @@ def key_motion(ctx, room):
                 bar.keyframe_insert(data_path="rotation_euler", index=0, frame=frame)
 
 
+def _polish(a, part, finish="cut"):
+    """Give only the existing bevel faces a polished finish."""
+    part.data.materials.append(a.materials[finish])
+    part.modifiers["Edge break"].material = len(part.data.materials)-1
+
+
 def _ports(a, chassis):
     """Rebate the right wall for the audio, reader and two USB-C openings."""
     w, h = contact.DECK_SIZE
@@ -333,7 +340,7 @@ def _ports(a, chassis):
     boundary = rectangle(w, h, .0105, n=10)
     boundary.extend(((w/2, -.014), (w/2-.003, -.014),
                      (w/2-.003, .084), (w/2, .084)))
-    bed = a.plate(chassis, "Machined lower wall", "alloy", (x, y, z),
+    bed = a.plate(chassis, "Machined lower wall", "satin", (x, y, z),
                   (w, h, top-bottom), edge=.00024, outline=boundary)
     bed.data.materials.append(a.materials["black"])
     for face in bed.data.polygons:
@@ -343,7 +350,7 @@ def _ports(a, chassis):
     holes = [circle(.00178, u=-.038), rectangle(.025, .00165, .00055, u=-.014),
              rectangle(.00915, .00343, .00161, u=.0145),
              rectangle(.00915, .00343, .00161, u=.038)]
-    a.plate(chassis, "Port block", "alloy", (edge-.0015, y+.035, z),
+    a.plate(chassis, "Port block", "satin", (edge-.0015, y+.035, z),
             (.003, .09792, top-bottom), edge=.00012, axis=0, holes=holes)
     a.plate(chassis, "Socket interiors", "black", (edge-.00290, y+.035, z),
             (.0001, .092, .004))
@@ -355,17 +362,22 @@ def _ports(a, chassis):
             (.003, .00865, .00308), .00147, .00011, axis=0)
     a.plate(chassis, "Cable moulding", "rubber", (edge+.0084, jack, z),
             (.0154, .0113, .0057), .0023, .00071, axis=0)
+    radius = .0019
     a.turn(chassis, "Strain relief", "rubber", (edge+.016, jack, z),
-           ((0, .00248), (.0017, .0025), (.010, .0019)), axis=0)
+           ((.0001, .00248), (.0017, .0025), (.0043, .00226),
+            (.0075, .00201), (.010, radius)), axis=0)
     gx, gy = CABLE_ENTRY
-    # Horizontal tangents hold the jacket against the wood without dipping through it.
-    lead = [(edge+.025, jack, z), (.239, jack, z), (.276, .093, .0019),
-            (.345, .136, .0019), (.374, .211, .0019), (gx, gy-.038, .0019),
-            (gx, gy-.013, .0019), (gx, gy-.004, -.0009), (gx, gy, -.010), (gx, gy, -.086)]
-    handles = [(.005, 0, 0), (.008, 0, 0), (.017, .004, 0), (.015, .019, 0),
-               (.0043, .025, 0), (0, .011, 0), (0, .004, 0), (0, .0029, -.0024),
-               (0, 0, -.006), (0, 0, -.016)]
-    return bed, a.cord(chassis, "Charging lead", "braid", lead, .0019, tangents=handles)
+    # A little free length lets the lead sweep out past the entry. Approach
+    # the rim radially and turn down inside it. The wood contacts stay level.
+    lead = [(edge+.026, jack, z), (.239, .086, .00315), (.272, .082, radius),
+            (.359, .111, radius), (.408, .199, radius), (.405, .261, radius),
+            (gx+.00504, gy-.01728, radius+RIM_HEIGHT),
+            (gx+.0014, gy-.0048, -.00046), (gx, gy, -.010), (gx, gy, -.086)]
+    handles = [(.005, 0, 0), (.008, -.00125, -.00085), (.018, 0, 0),
+               (.025, .019, 0), (.0045, .027, 0), (-.004, .018, 0),
+               (-.00168, .00576, 0), (-.00098, .00336, -.00263),
+               (0, 0, -.005), (0, 0, -.016)]
+    return bed, a.cord(chassis, "Charging lead", "flex", lead, radius, tangents=handles)
 
 
 def _deck(a, chassis):
@@ -376,7 +388,7 @@ def _deck(a, chassis):
         for end in (-1, 1):
             a.plate(chassis, "Non-slip foot", "rubber", (x+side*.126, y+end*.092, .00055),
                     (.035, .006, .0011), .0028, .00019)
-    a.plate(chassis, "Lower pan", "alloy", (x, y, .0017),
+    a.plate(chassis, "Lower pan", "satin", (x, y, .0017),
             (w-.0016, h-.0016, .0012), .010, .00043)
     a.plate(chassis, "Case joint", "black", (x, y, .002325),
             (w-.0017, h-.0017, .00005), .00995)
@@ -388,12 +400,14 @@ def _deck(a, chassis):
             rectangle(tw+.00054, th+.00054, .00402, px-x, py-y),
             rectangle(.279, .0076, .0024, v=contact.HINGE.location[1]-y)]
     cuts.extend(rectangle(.007, .087, .0033, side*.150, .041) for side in (-1, 1))
-    palm = a.plate(chassis, "Palm rest", "alloy", (x, y, (top+bed)/2),
+    palm = a.plate(chassis, "Palm rest", "satin", (x, y, (top+bed)/2),
                    (w, h, top-bed), .0105, .00031, holes=cuts)
+    _polish(a, palm)
     a.plate(chassis, "Trackpad gap", "black", (px, py, bed+.00015),
             (tw+.00050, th+.00050, .0003), .004)
     trackpad = a.plate(chassis, "Frosted trackpad", "trackpad", (px, py, (top+bed+.0003)/2),
                        (tw, th, top-bed-.0003), .00375, .00020)
+    _polish(a, trackpad, "pad bevel")
 
     # One editable port grille is linked across the keyboard. Bores reveal a dark recess.
     pores = [circle(.00042, col*.00152, (row+.5*(col % 2))*.00156, 10)
@@ -403,27 +417,68 @@ def _deck(a, chassis):
         a.plate(chassis, "Acoustic veil", "black", (at[0], at[1], bed+.00032),
                 (.0069, .0869, .00064), .0032)
         if side < 0:
-            grille = a.plate(chassis, "Perforated speaker", "alloy", at,
+            grille = a.plate(chassis, "Perforated speaker", "satin", at,
                              (.00694, .08694, .00096), .00327, holes=pores)
         else:
             a.link(chassis, "Perforated speaker", grille.data, at)
     return palm, floor, trackpad, cable
 
 
+def _bearings(a, chassis, hinge, seat):
+    """Sleeves under the display, with a flat shoulder against the shell."""
+    x, y, z = contact.HINGE.location
+    shaft = a.turn(chassis, "Hinge spindle", "black", contact.HINGE.location,
+                   ((-.13876, .00098), (-.13858, .00115), (-.138, .00115),
+                    (-.138, .00086), (.138, .00086), (.138, .00115),
+                    (.13858, .00115), (.13876, .00098)), axis=0, n=64)
+    shaft.rotation_euler = contact.HINGE.rotation
+    bore = circle(.00092, n=64)
+    # Include the exact lower tangent so the outer bearings meet the two
+    # plinths in the deck slot even though the hinge frame follows the lid.
+    pitch = contact.HINGE.pitch
+    angles = [pi*(.5+i/40) for i in range(41)]
+    angles[round(40*(1-pitch/pi))] = 1.5*pi-pitch
+
+    def sleeve(name, finish, centre, span, r):
+        arc = [(r*cos(t), r*sin(t)) for t in angles]
+        section = [(seat, .00118), (0., .00118), *arc, (0., -.00165), (seat, -.00165)]
+        part = a.plate(hinge, name, finish, (centre, 0, 0), (span, 2*r, 2*r),
+                       edge=.000075, axis=0, holes=[bore], outline=section)
+        for face in part.data.polygons:
+            if abs(face.normal.x) < .001 and face.center.y < 0:
+                face.use_smooth = True
+        if finish == "satin":
+            _polish(a, part)
+
+    sleeve("Hinge shroud", "black", 0., .1568, .00275)
+    radius = .0035
+    height = z-radius-contact.BED_TOP
+    for side in (-1, 1):
+        sleeve("Bearing", "satin", side*.095, .032, radius)
+        sleeve("Bearing", "satin", side*.125, .026, radius)
+        a.plate(chassis, "Bearing saddle", "black",
+                (x+side*.125, y, contact.BED_TOP+height/2),
+                (.020, .0042, height), .00056, .00006)
+
+
 def _lid(a, chassis):
     hinge = a.empty(chassis, "Laptop | Hinge", contact.HINGE.location)
     hinge.rotation_euler = contact.HINGE.rotation
     width, length, depth = contact.LID_SIZE
-    a.turn(chassis, "Hinge spindle", "black", contact.HINGE.location,
-           ((-.140, .00275), (.140, .00275)), axis=0)
-    for side in (-1, 1):
-        for offset, extent in ((.095, .016), (.125, .0135)):
-            a.turn(hinge, "Bearing", "alloy", (side*offset, 0, 0),
-                   ((-extent, .00352), (-extent+.0003, .00365),
-                    (extent-.0003, .00365), (extent, .00352)), axis=0)
+    seat = .0013
+    _bearings(a, chassis, hinge, seat)
+    # Rebate the straight run between the two lower corner arcs only. The
+    # cover starts 1.5 mm above the axis. The glass and display stay fixed.
+    steps = 10
+    outline = rectangle(width, length, .0084, n=steps)
+    bottom = -length/2
+    i = 3*(steps+1)
+    outline[i:i] = [(-.143, bottom), (-.141, bottom+seat),
+                    (.141, bottom+seat), (.143, bottom)]
     lip = .00116
-    lid = a.plate(hinge, "Display lid", "alloy", (0, length/2, -lip/2),
-                  (width, length, depth-lip), .0084, .00078)
+    lid = a.plate(hinge, "Display lid", "satin", (0, length/2, -lip/2),
+                  (width, length, depth-lip), edge=.00078, outline=outline)
+    _polish(a, lid)
     screen = a.empty(hinge, "Laptop | Outer glass", contact.SCREEN_LOCAL)
     # The active area sits 1.5 mm below the midpoint of the lid.
     outer = width-.0028, length-.006

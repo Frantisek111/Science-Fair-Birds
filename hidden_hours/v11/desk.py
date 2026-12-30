@@ -4,9 +4,9 @@ from types import SimpleNamespace
 
 import bpy
 
-from .bamboo import _node, _noise, _ramp, _relief
-from .cabinet import circle, rectangle
-from .devices import CABLE_ENTRY
+from .bamboo import _combine, _node, _noise, _ramp, _range, _relief
+from .cabinet import _extrude, circle, rectangle
+from .devices import CABLE_ENTRY, RIM_HEIGHT
 
 
 MAPS = {
@@ -62,6 +62,78 @@ def _finish(name, colour, rough, metal=0., *, scale=0., depth=0., spread=.072, g
     return mat
 
 
+def _threads(tree, vector, rates, y, label):
+    """Local metres. Stretch each run of fibres along its own axis."""
+    axes = _node(tree, "VectorMath", -1110, y, label)
+    axes.operation = 'MULTIPLY'
+    axes.inputs[1].default_value = rates
+    tree.links.new(vector, axes.inputs[0])
+    return _noise(tree, axes.outputs[0], 1, -856, y)
+
+
+def _satin():
+    mat, bsdf = _surface("Satin aluminium", (.392, .418, .445), .34, 1.)
+    tree = mat.node_tree
+    vector = _node(tree, "TexCoord", -1390, 0).outputs["Object"]
+    brush = _threads(tree, vector, (98, 3490, 3240), 0, "Horizontal brushing")
+    sheen = _range(tree, brush, (.22, .78), (.306, .374), -548, 0, "Satin variation")
+    tree.links.new(sheen, bsdf.inputs["Roughness"])
+    _relief(bsdf, brush, .000007, .14)
+    return mat
+
+
+def _key_finish():
+    """A fingertip-sized polish on the cap tops, stable on linked keys."""
+    mat, bsdf = _surface("Moulded keys", (.024, .027, .031), .48)
+    tree = mat.node_tree
+    coords = _node(tree, "TexCoord", -1590, 0)
+    distance = _node(tree, "VectorMath", -1300, 335, "Finger seat")
+    distance.operation = 'DISTANCE'
+    distance.inputs[1].default_value = (.51, .49, 1.)
+    tree.links.new(coords.outputs["Generated"], distance.inputs[0])
+    centre = _range(tree, distance.outputs["Value"], (.07, .53), (1., 0.),
+                    -1050, 335, "Polish falloff", smooth=True)
+    usage = _node(tree, "ObjectInfo", -1300, 0).outputs["Random"]
+    amount = _range(tree, usage, (0., 1.), (.026, .091), -1050, 0, "Wear per cap")
+    rub = _combine(tree, 'MULTIPLY', centre, amount, -770, 250)
+    grain = _noise(tree, coords.outputs["Object"], 3710, -1170, -329)
+    base = _range(tree, grain, (.2, .8), (.462, .521), -770, -115, "Mould texture")
+    rough = _combine(tree, 'SUBTRACT', base, rub, -431, 50)
+    tree.links.new(rough, bsdf.inputs["Roughness"])
+    _relief(bsdf, grain, .000011, .16)
+    return mat
+
+
+def _fabric(name, shade, light, pitch, sheen):
+    """Crossing yarns give the cloth a low, broken grazing reflection."""
+    mat, bsdf = _surface(name, shade, .76)
+    tree = mat.node_tree
+    vector = _node(tree, "TexCoord", -1420, 0).outputs["Object"]
+    warp = _threads(tree, vector, (1/pitch, .09/pitch, .87/pitch), 250, "Warp")
+    weft = _threads(tree, vector, (.11/pitch, .88/pitch, 1/pitch), -165, "Weft")
+    yarn = _combine(tree, 'MAXIMUM', warp, weft, -605, -10)
+    dye = _ramp(tree, yarn, shade, light, -353, 262)
+    tree.links.new(dye, bsdf.inputs["Base Color"])
+    bsdf.inputs["Sheen Weight"].default_value = sheen
+    bsdf.inputs["Sheen Roughness"].default_value = .64
+    _relief(bsdf, yarn, pitch*.16, .32)
+    return mat
+
+
+def _paper_edges():
+    mat, bsdf = _surface("Cut paper", (.674, .584, .441), .79)
+    tree = mat.node_tree
+    vector = _node(tree, "TexCoord", -1390, 0).outputs["Object"]
+    tooth = _threads(tree, vector, (130, 170, 3260), -103, "Compressed leaf edges")
+    group = _node(tree, "ObjectInfo", -1100, 258).outputs["Random"]
+    tint = _combine(tree, 'MULTIPLY', group, .22, -830, 230)
+    layers = _combine(tree, 'ADD', tooth, tint, -588, 37)
+    colour = _ramp(tree, layers, (.492, .403, .289), (.724, .647, .511), -336, 258)
+    tree.links.new(colour, bsdf.inputs["Base Color"])
+    _relief(bsdf, tooth, .000056, .28)
+    return mat
+
+
 def _timber(ctx):
     """Zoe's verified colour, roughness and normal captures share one registration."""
     mat, bsdf = _surface("Smoked veneer", (.123, .068, .034), .39)
@@ -84,19 +156,27 @@ def _timber(ctx):
         link(uv.outputs[0], tex.inputs["Vector"])
         samples[role] = tex.outputs["Color"]
 
-    stain = _node(tree, "MixRGB", -470, 450, "Dark oil stain")
+    # Keep the scan's luminance structure. Reduce the red cast before oiling
+    # so the grain remains visible both in shadow and under the left window.
+    grey = _node(tree, "RGBToBW", -789, 690, "Veneer value")
+    link(samples["diff"], grey.inputs[0])
+    tone = _node(tree, "MixRGB", -570, 620, "Retained natural colour")
+    tone.inputs[0].default_value = .48
+    link(samples["diff"], tone.inputs[1])
+    link(grey.outputs[0], tone.inputs[2])
+    stain = _node(tree, "MixRGB", -302, 563, "Penetrating oil")
     stain.blend_type = 'MULTIPLY'
     stain.inputs[0].default_value = 1.
-    stain.inputs[2].default_value = (.46, .398, .365, 1.)
-    link(samples["diff"], stain.inputs[1])
+    stain.inputs[2].default_value = (.476, .493, .486, 1.)
+    link(tone.outputs[0], stain.inputs[1])
     link(stain.outputs[0], bsdf.inputs["Base Color"])
     sheen = _node(tree, "MapRange", -467, 130, "Pore and finish")
-    sheen.inputs["To Min"].default_value = .256
-    sheen.inputs["To Max"].default_value = .587
+    sheen.inputs["To Min"].default_value = .342
+    sheen.inputs["To Max"].default_value = .598
     link(samples["rough"], sheen.inputs["Value"])
     link(sheen.outputs["Result"], bsdf.inputs["Roughness"])
-    bsdf.inputs["Coat Weight"].default_value = .108
-    bsdf.inputs["Coat Roughness"].default_value = .316
+    bsdf.inputs["Coat Weight"].default_value = .039
+    bsdf.inputs["Coat Roughness"].default_value = .408
     normal = _node(tree, "NormalMap", -626, -214, "OpenGL tangent space")
     normal.uv_map = WOOD_UV
     normal.inputs["Strength"].default_value = .63
@@ -166,11 +246,16 @@ def materials(ctx):
         "end": _finish("End ply", (.092, .053, .026), .66, scale=1220, depth=.00018),
         "alloy": _finish("Satin graphite", (.225, .245, .263), .34, 1.,
                          scale=5800, depth=.000007),
+        "satin": _satin(),
+        "cut": _finish("Fresh bevel", (.574, .603, .627), .254, 1.,
+                       scale=3410, spread=.021),
         "edge": _finish("Machined bright edge", (.59, .606, .63), .252, 1., scale=3700),
         "brass": _finish("Brushed brass", (.69, .425, .18), .36, 1.,
                          scale=2320, depth=.000014),
-        "trackpad": _finish("Etched glass", (.102, .115, .127), .408, scale=5150),
-        "key": _finish("Moulded keys", (.023, .027, .031), .48, scale=3740, depth=.000011),
+        "trackpad": _finish("Etched glass", (.132, .145, .158), .434,
+                            scale=5150, depth=.000006, spread=.025),
+        "pad bevel": _finish("Polished glass bevel", (.117, .132, .148), .208),
+        "key": _key_finish(),
         "ink": _finish("Printed legends", (.79, .81, .786), .527),
         "case": _finish("Blue graphite sleeve", (.042, .068, .075), .45,
                         scale=3050, depth=.000023),
@@ -182,7 +267,14 @@ def materials(ctx):
         "plaster": _finish("Limewash", (.268, .246, .213), .82, scale=283, depth=.00045),
         "joinery": _finish("Dark sill", (.051, .067, .071), .51, scale=245, depth=.00019),
         "paper": _finish("Notebook paper", (.674, .584, .441), .79, scale=2140, depth=.00008),
-        "book": _finish("Green bookcloth", (.025, .097, .088), .72, scale=1840, depth=.00019),
+        "book": _fabric("Green bookcloth", (.013, .055, .052), (.032, .119, .105), .00067, .23),
+        "band": _fabric("Elastic binding", (.011, .018, .021), (.034, .047, .045), .00046, .14),
+        "marker": _fabric("Ribbon", (.255, .102, .022), (.61, .303, .069), .00031, .26),
+        "flex": _fabric("Woven lead", (.008, .012, .015), (.032, .039, .043), .00043, .18),
+        "folio": _paper_edges(),
+        "fold": _finish("Fold shadows", (.475, .409, .313), .82, scale=2090, depth=.000055),
+        "cedar": _finish("Pared cedar", (.47, .255, .115), .65, scale=870, depth=.000056),
+        "lead": _finish("Pencil lead", (.032, .036, .038), .37, .4),
         "ochre": _finish("Ochre lacquer", (.576, .254, .039), .355, scale=1130),
     }
 
@@ -216,6 +308,11 @@ def _table(a):
     a.turn(group, "Lead grommet", "rubber", (gx, gy, 0),
            ((-.030, .01795), (-.00049, .01795), (0, .0174),
             (0, .0167), (-.00065, .016), (-.030, .016)), n=72, closed=True)
+    # A rolled edge covers the join between rubber and the bore in the ply.
+    # The cable centre rises by the same height over the 18 mm crown.
+    a.turn(group, "Grommet ferrule", "alloy", (gx, gy, 0),
+           ((0, .01935), (.00009, .01931), (.00024, .01905), (RIM_HEIGHT, .018),
+            (.00027, .01724), (.00014, .01696), (0, .01689)), n=96, closed=True)
     for side in (-1, 1):
         x = side*.607
         a.plate(group, "Bracket", "alloy", (x, .04, -.033),
@@ -302,6 +399,34 @@ def _lamp(a):
     return lamp
 
 
+def _binding(a, book):
+    # The 0.72 mm elastic turns over both 0.48 mm cover fillets. The flat
+    # ends exactly where the wrapper begins to curve.
+    a.plate(book, "Elastic", "band", (.056, 0, .01416),
+            (.0065, .20304, .00072), edge=.000044)
+    angles = [pi*i/20 for i in range(11)]
+    bend = [(.00042, -.0063)]
+    for r, steps in ((.0012, angles), (.00048, reversed(angles))):
+        bend.extend((-.00078+r*cos(t), .00632+r*sin(t)) for t in steps)
+    bend.append((-.00030, -.0063))
+    for side in (-1, 1):
+        outline = [(side*y, z) for y, z in bend[::side]]
+        verts, faces = _extrude(0, .0065, outline, ())
+        a.mesh(book, "Elastic return", "band", (.056, side*.1023, .007),
+               verts, faces, edge=.000044)
+
+    # The ribbon exits the signature at 5.4 mm, clears the lower board,
+    # settles on the worktop and lifts slightly at the cut end.
+    run = ((.0105, 0.), (.0045, 0.), (.0024, -.00019), (0., -.00123),
+           (-.0022, -.00312), (-.0044, -.00466), (-.0058, -.00518),
+           (-.0072, -.00532), (-.0089, -.00532), (-.0106, -.00507))
+    outline = [(y, z+side*.00008) for side in (1, -1) for y, z in run[::side]]
+    verts, faces = _extrude(0, .0051, outline, ())
+    verts = [(x-.074*y, y, z) for x, y, z in verts]
+    a.mesh(book, "Page marker", "marker", (-.038, -.1065, .0054),
+           verts, faces, edge=.000042)
+
+
 def _notebook(a):
     """Keep tools behind the pickup path and leave the typing area clear."""
     a.section("07 · Field notebook")
@@ -313,18 +438,22 @@ def _notebook(a):
     a.plate(book, "Cloth spine", "book", (-.0698, 0, .0069),
             (.003, .198, .0122), .0014, .00073)
     for i in range(11):
-        a.plate(book, "Sewn section", "paper", (.00018*sin(i), .00014*cos(i), .0019+i*.001),
-                (.136, .198, .001), .003, .000068)
+        section = a.plate(book, "Sewn section", "folio",
+                          (.00018*sin(i), .00014*cos(i), .0019+i*.001),
+                          (.136, .198, .001), .003, .000094)
+        if i in (3, 4):
+            # Relieve only the two mating faces for the 0.16 mm bookmark.
+            sign = 1 if i == 3 else -1
+            for v in section.data.vertices:
+                if sign*v.co.z > 0:
+                    v.co.z -= sign*.00008
+            section.data.update()
+        section.data.materials.append(a.materials["fold"])
+        section.modifiers["Edge break"].material = 1
     for y in (-.097, .097):
         a.plate(book, "Hinge crease", "joinery", (-.063, y/2, .01382),
                 (.00043, .097, .00005), .00018)
-    a.plate(book, "Elastic", "joinery", (.056, 0, .01416),
-            (.0065, .205, .00072), .00036, .00016)
-    for side in (-1, 1):
-        a.plate(book, "Elastic return", "joinery", (.056, side*.1023, .007),
-                (.0065, .0006, .014), edge=.00019)
-    a.plate(book, "Page marker", "ochre", (-.038, -.1065, .0054),
-            (.0051, .0185, .00015), .0003, .00005)
+    _binding(a, book)
     # Small foil feather impressed into the cover. No field notes or visit data.
     spine = [(-.041, .023, .01381), (-.032, .046, .01381), (-.018, .063, .01381)]
     a.cord(book, "Foil shaft", "brass", spine, .00019)
@@ -342,14 +471,21 @@ def _notebook(a):
                    ((-.064, .00398), (.065, .00398)), axis=1, n=6)
     for face in shaft.data.polygons:
         face.use_smooth = False
-    a.turn(pencil, "Sharpened cedar", "ply", (0, 0, 0),
+    a.turn(pencil, "Sharpened cedar", "cedar", (0, 0, 0),
            ((-.078, .00094), (-.064, .00398)), axis=1, n=6)
-    a.turn(pencil, "Graphite", "alloy", (0, 0, 0),
+    a.turn(pencil, "Graphite", "lead", (0, 0, 0),
            ((-.081, .00011), (-.078, .00093)), axis=1, n=12)
-    a.turn(pencil, "Ferrule", "brass", (0, 0, 0),
-           ((.065, .00338), (.066, .00345), (.068, .00345), (.0683, .00325),
-            (.0686, .00345), (.073, .00345), (.07325, .00325), (.0735, .00345),
-            (.074, .00341)), axis=1)
+    sides = 48
+    ferrule = a.turn(pencil, "Ferrule", "brass", (0, 0, 0),
+                     ((.065, .00328), (.06519, .00345), (.06549, .00345),
+                      (.06572, .00334), (.0678, .00334), (.0681, .00319),
+                      (.0684, .00334), (.0726, .00334), (.07284, .00321),
+                      (.07305, .00334), (.0733, .00345), (.0738, .00345),
+                      (.074, .00323)), axis=1, n=sides)
+    ferrule.data.materials.append(a.materials["cut"])
+    for ring in (1, 10):
+        for j in range(sides):
+            ferrule.data.polygons[ring*sides+j].material_index = 1
     a.turn(pencil, "Eraser", "paper", (0, 0, 0),
            ((.074, .00322), (.080, .00322), (.08045, .0028)), axis=1)
     return book
