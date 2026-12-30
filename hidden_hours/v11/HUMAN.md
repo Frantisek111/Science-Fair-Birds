@@ -84,10 +84,27 @@ The correction is asymmetric. The right hand turns around the planted index by u
 
 The support thumb stays at the same side contact. Its knuckle follows the resting saddle direction with a lift over the near corner. Only the supporting hand receives a second weight blend along connected skin near the thumb web. Calibrated distal vertices remain pinned. The ring and little fingers spread less at their bases while the outer joints finish the curl. Device targets, edit, compression curves and diagnostic thresholds are unchanged.
 
-## Paired follow-up on Windows
+## What the integrated room revealed
 
-Use the [isolated motion command](HAND-CHECKS.md) with `--only tap --out Tests/HandsTap02` in a fresh process. Compare all six rows against `HandsTap01` at 1211–1216. The baseline glass gaps are 5.8765, 2.1395, 0.3229, 0, 0 and 1.6218 mm. Inspect both nails, all four loaded pads, each crossing count and all four `web_ratios` per hand. Check the individual ranges even when only the highest stretch appears in the summary.
+The [W02 replay](HAND-MOTION-W02.md) at `170b5d5` cleared all self and between-hand crossings in 16 sampled pictures. The left thumb/index web still reached **2.2161 times rest** throughout Tap and Cut, including when the right hand had withdrawn. In the [seven room views](ROOM-W01.md) the skin forms a taut strip across the bottom of the phone in Alert, Touch and Photo. Touch shows only a faint index nail seam and the middle finger covers the time. The 100 mm Tap profile shows a uniform pink bed, while Key shows a projecting lip. The typing fingers keep much the same hooked outline through Log.
 
-Repeat with `cut`, `enter` and `relax` in separate unused folders. Require the exact held cut and preserve the seated Enter return with positive deck clearance. Then check `pickup`, `lift`, `hold`, `setdown`, `release`, `date`, `species` and `repeat` for roll, slide or a passing collision. Compare the 75 mm hover and touch and 100 mm profile with W02, including the wrist framing and space beside the left knuckle. Review all seven matched views before accepting the hands.
+In the [phone gesture reference](https://images.unsplash.com/photo-1634043319642-68e6d6288800?w=800&fit=max&fm=jpg&q=78) the index leads alone. Three fingers curl underneath and leave a small opening opposite the thumb. In the [keyboard reference](https://images.unsplash.com/photo-1758874573138-f3dd1ed25c7e?w=644&h=640&fit=max&fm=jpg&q=79) the fingers make low unequal arches, with pale nail margins and light breaking at the joints. Both previews inform posture and light only. Neither supplies texture or geometry.
 
-W02 on the Windows laptop sampled 3,188 MiB peak GPU use and about 17–32 seconds per isolated view. Those numbers belong to W02. Record W03 memory and wall time separately, including the cost of the new node and skin weights. Real device shadows, wrist framing, nail clearance at the key bevel and crease stability in motion still require native Windows inspection.
+## Editing the new grip
+
+**First web cup** is an editable left-hand shape key. Calibration uses the full tap cue in every study so that the same shape serves a single picture and an entire range. The palm rolls and lowers slightly as the third pad takes weight. The fit draws the first web toward the wrist and away from the glass, then shares strain along connected edges. The contact patches stay pinned. Three 1 mm probes measure how the actual armature rotates a local displacement. Their inverse maps the adjustment back into the undeformed skin. Subdivision, neutral pose and zero compression are restored before the collision baseline. The key fades with support and pinch.
+
+The pointing pad is measured again at a shallower angle. Its two longer links relax separately after the spring returns. Each free finger follows its own bend through the phone tuck and keyboard release. The finger backs follow the bend through vertical. The skin has shallower wrist tendons and broken creases at the joints. The nail sides curl into the fold and the pale margin narrows toward the corners. The central margins range from roughly 0.53 to 0.77 mm with a 0.29 mm wall. The cuff turns back on a 3.5 mm radius with short folds on the inside of the wrist. Its knit coordinates remain attached to the cloth.
+
+## Paired Windows comparison
+
+Use the [motion check](HAND-CHECKS.md) in separate fresh processes with `--only tap --out Tests/HandsTap03`, then `cut`, `enter` and `relax` with matching new folders. Preserve the W02 measurements for comparison. Check the saved controls, all four web ranges on each hand, nail and skin crossings, patch offsets and deck clearances. Keep the 0.5–1.8 review band. A clean triangle count cannot clear a stretched web.
+
+| Pictures | What to compare after reopening |
+|---|---|
+| 1194, 1212, 1214, 1235 | Compare the revised phone camera with the [W01 alert](review/room-w01-alert.jpg), [touch](review/room-w01-touch.jpg) and [photo](review/room-w01-photo.jpg). Look for a cupped base without folds through the case, a clear alert before touch, and independent free fingers. Check the cuff along the inside bend. |
+| 1211–1216 | W02 glass gaps were 5.8765, 2.1395, 0.3229, 0, 0 and 1.6218 mm. Check all three support patches, both thumbs and the [100 mm tap](review/room-w01-tap.jpg) for a flattened pad, distinct cuticle and no projecting lip. |
+| 1255–1257 | Match both hands across the cut. W02 showed zero corresponding skin and nail travel from 1255 to 1256. Check the first web again with the other hand clear. |
+| 1382, 1396 | Compare [Enter](review/room-w01-enter.jpg), [Log](review/room-w01-log.jpg) and [the key profile](review/room-w01-key.jpg). Keep Enter seated through the return, with positive clearance to the nail, other keys and deck. W02 deck gaps were 2.805 and 9.065 mm. Look for an opening hand at release. |
+
+Use the remaining windows in [HAND-CHECKS.md](HAND-CHECKS.md) for pickup, the bend through vertical, setdown, N, T, travel between keys and repeated Enter. Inspect the new case bevels and cuff against the modeled devices. The probes cover whole pictures and omit sleeve-to-skin contact. Record costs and image evidence separately for this revision. Native checks and visual acceptance are pending.

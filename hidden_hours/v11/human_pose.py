@@ -4,7 +4,7 @@ from math import cos, sin, sqrt
 
 from mathutils import Euler, Matrix, Quaternion, Vector as V
 
-from .human_rig import ease, evaluated
+from .human_rig import ease, evaluated, fit_web
 
 
 X, Y, Z = V((1, 0, 0)), V((0, 1, 0)), V((0, 0, 1))
@@ -31,7 +31,9 @@ def _terminal(digit, left):
     # Distal axis, direction of the nail and the outward object normal, all
     # in the phone frame for the grip or the palm frame for the right index.
     if not left:
-        return _turn(digit, 2, _ray(.025, .94), Z), Z
+        # A shallow pad contact leaves the nail facing out. Recalibrate
+        # both compression states on that exact section of the fingertip.
+        return _turn(digit, 2, _ray(.025, .455), Z), Z
     axis, dorsal, normal = {
         "Thumb": (V((-.17, .92, -.35)), X + .29*Z, X),
         "Index": (V((.28, .76, -.59)), -X + .26*Z, -X),
@@ -64,7 +66,7 @@ class Pad:
         return self.free.lerp(self.loaded, amount)
 
 
-def calibrate(rig):
+def calibrate(rig, held):
     """Measure the smoothed rest patches twice, before and after pressure."""
     fingers = [d for d in rig.digits if d.name in rig.contacts]
     with evaluated(rig.body) as mesh:
@@ -99,12 +101,38 @@ def calibrate(rig):
         pad.key.value = 0.
         pad.free -= digit.joints[2]
         pad.loaded -= digit.joints[2]
+    if rig.left:
+        # Fit once to the same fully loaded pose even for a single still.
+        # Restore the neutral hand before the baseline collision inspection.
+        _, root, rotations, pressure = _left(rig, held)
+        case = Euler(held.phone.rotation, 'XYZ').to_quaternion()
+        try:
+            _digits(rig, rotations)
+            for name, value in pressure.items():
+                rig.pads[name].key.value = value
+            rig.cup = fit_web(rig, case.inverted() @ root)
+        finally:
+            for bone in rig.arm.pose.bones:
+                bone.rotation_quaternion = Quaternion()
+            for pad in rig.pads.values():
+                pad.key.value = 0.
 
 
-def _free(digit, angles):
-    """Three rotations relative to the neutral hand, preserving each rest length."""
-    return tuple(_turn(digit, i, _ray(yaw, bend), Z if i < 2 else V((0., 1., .45)))
-                 for i, (yaw, bend) in enumerate(angles))
+def _neighbours(digit, phone, release):
+    """Draw the three free fingers under the pointer, then rest them over the keys."""
+    i = {"Middle": 0, "Ring": 1, "Little": 2}[digit.name]
+    # Absolute segment angles. The second joint passes vertical in the
+    # phone pose, so _arc carries the dorsal axis around the bend with it.
+    tucked = ((.38, 1.66, 2.37), (.56, 1.91, 2.58), (.68, 2.04, 2.72))[i]
+    typing = ((-.14, .36, .69), (-.145, .43, .78), (-.202, .403, .706))[i]
+    loose = ((-.042, .18, .41), (-.018, .21, .47), (-.036, .285, .56))[i]
+    relax = ease(release, (.04, .16, .29)[i], (.73, .89, 1.)[i])
+    keys = tuple(a + (b-a)*relax for a, b in zip(typing, loose))
+    give = (.048, .032, .021)[i]*relax
+    bends = tuple(a + (b-give-a)*phone for a, b in zip(keys, tucked))
+    spread = (.021, .083, .154)[i] + relax*(.004, .011, .019)[i]
+    spread += ((-.025, .008, .053)[i] - spread)*phone
+    return _arc(digit, spread, bends)
 
 
 def _right(rig, state):
@@ -118,15 +146,19 @@ def _right(rig, state):
     # Solve the wrist from the rotated contact below. A level key gets no turn.
     root = Quaternion(normal, -.18 + .24*phone) @ _frame(direction, normal)
     press = r.pressure
-    gather = .46*r.approach + .44*(1 - normal.z) + .21*press
     release = r.approach*(1-press)
-    slack = release*(1-phone)
     rotations = {}
     for d in rig.digits:
         if d.name == "Index":
             pad = rig.pads[d.name]
-            q0 = _turn(d, 0, _ray(.015, -.045 + .13*press), Z)
-            q1 = _turn(d, 1, _ray(.016, .51 + .12*press), Z)
+            # Follow the key spring. Unload the two longer links in
+            # succession without rotating the calibrated patch off its plane.
+            base = .205 - .148*ease(release, .03, .86)
+            middle = .37 - .165*ease(release, .23, 1.)
+            base += (.125 + .028*press - base)*phone
+            middle += (.27 + .042*press - middle)*phone
+            q0 = _turn(d, 0, _ray(.015, base), Z)
+            q1 = _turn(d, 1, _ray(.016, middle), Z)
             rotations[d.name] = q0, q1, pad.terminal
             # Solve from the deformed patch back to the wrist. The pad and
             # moving key share the same world target during return travel.
@@ -134,27 +166,16 @@ def _right(rig, state):
                        + q1 @ (d.joints[2] - d.joints[1]) + pad.terminal @ pad.offset(press))
             wrist = V(r.pad) - root @ contact
         elif d.name == "Thumb":
-            # Keep the W02 saddle lift over the deck. For the phone, fold
-            # the tip out of the way without holding the entire thumb rigid.
-            arc = ((-.74 - .15*phone + .055*slack, .038 - .254*phone - .047*slack),
-                   (-.46 - .49*phone, .196 + .038*gather - .090*phone),
-                   (-.10 - .60*phone + .09*slack, .31 + .28*phone + .14*slack))
+            # Raise the saddle as the wrist comes lower over the deck.
+            # Oppose the tucked fingers with a bent tip beside the handset.
+            slack = release*(1-phone)
+            arc = ((-.66 - .10*phone + .043*slack, -.088 - .155*phone + .018*slack),
+                   (-.44 - .22*phone, .133 + .107*phone - .039*slack),
+                   (-.22 - .16*phone, .28 + .67*phone - .058*slack))
             rotations[d.name] = tuple(_turn(d, i, _ray(yaw, bend), V((-.90, .22, .45)))
                                       for i, (yaw, bend) in enumerate(arc))
         else:
-            j = {"Middle": 0, "Ring": 1, "Little": 2}[d.name]
-            # Raise the knuckle before curling the two shorter joints.
-            # Vary the fan between the hover and tap, then let the outer
-            # fingers open independently as the key returns.
-            spread = (.048, .132, .244)[j] + (.012, .038, .074)[j]*slack
-            spread -= (.012, .022, .044)[j]*phone
-            rotations[d.name] = _free(d, (
-                (spread, (-.33, -.29, -.23)[j] - .07*gather
-                 + (.010, -.068, -.046)[j]*phone + (.055, -.018, .035)[j]*slack),
-                (spread*.81, .47 + .09*j + .22*gather + (.154, .19, .23)[j]*phone
-                 - (.11, .13, .22)[j]*release),
-                (spread*.36, .99 + .075*j + .31*gather + (.23, .36, .40)[j]*phone
-                 - (.14, .21, .29)[j]*release)))
+            rotations[d.name] = _neighbours(d, phone, release)
     return wrist, root, rotations, {"Index": press}
 
 
@@ -231,9 +252,9 @@ def _left(rig, state):
     # outer palm down on lift places the middle knuckle behind and below the
     # index instead of making both proximal links cross to reach the wall.
     support = grip.support
-    palm = Quaternion(Z, .77 + .05*support) @ Quaternion(Y, -.085 - .335*support)
+    palm = Quaternion(Z, .77 + .066*support) @ Quaternion(Y, -.085 - .32*support)
     root = case @ palm
-    wrist = V(grip.wrist) + case @ V((.037 + .006*support, .001, -.014*support))
+    wrist = V(grip.wrist) + case @ V((.037 + .006*support, .001 - .0035*support, -.014*support))
     targets = {"Thumb": grip.thumb, "Index": grip.index, "Middle": grip.middle}
     pressure = {"Thumb": grip.pinch, "Index": grip.pinch, "Middle": ease(support, .81, 1.)}
     # The old thumb pole drove the proximal joint out toward the other
@@ -293,20 +314,30 @@ def _rotate(obj, q, f):
     obj.keyframe_insert(data_path="rotation_quaternion", frame=f)
 
 
-def pose(rig, state, frame):
-    """Bake only native controls. Blender evaluates the rig after the script exits."""
-    wrist, root, rotations, pressure = (_left if rig.left else _right)(rig, state)
-    rig.root.location = wrist
-    rig.root.keyframe_insert(data_path="location", frame=frame)
-    _rotate(rig.root, root, frame)
+def _digits(rig, rotations, frame=None):
     for digit in rig.digits:
         parent = Quaternion()
         for name, turn in zip(digit.bones, rotations[digit.name]):
             bone = rig.arm.pose.bones[name]
             rest = bone.bone.matrix_local.to_quaternion()
             local = rest.inverted() @ parent.inverted() @ turn @ rest
-            _rotate(bone, local, frame)
+            if frame is None:
+                bone.rotation_quaternion = local
+            else:
+                _rotate(bone, local, frame)
             parent = turn
+
+
+def pose(rig, state, frame):
+    """Bake only native controls. Blender evaluates the rig after the script exits."""
+    wrist, root, rotations, pressure = (_left if rig.left else _right)(rig, state)
+    rig.root.location = wrist
+    rig.root.keyframe_insert(data_path="location", frame=frame)
+    _rotate(rig.root, root, frame)
+    _digits(rig, rotations, frame)
+    if rig.left:
+        rig.cup.value = state.left.pinch*ease(state.left.support, .18, .98)
+        rig.cup.keyframe_insert(data_path="value", frame=frame)
 
     # Aim the forearm back to the operator. Keep the sleeve over the wrist
     # section when the palm tips toward the observer.
