@@ -156,6 +156,66 @@ def _area(ctx, name, centre, vector, size, watts, tint):
     return obj
 
 
+def _opening(ctx, name, centre, vector, size, watts, tint):
+    """A patch of sky or snow with a soft boundary in both glass and cornea."""
+    obj = _area(ctx, name, centre, vector, size, watts, tint)
+    light = obj.data
+    light.shape = 'ELLIPSE'
+    # Cycles gives an area lamp its own 0..1 UVs, including for rays which
+    # see its reflection. This survives repositioning or resizing the lamp.
+    tree = light.node_tree
+    tree.nodes.clear()
+
+    def node(code, x):
+        n = tree.nodes.new("ShaderNode"+code)
+        n.location = (x, 0)
+        return n
+
+    uv = node("TexCoord", -930)
+    dist = node("VectorMath", -720)
+    dist.operation = "DISTANCE"
+    dist.inputs[1].default_value = (.5, .5, 0.)
+    tree.links.new(uv.outputs["UV"], dist.inputs[0])
+    square = node("Math", -500)
+    square.operation = "MULTIPLY"
+    for channel in (0, 1):
+        tree.links.new(dist.outputs["Value"], square.inputs[channel])
+    # Squared radius is uniform over the disk. Keep the centre 4% at
+    # full brightness and taper the other 96% with mean 1/2. Normalising
+    # by 0.52 preserves integrated power, including in the broad return.
+    fade = node("MapRange", -290)
+    fade.label = "Soft edge at the cloud"
+    fade.interpolation_type = "SMOOTHSTEP"
+    fade.clamp = True
+    fade.inputs["From Min"].default_value = .01
+    fade.inputs["From Max"].default_value = .25
+    fade.inputs["To Min"].default_value = 1./.52
+    fade.inputs["To Max"].default_value = 0.
+    tree.links.new(square.outputs[0], fade.inputs["Value"])
+    emitter = node("Emission", -70)
+    tree.links.new(fade.outputs["Result"], emitter.inputs["Strength"])
+    tree.links.new(emitter.outputs[0], node("OutputLight", 150).inputs["Surface"])
+    light["Winter opening"] = "Elliptical UV taper"
+    return obj
+
+
+def openings_in(scene):
+    """Report the actual editable daylight sources on disk and after reload."""
+    lamps = {}
+    for obj in scene.objects:
+        if obj.type != 'LIGHT' or not obj.data.get("Winter opening"):
+            continue
+        data = obj.data
+        tree = data.node_tree
+        outputs = [n for n in tree.nodes if n.bl_idname == "ShaderNodeOutputLight"]
+        if (obj.hide_render or data.shape != 'ELLIPSE' or len(tree.links) != 6
+                or len(outputs) != 1 or not outputs[0].inputs["Surface"].is_linked):
+            raise ValueError(f"Check the daylight falloff on {obj.name}")
+        lamps[obj.name] = dict(origin_m=list(obj.location), extent_m=[data.size, data.size_y],
+                               watts=data.energy, tint=list(data.color))
+    return lamps
+
+
 def _surround(ctx, strength):
     sky = bpy.data.worlds.new("Inspection surround")
     sky.use_nodes = True
@@ -193,7 +253,7 @@ def _mist(ctx, extinction):
     ctx.scene.cycles.volume_bounces = 1
 
 
-def light(ctx, look, mist=.014, bounce=1.):
+def light(ctx, look, mist=.014, bounce=1., openings=1.):
     """The winter key must agree with the bright area of the actual HDRI."""
     if ctx.kind in OUTDOOR:
         if ctx.kind == "portrait":
@@ -232,13 +292,25 @@ def light(ctx, look, mist=.014, bounce=1.):
     sun = bpy.data.objects.new(key.name, key)
     ctx.scene.collection.objects.link(sun)
     sun.rotation_euler = (-source).to_track_quat('-Z', 'Y').to_euler()
-    # Broad negative-Y bounce preserves the second reflection in the glass.
-    _area(ctx, "Skylight off snow", (-.53, 0., .07), (-.34, -1.03, .32),
-          (2.43, .64), 5.8, (.848, .932, 1.))
+    # The W02 rectangular source made a conspicuous edge in the right
+    # chamber and a rectangular catchlight in the bird's near eye.
+    _opening(ctx, "Skylight off snow", (-.53, 0., .07), (-.34, -1.03, .32),
+             (2.79, 1.12), 5.8, (.848, .932, 1.))
     if bounce > 0.:
         # A patch of illuminated snow below the feeder opens the recessed
         # bins without aiming a rectangular source into their reflection.
-        snow = _area(ctx, "White return | Below the lip", (.083, 0., .105),
-                     (-.869, .499, -.314), (.926, .44), 11.6*bounce,
-                     (.922, .962, 1.))
-        snow.data.shape = 'ELLIPSE'
+        _opening(ctx, "White return | Below the lip", (.083, 0., .105),
+                 (-.869, .499, -.314), (1.24, .647), 11.6*bounce,
+                 (.922, .962, 1.))
+    if openings > 0.:
+        # Stationary, shared by every outdoor angle. No source on the
+        # lens, no flash, no light following the actor or camera.
+        twig = V(TAKEOFF) + V((.016, -.008, .053))
+        _opening(ctx, "Sky through the alder", twig, (.323, -.316, .28),
+                 (.132, .080), .86*openings, (1., .974, .948))
+        # Below the dark roof, on the garden side of the glazed bins.
+        # The opening at the eave lights the bird from above and beside
+        # the camera. The rim of the tray can still cast a real shadow.
+        _opening(ctx, "Snow return | Open side of the eave", (.003, 0., .049),
+                 (.06, -.091, .105), (.103, .066), .165*openings,
+                 (.916, .961, 1.))

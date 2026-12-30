@@ -102,6 +102,23 @@ Use `--frame` to check the neighbouring pose. The project keeps one handle on ei
 Each study directory contains a project and study.json with the actual Cycles device, settings, source hashes, MapV2 digest, object and mesh counts, local map sizes, camera, timing, project digest and image digest when rendered. Retain the console log and GPU memory observations beside the study. A receipt proves file and recipe identity. Compare rendered details against the photographs in [refs](refs) before judging quality. These are clean studies. Compare matching spatial words privately on the PC. The film, original music, cue text and source assets stay local. Keep the full sequence paused through the six stills, the ten-second proof and the owner's review.
 
 
+## Third daylight comparison
+
+The [second study](GARDEN-W02.md) shows a hard reflection across the right seed chamber and a rectangular reflection on the eye. The reverse angle loses the bird's dark throat. Keep the 13 mm camera in its housing and the daylight fixed across the cut. The lip can conceal the toes in this view. The macro side angle is the place to judge the grip.
+
+The light shaders now taper an elliptical patch gradually to zero at its perimeter. Both the [area coordinates](https://github.com/blender/blender/blob/v5.1.2/intern/cycles/kernel/light/area.h#L395-L408) and [the texture coordinates in Cycles](https://github.com/blender/blender/blob/v5.1.2/intern/cycles/kernel/svm/attribute.h#L178-L180) put the centre at half width and half height. The radius is measured in this local space. The surface integral keeps the original wattage while the boundary softens. The sky opening at the branch and the snow return beside the eave sit at fixed world positions. They stay on through every outdoor day setup. Neither is attached to the lens or timed to the capture.
+
+Use the two processes below, a fresh pair of directories per setting and the same source revision, 1920 width, 20 samples, 2048 texture ceiling, default focus, shutter and exposure. Keep the folder with the commands and timing receipt.
+
+| Picture | Inspect in the native PNG |
+|---|---|
+| 100 | Does the pole connect convincingly to the mount? Check the left outlet for bright pinpoints, the lit foreground edge and the tree roots. |
+| 243 | Use `--bounce 1`. Measure above and below y 355 in the right window and the earlier seed and snow regions. Check for an artificial luminous band across the acrylic. |
+| 411 | Compare `--openings 0` to `--openings 1`. Check the small catchlight, lid silhouette, dark cap texture, cheek highlight and shoulder. |
+| 1068 | Repeat the same pair. Measure the same bib, cheek and background snow boxes as W02. Check that the near iris, crown and bill separate from their surroundings. Inspect both the full image and the intended screen crop before choosing a new source. |
+
+The new receipt records `opening_scale` and the origin, size, wattage and colour of each soft source in `daylight`. The two additional returns are absent at zero. The shaped broad sky remains. Compare only shots on the same revision when attributing a change to an individual source. Keep all earlier trials.
+
 ## When the garden leaves too little committed memory
 
 Separate the save and reopen checks from the OptiX process. A change to the Windows commit limit or page file is unnecessary for this test. Leave a failed study in its own folder. The PowerShell example uses the variables above. Check available memory before each command and keep the external memory guard active.

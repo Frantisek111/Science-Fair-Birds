@@ -34,6 +34,8 @@ def arguments():
     parser.add_argument("--light", choices=("day", "sky", "neutral", "rake"), default="day")
     parser.add_argument("--mist", type=float, default=.014, help="Outdoor day scattering per metre")
     parser.add_argument("--bounce", type=float, default=1., help="Outdoor day snow return multiplier")
+    parser.add_argument("--openings", type=float, default=1.,
+                        help="Multiplier for the fixed outdoor branch and eave highlights")
     parser.add_argument("--camera", type=float, nargs=11,
                         help="Override with eye XYZ, aim XYZ, focus XYZ, mm and f-number")
     parser.add_argument("--exposure", type=float, default=-.36, help="AgX EV compensation")
@@ -51,8 +53,10 @@ def arguments():
         parser.error("Choose positive samples and a long edge from 320 to 3840 in steps of 320")
     if not (0 <= args.shutter <= 1 and 0 < args.threshold <= .25 and -8 <= args.exposure <= 8):
         parser.error("Check the shutter, noise threshold and exposure")
-    if not (0. <= args.mist <= .08 and 0. <= args.bounce <= 4.):
-        parser.error("Check the winter mist density and snow return strength")
+    if not (0. <= args.mist <= .08 and 0. <= args.bounce <= 4. and 0. <= args.openings <= 4.):
+        parser.error("Check the winter mist density, snow return and sky opening strengths")
+    if args.openings != 1. and (args.kind not in OUTDOOR or args.light != "day"):
+        parser.error("Use --openings only for exterior daylight studies")
     if args.camera and (not all(map(isfinite, args.camera)) or min(args.camera[-2:]) < .1):
         parser.error("Check the physical camera values")
     if args.frame is None:
@@ -181,7 +185,7 @@ def populate(ctx, a):
     if a.camera:
         v = a.camera
         camera_override = cinema.fixed(v[:3], v[3:6], v[6:9], v[9], v[10])
-    cinema.light(ctx, a.light, a.mist, a.bounce)
+    cinema.light(ctx, a.light, a.mist, a.bounce, a.openings)
     ctx.camera = cinema.camera(ctx, camera_override, a.sharp)
     if a.words:
         from v11 import lettering
@@ -254,6 +258,11 @@ def run():
                                 HERE.parent/"type_design.py")})
     if args.kind in OUTDOOR and args.light == "day":
         recipe["mist_per_m"], recipe["bounce_scale"] = args.mist, args.bounce
+        recipe["opening_scale"] = args.openings
+        recipe["daylight"] = cinema.openings_in(scene)
+        expected = 1 + int(args.bounce > 0) + 2*int(args.openings > 0)
+        if len(recipe["daylight"]) != expected:
+            raise ValueError("Check the number of outdoor lights in this comparison")
     if args.camera:
         recipe["camera_override"] = args.camera
     if hasattr(ctx, "frost"):
@@ -272,6 +281,8 @@ def run():
                                                  use_scripts=False):
         raise RuntimeError("Could not reopen study")
     scene = bpy.context.scene
+    if "daylight" in recipe and recipe["daylight"] != cinema.openings_in(scene):
+        raise ValueError("The fixed daylight rig changed on reopening")
     if (scene.get("MapV2") != recipe["clock"] or scene.get("Picture") != args.frame
             or validate(scene, args.frame) != maps or len(scene.objects) != recipe["objects"]):
         raise RuntimeError("The study changed across save and reopen")
