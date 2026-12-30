@@ -5,6 +5,7 @@ from functools import lru_cache
 from math import cos, inf, pi, sin, tau
 from random import Random
 
+from .bamboo import SEED_AXIS, SEED_COAT, SEED_TONE
 from .cabinet import BIN_EDGES, DECK, PANE_BOTTOM, PANE_X
 
 
@@ -19,6 +20,34 @@ SIZES = {
     "millet": (.0020, .0030, .0019),
     "red": (.0021, .0028, .00195),
 }
+
+
+def _coat(kind, variant, n, phase, chipped, t, radius, angle):
+    """Signed distance across the fold, its local strength and the worn end."""
+    wave = sin(phase+3.7*t)
+    if kind == "shell":
+        # A fine neighbour beside the broad stripe. Leave black oil hulls plain.
+        fold = angle-phase-.29-.052*wave
+        strength = .49*max(0., cos(fold)) if variant % 4 else 0.
+        wear = .31*max(0., (t-.82)/.18)
+    elif kind == "groat":
+        # Meet the actual depressed meridian (sample 1) on the upper face.
+        # The return on the other face is shallower and sometimes interrupted.
+        fold = angle-tau/n-.039*wave
+        strength = (.72+.18*cos(angle))*(1.-.72*max(0., sin(phase+5*t))**2)
+        if chipped:
+            # The last ring is cut on a slant. Catch the pale exposed interior
+            # at different heights around it, leaving the cut face unpolished.
+            wear = min(.93, max(0., (t-.565)*7.4+.16*sin(5*angle+phase)))
+        else:
+            wear = .68*max(0., (t-.69)/.31)
+    else:
+        # A single curling overlap of the two glossy millet bracts.
+        fold = angle-phase-.17*wave
+        strength = .56+.34*cos(fold)
+        wear = .61*max(0., (t-.68)/.32)
+    heel = (.19+.09*cos(phase))*max(0., (-t-.79)/.21)
+    return radius*sin(fold), strength*min(1., 2.4*radius), max(heel, wear)
 
 
 @lru_cache(maxsize=160)
@@ -43,6 +72,15 @@ def _grain(kind, variation, close, deep=False):
     verts = [(0., -length/2, 0.)]
     veins = [0.]
     faces, indices = [], []
+    axis, coat = array("f"), array("f")
+
+    def mark(width, t, depth, r, angle):
+        if not deep:
+            # Capture before settling, turning, scaling or shearing the pile.
+            axis.extend((width, t, depth))
+            coat.extend(_coat(kind, variation, n, phase, chipped, t, r, angle))
+
+    mark(0., -1., 0., 0., 0.)
     for t, r in profile:
         # A gentle lateral bend ends at the beak of the seed.
         bend = (.045 if long else .015) * sin(1.7*variation+1)*t*t
@@ -77,8 +115,10 @@ def _grain(kind, variation, close, deep=False):
             else:
                 veins.append(0.)
             verts.append(((width+bend)*w/2, u*length/2, depth*h/2))
+            mark(width, u, depth, r, angle)
     tip = len(verts)
     verts.append((0., length*(.35 if chipped else .5), 0.))
+    mark(0., .70 if chipped else 1., 0., 0., 0.)
     veins.append(0.)
     tone = FINISHES.index("straw" if kind == "millet" and variation % 3 else kind)
     for i in range(n):
@@ -89,7 +129,7 @@ def _grain(kind, variation, close, deep=False):
             faces.append((p+i, p+j, p+n+j, p+n+i))
         faces.append((tip, tip-n+i, tip-n+j))
         indices.extend([tone]*(len(profile)+1))
-    return verts, faces, indices, veins
+    return verts, faces, indices, veins, axis, coat
 
 
 def _type(rng, s, pocket=0.):
@@ -243,16 +283,28 @@ def _pile(s, x, width, seed, *, spill, deep):
         yield placed, data[1:], z+low <= DECK+1e-10
 
 
-def _pigment(mesh, tones, veins):
+def _pigment(mesh, tones, veins, axis, coat, shade):
     mesh.polygons.foreach_set("material_index", tones)
     if max(veins, default=0.) > 0.:
         attr = mesh.attributes.new("Hull striation", 'FLOAT', 'POINT')
         attr.data.foreach_set("value", veins)
+    if axis:
+        for label, field in ((SEED_AXIS, axis), (SEED_COAT, coat)):
+            attr = mesh.attributes.new(label, 'FLOAT_VECTOR', 'POINT')
+            attr.data.foreach_set("vector", field)
+        attr = mesh.attributes.new(SEED_TONE, 'FLOAT', 'POINT')
+        attr.data.foreach_set("value", shade)
+
+
+def _tone(index, size):
+    """One stable shade for the whole grain, independent of the packing RNG."""
+    return array("f", [(.5 + .61803399*index) % 1.])*size
 
 
 def _batch(a, s, name, slices, *, spill=False, deep=False):
     """Join closed, separately selectable grains, retaining per-point pigment."""
     verts, faces, tones, veins = [], [], array("i"), array("f")
+    axis, coat, shade = array("f"), array("f"), array("f")
     count = on_wire = 0
     wire_error = 0.
     origin = slices[0][0]
@@ -262,13 +314,17 @@ def _batch(a, s, name, slices, *, spill=False, deep=False):
     accents = {-40: "straw", -45: "millet"} if spill and s < 0 else {}
     front = {}
     for x, width, seed in slices:
-        for placed, (polys, labels, pigment), grounded in _pile(
+        for placed, (polys, labels, pigment, frame, marks), grounded in _pile(
                 s, x, width, seed, spill=spill, deep=deep):
             start = len(verts)
             verts.extend((px-origin, py, pz) for px, py, pz in placed)
             faces.extend(tuple(start+i for i in face) for face in polys)
             tones.extend(labels)
             veins.extend(pigment)
+            if not deep:
+                axis.extend(frame)
+                coat.extend(marks)
+                shade.extend(_tone(seed+count, len(placed)))
             count += 1
             on_wire += grounded
             if grounded:
@@ -285,7 +341,7 @@ def _batch(a, s, name, slices, *, spill=False, deep=False):
     for wire, (_, _, first, end) in front.items():
         tones[first:end] = array("i", [FINISHES.index(accents[wire])])*(end-first)
     obj = a.mesh(name, FINISHES, (origin, 0, 0), verts, faces, smooth=True)
-    _pigment(obj.data, tones, veins)
+    _pigment(obj.data, tones, veins, axis, coat, shade)
     if accents:
         obj["retinted_grains"] = len(front)
     obj["pieces"] = count
@@ -353,9 +409,9 @@ def _chamber(a, s):
 
 
 def _single(a, kind, variant, name, at):
-    verts, faces, tones, veins = _grain(kind, variant, True)
+    verts, faces, tones, veins, axis, coat = _grain(kind, variant, True)
     obj = a.mesh(name, FINISHES, at, verts, faces, smooth=True)
-    _pigment(obj.data, tones, veins)
+    _pigment(obj.data, tones, veins, axis, coat, _tone(variant, len(verts)))
     return obj
 
 
