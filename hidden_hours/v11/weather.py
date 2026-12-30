@@ -30,16 +30,20 @@ def _measure(image):
     elevation = .5*pi*(j+.5)/bins.shape[0]
     # Cosine-weighted horizontal irradiance divided by pi, in radiance units.
     angles = (np.arange(height//2)+.5)*pi/height
-    diffuse = np.average(y.mean(axis=1), weights=np.sin(angles)*np.cos(angles))
-    if diffuse <= 0:
+    weights = np.sin(angles)*np.cos(angles)
+    diffuse = np.average(y.mean(axis=1), weights=weights)
+    # Keep a colour measurement as well. A change to the diffuse sky
+    # chromaticity needs the luminance of the filtered hemisphere.
+    channels = np.average(rgb.mean(axis=1, dtype=np.float64), axis=0, weights=weights)
+    if diffuse <= 0 or not np.isfinite(channels).all():
         raise ValueError("No diffuse light in " + image.name)
-    return float(azimuth), float(elevation), float(diffuse)
+    return float(azimuth), float(elevation), float(diffuse), tuple(map(float, channels))
 
 
 def world(g):
     path = g.lib.find("snow_field_puresky", (".exr",))
     image = bpy.data.images.load(str(path), check_existing=True)
-    source, elevation, diffuse = _measure(image)
+    source, elevation, diffuse, channels = _measure(image)
     heading = atan2(.64, .75)
     sun = Vector((cos(heading)*cos(elevation), sin(heading)*cos(elevation), sin(elevation)))
     sky = bpy.data.worlds.new("Winter  •  Snow field, morning break")
@@ -67,6 +71,7 @@ def world(g):
     sky["Source azimuth rad"] = source
     sky["Source elevation rad"] = elevation
     sky["Diffuse radiance"] = diffuse
+    sky["Diffuse radiance RGB"] = channels
     sky["Opening direction"] = tuple(sun)
     print("V11 sky", image.name, "toward", tuple(sun), "strength", .70/diffuse)
     return sun
