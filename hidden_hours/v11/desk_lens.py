@@ -6,6 +6,29 @@ from mathutils import Vector as V
 
 from . import interaction
 from .cinema import Setup, _smooth
+from .contract import NATIVE
+
+
+GESTURES = {"Handset": (1094, 1256), "Set down": (1256, 1342),
+            "Keystroke": (1342, 1431), "Saved row": (1431, 1553)}
+
+
+def gesture(kind, frame):
+    for label, (first, stop) in GESTURES.items():
+        if first <= frame < stop and kind == ("phone" if label == "Handset" else "desk"):
+            return label
+    raise ValueError("Select phone 1094–1255 or desk 1256–1552 for the gesture route")
+
+
+def configure(ctx):
+    shots = {row["id"]: row for row in ctx.timeline["scenes"]}
+    phone, desk = shots["08"], shots["09"]
+    cuts = (phone["start"], desk["start"], *(desk["start"]+k for k in desk["cuts"]),
+            desk["start"]+desk["n"])
+    if (phone["cuts"] or phone["start"]+phone["n"] != desk["start"]
+            or tuple(zip(cuts, cuts[1:])) != tuple(GESTURES.values())):
+        raise ValueError("Keep the original notification, typing and confirmation cuts")
+    ctx.scene["Gesture cut"] = gesture(ctx.kind, ctx.frame)
 
 
 def hourly(kind, frame):
@@ -54,7 +77,63 @@ def _track(ctx, frame):
                 for i, w in ((-6, 1), (-3, 4), (0, 6), (3, 4), (6, 1))), V())/16
 
 
+def _compose(mark, focus, offset, lens, aperture, x, y):
+    """Keep the chosen mark on its film coordinate throughout a mechanical move."""
+    toward = -offset.normalized()
+    right = toward.cross(V((0., 0., 1.))).normalized()
+    up = right.cross(toward)
+    width = offset.length*36./lens
+    centre = mark + right*((.5-x)*width) + up*((.5-y)*width*NATIVE[1]/NATIVE[0])
+    return Setup(centre+offset, centre, focus, lens, aperture)
+
+
+def _gesture(ctx, frame):
+    cut = ctx.scene["Gesture cut"]
+    cue = interaction.cues(ctx)
+    if cut == "Handset":
+        # Come down to the height of the raised glass. Hold just to its
+        # left so the approaching fingertip stays clear of the bird.
+        fall = _smooth(cue.notice+19, cue.tap-14, frame)
+        arc = _smooth(cue.tap-31, cue.desk_start+8, frame)
+        offset = V((-.286, -.592, .782)).lerp(V((-.470, -.781, .343)), fall)
+        offset += V((-.044, .017, -.034))*arc
+        mark = _track(ctx, frame)
+        pad = V(interaction.sample(ctx, frame).tap)
+        approach = _smooth(cue.tap-18, cue.tap-3, frame)*(1.-_smooth(cue.tap+4, cue.tap+18, frame))
+        return _compose(mark, mark.lerp(pad, approach), offset, 85., 14.,
+                        .372+.144*fall+.033*arc, .494)
+    if cut == "Set down":
+        # Pan into the opposite hand as it crosses the keyboard.
+        lower = _smooth(cue.desk_start-2, cue.desk_start+26, frame)
+        write = _smooth(cue.desk_start+22, cue.date-1, frame)
+        move = _smooth(cue.desk_start-7, cue.species+7, frame)
+        eye = V((-.400, -.740, .661)).lerp(V((-.302, -.776, .370)), move)
+        centre = V((-.121, -.065, .141)).lerp(V((-.108, -.037, .033)), lower)
+        centre = centre.lerp(V((.017, .044, .042)), write)
+        keys = V(interaction.KEYS["N"].top()).lerp(
+            V(interaction.KEYS["T"].top()), _smooth(cue.date+3, cue.species-7, frame))
+        return Setup(eye, centre, _track(ctx, frame).lerp(keys, write), 62., 15.)
+    if cut == "Keystroke":
+        # Pan past the last letter to the return key. Hold the focus on
+        # the resting plane throughout the 1.5 mm press.
+        move = _smooth(cue.species+3, cue.enter-7, frame)
+        release = _smooth(cue.enter+3, cue.enter+53, frame)
+        cap = V(interaction.KEYS["T"].top()).lerp(V(interaction.KEYS["Enter"].top()), move)
+        offset = V((-.210, -.433, .166)).lerp(V((-.255, -.484, .198)), release)
+        return _compose(cap, cap, offset, 100., 18., .589-.051*release, .318+.042*release)
+    if cut == "Saved row":
+        u = _smooth(1411, 1575, frame)
+        screen = interaction.SCREEN
+        axis = V(screen.vector((-.137+.118*u, .031, 1.))).normalized()
+        centre = V(screen.point((0., 0., -.00062)))
+        focus = V(screen.point((.016, -.0485, -.00062)))
+        return _compose(centre, focus, axis*(1.238-.088*u), 82., 14., .606+.024*u, .496)
+    raise ValueError("Unknown gesture lens")
+
+
 def optics(ctx, frame):
+    if "Gesture cut" in ctx.scene:
+        return _gesture(ctx, frame)
     if hourly(ctx.kind, ctx.frame):
         return _ledger(ctx, frame)
     cue = interaction.cues(ctx)
@@ -137,6 +216,75 @@ def _projection(scene, matrix, limits):
     span = min(hypot(w*(xx[i+1]-xx[i]), h*(yy[i+1]-yy[i])) for i in (0, 2))
     bounds = (min(xx), min(yy), max(xx), max(yy))
     return dict(bounds=[round(v, 5) for v in bounds], min_height_px=round(span, 2))
+
+
+def gesture_survey(scene, ctx):
+    """Compare the active target with the actual glass and three moving caps."""
+    from .human_rig import evaluated
+
+    frame = scene.frame_current
+    expected = gesture(ctx.kind, frame)
+    if scene["Gesture cut"] != expected or scene.camera.data.lens != {
+            "Handset": 85., "Set down": 62., "Keystroke": 100., "Saved row": 82.}[expected]:
+        raise ValueError("Check the reopened gesture lens")
+    state = interaction.sample(ctx, frame)
+    glass = scene.objects["Phone | Outer glass"]
+    actual = glass.matrix_world @ V(interaction.TAP_LOCAL)
+    if (actual-V(state.tap)).length > .000003:
+        raise ValueError("The notification moved away from its glass")
+    camera = scene.camera
+    origin = camera.matrix_world.translation
+    ratio = camera.data.lens/camera.data.sensor_width
+    aspect = scene.render.resolution_x/scene.render.resolution_y
+    lens = camera.matrix_world.inverted()
+    graph = bpy.context.evaluated_depsgraph_get()
+
+    def mark(point):
+        x, y, z = lens @ point
+        if z >= -camera.data.clip_start:
+            return dict(gate=None)
+        gate = [.5-ratio*x/z, .5-ratio*aspect*y/z]
+        result = dict(gate=[round(v, 5) for v in gate],
+                      behind_focus_mm=round((-z-camera.data.dof.focus_distance)*1000., 4))
+        if all(0. <= v <= 1. for v in gate):
+            span = point-origin
+            found, p, _, _, obj, _ = scene.ray_cast(graph, origin, span.normalized(),
+                                                    distance=span.length+.0001)
+            if found:
+                result.update(first=obj.name, ahead_mm=round(1000.*(span.length-(p-origin).length), 4))
+        return result
+
+    guide = V(state.right.pad)
+    points = {"tap": mark(actual), "pad_guide": mark(guide)}
+    if state.right.approach == 1.:
+        # Match the 0.32 mm band in check_hands on the reopened subdivision.
+        index = scene.objects["Right | Studio relief"]
+        group = index.vertex_groups["Index 3"].index
+        normal = V(state.right.normal)
+        with evaluated(index) as mesh:
+            rim = [index.matrix_world @ v.co for v in mesh.vertices
+                   if any(g.group == group and g.weight > .98 for g in v.groups)]
+        if not rim:
+            raise ValueError("Check evaluated index weights")
+        heights = [(p-guide).dot(normal) for p in rim]
+        floor = min(heights)
+        band = [p for p, h in zip(rim, heights) if h < floor + .00032]
+        delta = sum(band, V())/len(band) - guide
+        tangent = delta - normal*delta.dot(normal)
+        contact = mark(guide+tangent+normal*floor)
+        contact.update(vertices=len(band), error_mm=round(floor*1000., 5),
+                       lateral_mm=round(tangent.length*1000., 5))
+        points["skin"] = contact
+    for label in ("N", "T", "Enter"):
+        obj = scene.objects["Key | "+label]
+        point = obj.matrix_world.translation
+        if (point-V(state.key_top(label))).length > .000003:
+            raise ValueError("The key top changed after reopening")
+        points[label] = mark(point)
+        k = interaction.KEYS[label]
+        points[label]["cap"] = _projection(scene, obj.matrix_world,
+                                          (-k.width/2, -k.height/2, k.width/2, k.height/2))
+    return dict(cut=expected, press=state.press, key=state.key, contact=points)
 
 
 def _label(scene, graph, layer, glass):

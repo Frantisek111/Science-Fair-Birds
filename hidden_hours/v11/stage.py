@@ -54,6 +54,8 @@ def arguments():
                         help="Return light on the observer's desk. Compare wide against W01")
     parser.add_argument("--room-window", choices=("soft", "sash"), default="soft",
                         help="Match W02 or admit a low winter key through the actual window")
+    parser.add_argument("--room-route", choices=("gesture",),
+                        help="Use the held phone, set down, key and saved row camera sequence")
     parser.add_argument("--openings", type=float, default=1.,
                         help="Multiplier for the fixed outdoor branch and eave highlights")
     parser.add_argument("--camera", type=float, nargs=11,
@@ -104,6 +106,15 @@ def arguments():
             parser.error(str(exc))
     elif args.frame is None:
         args.frame = STUDIES[args.kind][1]
+    if args.room_route:
+        from v11.desk_lens import gesture
+        try:
+            gesture(args.kind, args.frame)
+        except ValueError as exc:
+            parser.error(str(exc))
+        if (args.camera or args.angle or args.sharp or args.component != "all"
+                or args.light != "day" or args.tracked_words):
+            parser.error("Use the complete daylit desk and the original gesture camera")
     if not 0 <= args.frame < 2880:
         parser.error("Choose an absolute MapV2 picture in the edit")
     if args.opening_route:
@@ -282,6 +293,9 @@ def _outside(ctx, a):
 
 
 def populate(ctx, a):
+    if a.room_route:
+        from v11 import desk_lens
+        desk_lens.configure(ctx)
     if a.angle:
         ctx.scene["Angle"] = a.angle
     if a.opening_route:
@@ -416,7 +430,8 @@ def run():
     mapping = args.home/"Private"/"MapV2"/"edit.json"
     timeline = edit.read(mapping)
     first, last = still_handles(args.kind, args.frame)
-    if args.take or args.kind in ("lens", "record", "visits", "dusk", "departure", "titles"):
+    if args.take or args.room_route or args.kind in (
+            "lens", "record", "visits", "dusk", "departure", "titles"):
         from v11.check_bird import CLOCK
         if render.signature(mapping) != CLOCK:
             raise ValueError("Check the verified MapV2 edit")
@@ -460,6 +475,8 @@ def run():
         recipe["angle"] = args.angle
     if args.opening_route:
         recipe["opening_route"] = args.opening_route
+    if args.room_route:
+        recipe["gesture_cut"] = scene["Gesture cut"]
     if args.take:
         scene.timeline_markers.new("First picture", frame=cut.first)
         scene.timeline_markers.new("Out (exclusive)", frame=cut.stop)
@@ -516,6 +533,8 @@ def run():
         if args.room_window == "sash":
             recipe["sash"] = cinema.sash_in(scene)
         recipe["display_survey"] = desk_lens.inspect(scene)
+        if args.room_route:
+            recipe["gesture_survey"] = desk_lens.gesture_survey(scene, ctx)
     if args.words:
         from v11 import lettering
         recipe["lettering"] = lettering.inspect(scene, ctx.pages)
