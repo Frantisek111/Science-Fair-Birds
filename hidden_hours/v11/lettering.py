@@ -1,6 +1,6 @@
 """Editable vocal pages in the world of the shot, built only from the owner's map."""
 from bisect import bisect_left
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from hashlib import sha256
 from itertools import accumulate
 import json
@@ -61,6 +61,8 @@ class Placement:
     weight: str = "regular"
     two_lines: bool = False
     output: float = 2.6
+    register: int | None = None
+    right_limit: float = .973
 
 
 # Each composition has a physical offset from the focal plane. This keeps
@@ -141,8 +143,26 @@ _ANGLE_MARKS = {
 }
 
 
-def placement(kind, page, angle=None):
+# The change to the toes cuts a single phrase in two. Use the same portion
+# of the gate and the same outline on both sides. The stationary points
+# belong to two sets at different distances from their respective lenses.
+_BRIDGE = Placement((.067, .560, .300, .873), .215, -3., "LEFT", 1,
+                    "semi", register=608, right_limit=.309)
+_LANDING = {
+    ("release", 6, 2): ("lift", Placement((.066, .554, .407, .904), .155, -5.,
+                                           "LEFT", 1, "semi", True, 2.92, right_limit=.432)),
+    ("pass", 7, 2): ("overwing", Placement((.068, .588, .418, .897), .152, -3.,
+                                           "LEFT", 1, "regular", output=3., right_limit=.439)),
+    ("pass", 8, 2): ("outgoing", _BRIDGE),
+    ("reach", 8, 2): ("incoming", replace(_BRIDGE, depth=.016, register=609)),
+}
+
+
+def placement(kind, page, angle=None, *, tracked=False):
     if angle:
+        registered = _LANDING.get((angle, page.line, page.part))
+        if registered and not tracked:
+            return registered
         key = _ANGLE_MARKS[angle].get((page.line, page.part))
         if key:
             return key, _LAYOUTS[key]
@@ -333,7 +353,7 @@ def _mount(samples, reference, style, corners, tilt):
     independent damped correction at each picture would slide on the set.
     """
     l, b, r, t = style.box
-    left, right = max(.027, l-.051), min(.973, r+.051)
+    left, right = max(.027, l-.051), min(style.right_limit, r+.051)
     bottom, top = max(.044, b-.069), min(.956, t+.069)
     aspect = NATIVE[0]/NATIVE[1]
 
@@ -385,10 +405,16 @@ def _animate(collection, page, style, key, setup, frames, scene, kind):
         # release and kerning on both sides of any intervening cut.
         if start < cut.stop and stop > cut.first:
             start, stop = max(start, cut.first), min(stop, cut.stop)
-    reference = _gate(setup((start+stop-1)//2), style)
+    anchor = style.register if style.register is not None else (start+stop-1)//2
+    if not start <= anchor < stop:
+        raise ValueError("Check the placement reference against the active camera and vocal page")
+    reference = _gate(setup(anchor), style)
     tilt = Euler((radians(-1.5), radians(style.yaw), 0.)).to_quaternion()
     length = page.stop-page.first
     ex, ey, attack, tracking = (.014, -.012, 6., 1.) if tracked else _ENTRIES[kind]
+    if style.register is not None:
+        # Settle the spacing before the cut and resume at the same age.
+        ex, ey, attack, tracking = .019, -.004, 3., .30
     attack = min(attack, max(2., .20*length))
     release = min(4., max(1., length*.12))
     entry = V((-ex*style.direction, ey))
@@ -445,7 +471,7 @@ def bake(ctx, home, override=None):
     collection = bpy.data.collections.new("Voice | In the scene")
     ctx.scene.collection.children.link(collection)
     for page in pages:
-        key, style = placement(ctx.kind, page, angle)
+        key, style = placement(ctx.kind, page, angle, tracked=ctx.scene["Word motion"] == "tracked")
         frames = range(max(page.first, ctx.first), min(page.stop, ctx.last+1))
         _animate(collection, page, style, key, setup, frames, ctx.scene, ctx.kind)
     return pages
@@ -508,7 +534,8 @@ def inspect(scene, pages):
         raise ValueError("Check vocal page count after reload")
     for p in pages:
         obj = indexed[p.line, p.part]
-        key, style = placement(scene["Study"], p, scene.get("Angle"))
+        key, style = placement(scene["Study"], p, scene.get("Angle"),
+                               tracked=scene["Word motion"] == "tracked")
         visible = p.first <= scene.frame_current < p.stop
         amount = obj["World fraction"]
         if not (scene["Word motion"] == "tracked" and amount == -1.
@@ -524,6 +551,7 @@ def inspect(scene, pages):
         if visible:
             active.append(dict(line=p.line, part=p.part, first=p.first, stop=p.stop,
                                treatment=key, depth=style.depth, world_fraction=amount,
+                               register=style.register,
                                lines=obj.data.body.count("\n")+1, **_survey(scene, obj)))
     if len(active) > 1:
         raise ValueError("Overlapping vocal pages")
