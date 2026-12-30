@@ -16,7 +16,13 @@ def _radial(angle):
     return Vector((cos(angle), sin(angle), 0.))
 
 
-def _rime(snow, path, radii, rng, *, breadth=None, grains=None):
+def _snow_band(snow, row, sides):
+    for j in range(sides):
+        a, b = row+j, row+(j+1) % sides
+        snow.faces.append((a-sides, b-sides, b, a))
+
+
+def _rime(snow, path, radii, rng, *, breadth=None, grains=None, midpoints=()):
     """A broken cap follows the bends of an exposed branch, down to its bark."""
     if len(path) < 3 or abs((path[-1]-path[0]).normalized().z) > .84:
         return
@@ -64,10 +70,16 @@ def _rime(snow, path, radii, rng, *, breadth=None, grains=None):
             if grains is not None and 0 < i < len(path)-1 and z > .04:
                 size = min(.00062, width*.12)*rng.uniform(.22, 1.)
                 grains.oval(point, (size, size*.67, size*.79), above, 6, 2, rough=.22)
+        if i and midpoints:
+            # Follow the extra ring in a bank bough without drawing another
+            # set of random weights from the stream shared by its next whorl.
+            shift = midpoints[i-1]-path[i-1].lerp(p, .5)
+            snow.verts[row:row] = [snow.verts[k-sides].lerp(snow.verts[k], .5)+shift
+                                   for k in range(row, row+sides)]
+            _snow_band(snow, row, sides)
+            row += sides
         if i:
-            for j in range(sides):
-                a, b = row+j, row+(j+1) % sides
-                snow.faces.append((a-sides, b-sides, b, a))
+            _snow_band(snow, row, sides)
     snow.faces.extend((tuple(reversed(range(first, first+sides))), tuple(range(row, row+sides))))
 
 
@@ -699,14 +711,55 @@ def _grove(g, group):
     _thickets(g, group)
 
 
-def _spray(wood, blades, snow, base, vector, radius, variant, rng):
+def _fir_drift(snow, joint, axis, edge, phase):
+    """Bed a broken snow cap across the common arch of all three shoot variants."""
+    lead = axis.normalized()
+    ridge = lead.cross(edge)
+    # Follow the rolled needle bed across the stem. Let the raised part
+    # settle vertically in this section even on a tilted spray.
+    above = (UP-lead*lead.z).normalized()*edge.length
+    first, sides = len(snow.verts), 12
+
+    def arch(t):
+        # The ten chords in fir_bank._model share this height after scaling.
+        return .395*sin(pi*t)+.087*t*t
+
+    for i in range(-4, 5):
+        angle = pi*i/8
+        u = sin(angle)
+        t = .5+u*(.21+.023*sin(phase+u))
+        k = int(10*t)
+        v = 10*t-k
+        lift = (1.-v)*arch(k/10)+v*arch((k+1)/10)
+        centre = joint+axis*t+ridge*lift
+        # All swing variants pass through the exact centre at t=.5.
+        # The lips extend over the two ranks and sag beyond the bed.
+        mound = max(0., cos(angle))**.83
+        breadth = .23+mound*(.415+.084*cos(phase+4.2*u))
+        depth = .057+mound*(.31+.075*sin(phase+5.1*u))
+        row = len(snow.verts)
+        for j in range(sides):
+            a = tau*j/sides
+            x, z = cos(a), sin(a)
+            ripple = sin(phase+3*a+5*u)
+            across = breadth*x*(1.+.065*ripple+.104*x*cos(phase+u))
+            crown = z*depth*(1.+.097*ripple) if z > 0 else .052*z
+            sag = (.025+.063*mound)*x**4
+            snow.verts.append(centre+edge*across+above*(crown-sag))
+        if row != first:
+            _snow_band(snow, row, sides)
+    snow.faces.extend((tuple(reversed(range(first, first+sides))), tuple(range(row, row+sides))))
+
+
+def _spray(wood, blades, snow, base, vector, radius, variant, rng, parent):
     """Groups of needles on an arched twig, turned to expose their pale backs."""
     lateral = UP.cross(vector).normalized()
     droop = (.18, .056, .32)[variant]*rng.uniform(.61, 1.27)
     bend = -UP*vector.length*droop
     line = [base+vector*t+bend*(4*t*(1.-t)) for t in (0., .33, .67, 1.)]
     r = min(.0065, .76*radius)
-    wood.tube(line, [r, r*.73, r*.37, r*.12], 4)
+    taper = (r, r*.73, r*.37, r*.12)
+    seats, widths = [base], [r]
     rows = (7, 6, 8)[variant]
     roll = rng.uniform(-.49, .49)
     load = rng.random() < (.48, .29, .21)[variant] and vector.length > .18
@@ -714,6 +767,8 @@ def _spray(wood, blades, snow, base, vector, radius, variant, rng):
         t = (i+rng.uniform(.07, .93))/rows
         index = int(t*3)
         joint = line[index].lerp(line[index+1], t*3-index)
+        seats.append(joint)
+        widths.append(taper[index]+(taper[index+1]-taper[index])*(t*3-index))
         stem = (line[index+1]-line[index]).normalized()
         for side in (-1, 1):
             reach = min(.087+.66*vector.length, rng.uniform(.199, .388))*(1.-.47*t)
@@ -738,8 +793,13 @@ def _spray(wood, blades, snow, base, vector, radius, variant, rng):
                                  (j+1, j+4, j+2), (j+2, j+4, j+5),
                                  (j+2, j+5, j+6), (j+2, j+6, j+3)))
             if load and i in (2, 3) and side == 1 and ridge.z > width*.74:
-                snow.oval(crest, (width*.74, width*.38, reach*.23), lead,
-                          6, 2, rough=.23)
+                _fir_drift(snow, joint, axis, edge, 17.*turn+3.8*t)
+    # Keep every planted joint and its original direction. Replace the
+    # three straight chords under them with a sweep through those joints.
+    seats.append(line[-1])
+    widths.append(taper[-1])
+    path, radii = smooth_path(seats, widths, 2)
+    wood.tube(*_collar(path, radii, parent, radius), 6, grain=.19)
 
 
 def _whorls(variant, rng):
@@ -791,18 +851,24 @@ def _fir(wood, green, snow, variant, rng):
         pitch = (.054, .39, -.13)[variant]+.36*t-rng.uniform(.09, .24)
         tip = root + (out+UP*pitch)*extent
         bow = root.lerp(tip, .54)+(side*rng.uniform(-.18, .15)-UP*rng.uniform(.06, .18))*extent
-        path, radii = smooth_path([root, bow, tip], [.036*(1-t)+.003, .017*(1-t)+.002,
-                                                    .0016], 3)
-        wood.tube(path, radii, 7, grain=.42)
+        # Every even ring is an original station. Preserve the chords
+        # used to orient the six sprays and the five snow samples.
+        branch, sizes = smooth_path([root, bow, tip], [.036*(1-t)+.003, .017*(1-t)+.002,
+                                                      .0016], 6)
+        path, radii = branch[::2], sizes[::2]
+        trunk = spine[j+1]-spine[j]
+        seat = widths[j]+(widths[j+1]-widths[j])*(24*t-j)
+        wood.tube(*_collar(branch, sizes, trunk, seat), 9, grain=.42)
         for j in range(1, 7):
             axis = (path[j]-path[j-1]).normalized()
             delta = side*(-1 if j % 2 else 1)*(.4 if j == 6 else 1.)
             delta += axis*rng.uniform(.47, 1.21)
             delta += UP*((-.13, .15, -.57)[variant]+rng.uniform(-.18, .21))
             vector = delta*extent*(1.15-.12*j)*rng.uniform(.37, .68)
-            _spray(wood, green, snow, path[j], vector, radii[j], variant, rng)
+            _spray(wood, green, snow, path[j], vector, radii[j], variant, rng, axis)
         if rng.random() < (.69, .48, .37)[variant] and extent > .42:
-            _rime(snow, path[1:6], radii[1:6], rng, breadth=rng.uniform(.031, .067))
+            _rime(snow, path[1:6], radii[1:6], rng, breadth=rng.uniform(.031, .067),
+                  midpoints=branch[3:10:2])
     return radius
 
 
