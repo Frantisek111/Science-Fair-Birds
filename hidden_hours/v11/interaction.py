@@ -25,6 +25,17 @@ def _ease(value, start, end):
     return t * t * t * (10. + t * (6. * t - 15.))
 
 
+def _glide(value, start, end):
+    """Integrate a smooth rise and fall in speed around a steady reach."""
+    t = min(1., max(0., (value - start) / (end - start)))
+    ramp = .22
+    if ramp <= t <= 1. - ramp:
+        return (t - .5*ramp)/(1. - ramp)
+    u = min(t, 1. - t)/ramp
+    distance = ramp*u**3*(1. - .5*u)/(1. - ramp)
+    return distance if t < .5 else 1. - distance
+
+
 @dataclass(frozen=True)
 class Pose:
     """Local +X right, +Y toward the top, +Z out of the surface."""
@@ -229,8 +240,10 @@ def _phone(f, c):
 
 def _grasp(f, c, phone):
     age, down = f - c.notice, f - c.desk_start
-    approach = _ease(age, 5, 28) * (1 - _ease(down, 30, 42))
-    lower = _ease(age, 21, 33) * (1 - _ease(down, 28, 33))
+    # Finish the long reach above the case. On return raise the palm first
+    # so opening the side pads needs very little sideways travel.
+    approach = _glide(age, 1, 29) * (1 - _glide(down, 30, 58))
+    lower = _ease(age, 24, 36) * (1 - _ease(down, 25, 37))
     pinch = _ease(age, 31, 37) * (1 - _ease(down, 25, 29))
     # The low back edge bounds available space for the curled middle finger.
     clearance = phone.point((0., -HALF_H, -HALF_D))[2] - DESK_Z
@@ -241,9 +254,10 @@ def _grasp(f, c, phone):
     def place(local):
         return phone.point(_add(local, shift))
 
-    spread = .014*(1 - pinch)
-    thumb = place(_add(THUMB_LOCAL, (spread, 0., 0.)))
-    index = place(_add(INDEX_LOCAL, (-spread, 0., 0.)))
+    # The thumb has more room to open. Limit the index travel toward the
+    # next knuckle, especially while the finger backs are still nearly level.
+    thumb = place(_add(THUMB_LOCAL, (.0022*(1 - pinch), 0., 0.)))
+    index = place(_add(INDEX_LOCAL, (-.0014*(1 - pinch), 0., 0.)))
     # Clear the wall, curl underneath, then seat the third pad against the back.
     drop = _ease(clearance, .021, .060)
     curl = _ease(clearance, .051, .087)
@@ -283,14 +297,17 @@ def _typing(f, c):
     if f >= c.repeat - 36:
         hits = (("Enter", c.repeat),)
         aim, arc = KEYS["Enter"].top(), 0.
+        approach = _ease(f, c.repeat - 36, c.repeat - 12)
     else:
         hits = (("N", c.date), ("T", c.species), ("Enter", c.enter))
+        # Leave the cut parked. The free hand can already start towards N
+        # while the supporting hand is lowering the phone to the desk.
+        approach = _glide(f, c.desk_start + 6, c.date - 12)
         across = _ease(f, c.date + 3, c.species - 8)
         return_key = _ease(f, c.species + 5, c.enter - 8)
         aim = _mix(KEYS["N"].top(), KEYS["T"].top(), across)
         aim = _mix(aim, KEYS["Enter"].top(), return_key)
         arc = 4*(across*(1 - across) + return_key*(1 - return_key))
-    approach = _ease(f, hits[0][1] - 36, hits[0][1] - 12)
     approach *= 1 - _ease(f, hits[-1][1] + 20, hits[-1][1] + 40)
     if approach == 0.:
         return _PARKED, None, 0.

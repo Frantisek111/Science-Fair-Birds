@@ -42,9 +42,9 @@ Each animated build prints **Hand surfaces** and stores the same per-picture JSO
 
 | Absolute pictures | What to compare |
 |---|---|
-| 1137–1143 and 1150–1188 | Left side pinch, free middle pad, edge clearance, then the third supporting contact. |
+| 1105–1143 and 1150–1188 | Reach over the case, left side pinch, free middle pad, edge clearance, then the third supporting contact. |
 | 1212 and 1213–1216 | Read the saved thumbnail at 75 mm. Pressure belongs on the left first. The right index approaches, meets the moving glass at 1214 and leaves without its nail touching. |
-| 1255–1256 and 1270–1298 | Match both sides of the cut. Uncurl from underneath before the back sits on the desk. |
+| 1255–1256 and 1262–1314 | Match both sides of the cut. Uncurl from underneath before the back sits on the desk. Lift the left hand clear as the right approaches N. |
 | N, T, 1382 and 1761 | Compare each moving top and the returned pad over the stroke. Check that the neighbouring fingers stay clear. |
 | 1396 | At 60 mm inspect the accepted row, released Enter, wrist, nail beds and sleeve. Check the display and all reflections for faces. |
 
@@ -113,7 +113,7 @@ Use the remaining windows in [HAND-CHECKS.md](HAND-CHECKS.md) for pickup, the be
 
 [Motion W03](HAND-MOTION-W03.md) kept all three left contacts at Tap and recorded zero crossings between the hands. In [the five follow-up measurements](HAND-WEB-W01.md), the full cup reduced the neutral area touching long edges at 1214 from 268.045 to 112.515 mm². Even so, 146 edges stayed over 1.8 times rest throughout the control range. A separate patch under Thumb 3 reached 7.148 mm below the desk at 1281 with the cup at zero.
 
-[The new fit](saddle.py) uses the same connected cage for two poses. **First web cup** takes the loaded Tap pose at 1214. **Flat pinch** takes the seated phone at 1281. Each begins with a pull toward the near end of the phone. The fit shares the load across the palm and first thumb joint, limits shear along both diagonals of each quad and corrects its projected area. The other webs and the distal patches stay pinned. The two fits run once during calibration. Their native key values sum to the pinch amount, with support determining the share of the cup.
+[The W04 fit](saddle.py) uses the same connected cage for two loaded poses. **First web cup** takes the loaded Tap pose at 1214. **Flat pinch** takes the seated phone at 1281. Each begins with a pull toward the near end of the phone. The fit shares the load across the palm and first thumb joint, limits shear along both diagonals of each quad and corrects its projected area. The other webs and the distal patches stay pinned. The two fits run once during calibration. Their native key values sum to the pinch amount, with support determining the share of the cup.
 
 **Thumb pad roll** works independently of the web. The phone wall is the pivot plane. A small turn about its normal raises the tip. The loaded skin and thick nail decide how far the bone needs to rise. The soft side of the pad moves relative to the nail bed and the final rim is measured again to place the joint. On the left skin object inspect **Flat thumb roll in radians** and **Seated thumb shift in mm**. The latter is a vector in the rest mesh frame. The roll stays full below 11 mm of low-edge clearance during the pinch and releases by 72 mm. The last middle joint curls relative to the second link as clearance rises. The right thumb opens at the base on key release. No phone, desk, key or edit control changes.
 
@@ -128,6 +128,23 @@ Use the [native replay](HAND-CHECKS.md) in fresh Windows folders such as `Tests/
 | Enter and Relax | At 1382 compare deck and Right Shift clearances with 1.128 and 1.541 mm. At 1395–1397 inspect right 35404–35405, formerly 0.46298 times rest, and the 23 faces below half area. Check the key return and all free fingers. |
 
 Review either edge extreme outside 0.5–1.8 times rest, any face below half area, any crossings, a wrist step above 15 mm or a joint step above 25°. Keep the 0.20 mm normal and 0.70 mm lateral pad limits. [W04](HAND-MOTION-W04.md) cleared the desk by 0.914 mm at 1281. The left web still exceeded 1.8 during the hold and [the next build sample at 1282](ROOM-W02.md#contact-evidence) reached 1.906722. Motion remains under review.
+
+## Opening the hand above the case
+
+[The opening study](HAND-OPEN-W01.md) caught the proximal left index crossing the middle finger at 1137–1138 and 1284–1290. At 1285 pad pressure had reached zero, but the fingers still reached around the case. Both fitted shapes were off and 494 long edges touched 358.309 mm² of neutral tissue. The wrist warnings came later.
+
+**Open pinch** adds a third editable fit at 1285. It takes over from **Flat pinch** as the pads unload, then fades with the advancing or retreating knuckle line. The thumb unwinds a little ahead of the outside fingers. Each free hinge turns relative to its parent. The fit uses 32 additional relaxation passes on all three poses. During the first 24 the attraction to the initial hollow fades, leaving the edge, shear and area constraints to redistribute the load. The calibration pictures are the same in a single still and in a range.
+
+The following distances are guides in [interaction.py](interaction.py). The long reaches accelerate for the first 22% of travel time and slow over the last 22%. This leaves a steady middle speed of about 8.8 mm per picture for the left horizontal guide. Measure the actual wrist and skin after the pose solve.
+
+| Pictures | Motion to inspect |
+|---|---|
+| 1106–1134 | The supporting hand covers 100 mm across and 164 mm along the desk in the phone frame. The guide rises up to 20 mm above its 56 mm clearance offset. It starts to lower at 1129. |
+| 1136–1142 and 1281–1285 | The unweighted thumb and index guides open by 2.2 and 1.4 mm respectively, formerly 14 mm each. Pinch stays full from 1142 through 1281. The palm starts to rise as the case comes to rest. |
+| 1286–1314 | The guiding wrist gains 56 mm of vertical clearance by 1293, plus the travel arc. The lateral return begins above the case. Watch the stagger at the free tips and the cuff as the wrist turns. |
+| 1262–1304 | The right hand has 42 frame intervals to approach N. The cut stays parked. The first key still bottoms at 1316. All phone, glass, cap, display and edit paths stay on the original clock. |
+
+Use the [W05 Windows comparisons](HAND-CHECKS.md#opening-the-grip-in-w05) before judging the motion. In the [W02 Lift](review/room-w02-lift.jpg) the index hooks tightly around the case. [Photo](review/room-w02-photo.jpg) shows a smooth arc of skin below the bezel. [Down](review/room-w02-down.jpg) hides part of the species and the disclosure, with a bright line across the glass. Check these silhouettes under the same corner lighting, then inspect the opening from 1282 through 1290. W02 supplies a measurement at 1282 and no photograph of the open grip. Check the right hand entering the desk view, the cuff and physical key return too. The new poses await Windows replay and matched pictures.
 
 ## Skin at the bend and contact patch
 

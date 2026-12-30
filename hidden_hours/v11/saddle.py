@@ -1,4 +1,4 @@
-"""Fit two editable first-web shapes on the bent cage and measure the final skin."""
+"""Fit editable first-web shapes on the bent cage and measure the final skin."""
 from heapq import heappop, heappush
 
 from mathutils import Matrix, Vector as V
@@ -52,7 +52,7 @@ def _mobility(rig, rest):
 
 
 class Saddle:
-    """Neutral edge, shear and area constraints shared by both phone poses."""
+    """Neutral edge, shear and area constraints shared by all phone poses."""
     def __init__(self, rig):
         self.obj = rig.body
         self.rest = [v.co.copy() for v in self.obj.data.vertices]
@@ -86,9 +86,13 @@ class Saddle:
     def _relax(self, held, pull):
         goal = {i: held[i] + pull*w for i, w in self.mobile.items()}
         points = [goal.get(i, p).copy() for i, p in enumerate(held)]
-        for step in range(80):
+        # Form the hollow first. Then taper off the pull toward that target
+        # so the last few stretched edges can share their load with the palm.
+        # Mobility and all of the pinned contact vertices stay unchanged.
+        for step in range(112):
+            attraction = 1 - ease(step, 80, 104)
             for i, weight in self.mobile.items():
-                points[i] = points[i].lerp(goal[i], .0006+.045*(1-weight)**2)
+                points[i] = points[i].lerp(goal[i], attraction*(.0006+.045*(1-weight)**2))
             # Alternate the sweep to keep the direction of the mesh indices
             # out of the relief. Both diagonals resist shear of each face.
             for i, j, lo, hi, a, b in (self.bars if step % 2 else reversed(self.bars)):

@@ -125,8 +125,23 @@ def _height(phone):
     return phone.point((0., -interaction.HALF_H, -interaction.HALF_D))[2] - interaction.DESK_Z
 
 
+def _gather(grip):
+    return ease(grip.approach, .08, .96)
+
+
 def _rock(state):
-    return ease(state.left.approach, .08, .96)*(1-ease(_height(state.phone), .011, .072))
+    # Solve the same tip orientation at arm's length. The free fingers
+    # unwind at their hinges once the hand has cleared the phone.
+    return 1-ease(_height(state.phone), .011, .072)
+
+
+def _web_keys(rig, state):
+    grip = state.left
+    gather = _gather(grip)
+    return ((rig.roll.key, _rock(state)*gather),
+            (rig.flat, grip.pinch*(1-grip.support)),
+            (rig.cup, grip.pinch*grip.support),
+            (rig.open_web, (1-grip.pinch)*gather))
 
 
 def calibrate(rig, ctx):
@@ -167,28 +182,34 @@ def calibrate(rig, ctx):
         pad.free -= digit.joints[2]
         pad.loaded -= digit.joints[2]
     if rig.left:
-        # Use the same two MapV2 pictures for every range, including stills.
+        # Fit the unloaded hand too. Pad pressure reaches zero before the
+        # knuckles have left the case. Use the same anchors even for stills.
         cues = interaction.cues(ctx)
         region = saddle.Saddle(rig)
+        poses = ((cues.tap, "First web cup", 1., 1.),
+                 (cues.desk_start+25, "Flat pinch", 1., 0.),
+                 (cues.desk_start+29, "Open pinch", 0., 0.))
         try:
-            for frame, loaded in ((cues.tap, True), (cues.desk_start+25, False)):
+            for frame, label, pinch, support in poses:
                 state = interaction.sample(ctx, frame)
-                if state.left.support != float(loaded) or state.left.pinch != 1.:
-                    raise ValueError("Check the two hand calibration poses against MapV2")
+                grip = state.left
+                if (grip.approach, grip.pinch, grip.support) != (1., pinch, support):
+                    raise ValueError(f"Check the {label} calibration pose against MapV2")
                 _, root, rotations, pressure = _left(rig, state)
                 case = Euler(state.phone.rotation, 'XYZ').to_quaternion()
                 _digits(rig, rotations)
                 for name, value in pressure.items():
                     rig.pads[name].key.value = value
                 rig.roll.key.value = _rock(state)
-                label = "First web cup" if loaded else "Flat pinch"
-                key = region.fit(label, case.inverted() @ root, loaded)
-                if loaded:
+                key = region.fit(label, case.inverted() @ root, support)
+                if support:
                     rig.cup = key
                     _, second, third = rotations["Middle"]
                     rig.support_joint = second.inverted() @ third
-                else:
+                elif pinch:
                     rig.flat = key
+                else:
+                    rig.open_web = key
         finally:
             rig.roll.key.value = 0.
             for bone in rig.arm.pose.bones:
@@ -308,6 +329,23 @@ def _blend(a, b, weight):
     return tuple(u.slerp(v, weight) for u, v in zip(a, b))
 
 
+def _unfold(name, rest, posed, gather):
+    """Interpolate each free hinge in its parent's frame, from palm to tip."""
+    # The thumb lets go first. The outside fingers keep a small curl a
+    # little longer. Keep the knuckle line together along the shared webs.
+    lead = {"Thumb": .30, "Index": .10, "Middle": .02, "Ring": -.09, "Little": -.16}[name]
+    slack = lead*gather*(1-gather)
+    rest_parent, posed_parent, parent = Quaternion(), Quaternion(), Quaternion()
+    turns = []
+    for i, (u, v) in enumerate(zip(rest, posed, strict=True)):
+        start = rest_parent.inverted() @ u
+        end = posed_parent.inverted() @ v
+        parent = parent @ start.slerp(end, gather - .5*i*slack)
+        turns.append(parent)
+        rest_parent, posed_parent = u, v
+    return tuple(turns)
+
+
 def _outer(digit, support):
     # The outer knuckles follow the middle finger with less abduction at
     # the shared webs. Finish curling in the two free links farther out.
@@ -323,7 +361,7 @@ def _outer(digit, support):
 def _left(rig, state):
     grip = state.left
     case = Euler(state.phone.rotation, 'XYZ').to_quaternion()
-    reach = ease(grip.approach, .08, .96)
+    reach = _gather(grip)
     relaxed = {d.name: _resting(d) for d in rig.digits}
     rest = case @ Quaternion(Z, .16)
     if not reach:
@@ -360,7 +398,7 @@ def _left(rig, state):
         if d.name == "Middle":
             # Follow the outside of the index while the case is flat. The
             # free finger cannot pull the planted thumb and index off target.
-            side = _arc(d, -.145, (.06, .27, .49))
+            side = _arc(d, -.145 - .018*(1-grip.pinch), (.06, .27, .49))
             down = _arc(d, -.18, (.43, 1.15, 1.74))
             rotations[d.name] = _blend(side, down, ease(support, .04, .45))
             if support <= .45:
@@ -395,7 +433,7 @@ def _left(rig, state):
         rotations["Middle"] = first, second, second @ fold
     wrist += root @ shift
     if reach < 1.:
-        rotations = {k: _blend(relaxed[k], turns, reach) for k, turns in rotations.items()}
+        rotations = {k: _unfold(k, relaxed[k], turns, reach) for k, turns in rotations.items()}
         wrist = V(grip.wrist).lerp(wrist, reach)
         root = rest.slerp(root, reach)
     return wrist, root, rotations, pressure
@@ -431,10 +469,7 @@ def pose(rig, state, frame):
     _rotate(rig.root, root, frame)
     _digits(rig, rotations, frame)
     if rig.left:
-        grip = state.left
-        for key, amount in ((rig.roll.key, _rock(state)),
-                            (rig.flat, grip.pinch*(1-grip.support)),
-                            (rig.cup, grip.pinch*grip.support)):
+        for key, amount in _web_keys(rig, state):
             key.value = amount
             key.keyframe_insert(data_path="value", frame=frame)
 
