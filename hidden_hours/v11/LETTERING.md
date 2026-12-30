@@ -34,6 +34,16 @@ In the collection **Voice | In the scene** each object is a native Blender font 
 
 The reopened `study.json` reports the layout, projected bounds and the number of 72 cap samples hidden by geometry. Samples follow cap triangle area and exclude the interiors of counters. They see geometry before material transparency, the travelling reveal, refraction and defocus. A low coverage count alone cannot guarantee a readable word. Inspect the full picture for actual contrast, body outlines, half-formed letters and focus, then play the nearby pictures on the PC. Never share a vocal study as a clean camera capture.
 
+## Let the camera pass the words
+
+The standard `--words` build gives the phrase a position, orientation and physical width at the middle of its time in the shot. Each legal line break is measured using the actual Blender curve with the chosen face. The largest fitting lettering wins. The two-line choice has to clear the minimum size relative to a single line. Both printed lines still belong to one cue.
+
+The vertices at the four outside corners of this print are projected through the camera at every whole picture in the phrase. The movement allowance is 5.1% of the gate width and 6.9% of the height beyond the designed box. The border stays clear by at least 2.7% horizontally and 4.4% vertically. An additional constraint keeps the nearest corner behind the subject's focus plane. When the shot travels too far for one fixed location, the animation retains as much of the original position, orientation and scale as will fit. One blend factor applies to the whole move. Building just the contact frame still uses the entire relevant interval.
+
+In the study receipt, look for `word_motion`, then `world_fraction` and `lines` on the visible page. A fraction of 1 holds the type in place once its entrance and tracking have settled. At 0 the mount follows the camera. The garden rises into view across an extended beat. The cabinet enters laterally. The flying shot makes a short, faster sweep. A finely restrained entrance over the perch leaves room for the foot to strike. The hand and laptop shots use opposite vertical directions. The original, continuous cue age sets the wipe position across a cut.
+
+For comparison, add `--tracked-words` to an individual private `--words` study in a fresh folder. This uses the earlier line-break estimate and tracking, reported as −1. Match the camera, frame, set, lighting, shutter and output settings. Compare the 574 crossing and 683 grip, then follow 608 and 609 through the cut. At 640 verify that both the vocal collection and the receipt show no active phrase. Check the first and last exposed frame too. The corner projection is a planning check. Occlusion, focus, contrast and motion blur still need the actual exposed image. Keep the comparison switch off for the take.
+
 ## Read the same photograph twice
 
 Follow [the paired exposure procedure](PLATES.md) with a new study. Each of the 72 existing ray tests now records its position on the film gate in the private assembly receipt. After inspecting both renders, use the existing Windows Python, NumPy and FFmpeg on the PC.
