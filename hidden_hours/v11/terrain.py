@@ -1,5 +1,5 @@
 """A continuous snow surface with photogrammetric relief and exposed borders."""
-from math import cos, exp, floor, pi, sin, tau
+from math import cos, exp, floor, pi, sin, sqrt, tau
 from random import Random
 from types import SimpleNamespace
 
@@ -22,12 +22,15 @@ def _falloff(x, y):
 
 
 def _edge(x, y):
-    # A crossing track, a sheltered hedge margin, and small warm root zones.
-    track = (y-2.34-.56*sin(.81*x)-.12*cos(3.1*x))/.43
-    slope = (x-4.8-.58*sin(.96*y))/.74
+    # Broken patches of thinner cover under grass and along the windward
+    # bank. The open snow between them should stay almost continuous.
+    track = (y-2.34-.56*sin(.81*x)-.12*cos(3.1*x))/.31
+    slope = (x-4.8-.58*sin(.96*y))/.48
     shelter = (_falloff((x+1.98)/.55, (y-.83)/.61) +
                _falloff((x-SUPPORT[0])/.27, (y-SUPPORT[1])/.26))
-    return min(1., .86*exp(-track*track) + .78*exp(-slope*slope) + .86*shelter)
+    wind = .46 + .12*cos(1.9*x+.81*y) + .11*sin(4.17*y-2.23*x)
+    patch = max(exp(-track*track), .92*exp(-slope*slope))
+    return min(.7, wind*patch + .63*shelter)
 
 
 def _patch(x, y):
@@ -65,9 +68,15 @@ def _grade(x, y, fresh, thaw):
     edge = _edge(x, y)
     relief = (1-edge)*_sample(fresh, u, v) + edge*_sample(thaw, u, v)
     distance = (x-SUPPORT[0])**2 + (y-SUPPORT[1])**2
-    bank = .37*exp(-((y-4.2-.48*sin(.76*x))/1.76)**2)
-    bank += .56*exp(-((x-8.5-.67*sin(.54*y))/3.1)**2)
-    bank += 1.47*(1-exp(-distance/510))*(1+.31*cos(.36*y+.18*x))
+    # The long ridge falls away again before the end of the ground mesh.
+    # Offset the lower banks so there is no shared horizon through the trees.
+    run = sqrt(distance) + 1.61*sin(.37*x+.19*y) + .82*cos(.55*y-.11*x)
+    ridge = 2.56 + .96*sin(.14*x-.17*y) + .61*cos(.36*y+.18*x)
+    bank = ridge*exp(-((run-29.)/12.3)**2)
+    bank += (.59+.24*sin(.96*y+.32*x))*exp(-((run-13.2)/3.62)**2)
+    bank += (.38+.13*cos(1.3*x))*exp(-((y-4.2-.48*sin(.76*x))/1.62)**2)
+    bank += .42*exp(-((x-8.5-.89*sin(.54*y))/2.68)**2)
+    bank += .15*exp(-((x-5.77-.54*cos(1.05*y))/.82)**2)*(.73+.27*cos(2.94*y))
     rolls = .032*sin(1.6*x+.6*y) + .068*sin(.85*y-.55*x) + .023*cos(2.14*y)
     crust = .006*cos(6*x-4.4*y) + .003*sin(9.3*x+12.1*y) - .024*edge
     return GROUND + (1-exp(-distance/.24))*(bank + rolls + crust + relief)
@@ -99,8 +108,9 @@ def _ground_material(fresh, thaw):
     s.put(delta.inputs[1], breakup)
     rim = s.node("MapRange", -980, 1140)
     rim.interpolation_type = 'SMOOTHSTEP'
-    rim.inputs["From Min"].default_value = -.21
-    rim.inputs["From Max"].default_value = .24
+    rim.inputs["From Min"].default_value = -.17
+    rim.inputs["From Max"].default_value = .41
+    rim.inputs["To Max"].default_value = .64
     s.put(rim.inputs["Value"], delta.outputs[0])
     mask = rim.outputs["Result"]
     maps = []
@@ -108,6 +118,10 @@ def _ground_material(fresh, thaw):
         uv = _mapped(s, coords.outputs["UV"], scan, -1450, 390-i*480)
         maps.append([s.texture(image, uv, -1070+i*320, 605-j*335)
                      for j, image in enumerate((scan.colour, scan.rough, scan.normal))])
+    straw = s.node("HueSaturation", -685, 960, "Spent winter grass")
+    straw.inputs["Saturation"].default_value = .33
+    s.put(straw.inputs["Color"], maps[1][0])
+    maps[1][0] = straw.outputs["Color"]
     colour, rough, normal = [s.mix(mask, a, b, -366, 620-330*j)
                              for j, (a, b) in enumerate(zip(*maps))]
     s.put(s.inputs["Base Color"], colour)
@@ -184,19 +198,29 @@ def _bank(g, group):
     stone = mottled("Weathered shale", (.05, .048, .038), (.22, .19, .16), 19)
     grit = mottled("Grit and seed husks", (.023, .017, .011), (.17, .11, .047), 139)
     ochre = mottled("Cold russet", (.052, .017, .008), (.31, .117, .04), 54)
-    moss = mottled("Moss cushions", (.018, .023, .009), (.121, .139, .04), 130)
+    moss = mottled("Moss cushions", (.02, .025, .018), (.09, .105, .043), 130)
     rocks, snow, chips, leaves, veins, cushions = [Batch() for _ in range(6)]
     for cx, cy, r in ((3.48, 2.71, .21), (3.17, 2.8, .13), (4.72, .11, .27),
                       (-3.81, -.07, .16), (-3.55, .08, .08), (.81, 3.19, .19)):
         base = Vector((cx, cy, g.height(cx, cy)))
-        rocks.oval(base-UP*(.21*r), (r, .79*r, .72*r), Vector((.24, -.35, 1)),
-                   sides=19, rings=9, rough=.23)
-        axis = Vector((1, -.24, .12))
-        centre = base + UP*(.43*r)
-        deposit(snow, centre-axis*(r*.54), centre+axis*(r*.49), .46*r, .022, rng)
-        for _ in range(26):
+        yaw = rng.uniform(-.76, .64)
+        axis = Vector((cos(yaw), sin(yaw), rng.uniform(-.26, .18))).normalized()
+        normal = (UP-axis*axis.z).normalized()
+        height = rng.uniform(.53, .78)*r
+        rocks.oval(base-UP*(.21*r), (.78*r, r, height), normal, sides=19, rings=9, rough=.26)
+        centre = base + normal*(height-.065*r) - UP*(.21*r)
+        deposit(snow, centre-axis*(r*.53), centre+axis*(r*.41), .48*r, .018+.061*r, rng)
+        # Split flakes of stone sink into the snow beside the large slab.
+        for _ in range(rng.randint(3, 9)):
+            angle = yaw+rng.uniform(-1.9, 1.2)
+            span = r*rng.uniform(.78, 1.33)
+            x, y = cx+span*cos(angle), cy+span*sin(angle)
+            size = r*rng.uniform(.088, .31)
+            p = Vector((x, y, g.height(x, y)-size*.18))
+            rocks.oval(p, (size*.74, size, size*.49), normal, 9, 4, rough=.33)
+        for _ in range(rng.randint(7, 18)):
             theta = rng.uniform(-.72, .83)
-            p = base + Vector((sin(theta)*.88, -.63*cos(theta), .08))*r
+            p = base + (axis*(.81*sin(theta))-UP.cross(axis)*(.62*cos(theta)))*r
             cushions.oval(p, (.17*r, .21*r, .16*r), sides=9, rings=3, rough=.27)
     for i in range(44):
         cx = rng.uniform(-6., 7.)
