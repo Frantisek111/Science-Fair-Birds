@@ -1,5 +1,5 @@
 """Lens and lighting presets. Units in metres apart from the focal length in mm."""
-from math import cos, exp, isclose, radians, sin, sqrt
+from math import cos, exp, isclose, pi, radians, sin, sqrt
 from typing import NamedTuple
 
 import bpy
@@ -53,7 +53,42 @@ def recoil(age, amplitude):
     return amplitude*exp(-.56*age)*sin(2.46*age) if age > 0 else 0.
 
 
+def _dawn(ctx, frame):
+    """Three prime lenses. Keep the low winter light fixed across the cut."""
+    if ctx.kind == "garden":
+        # Glide below the willow towards the pole. At the middle of the
+        # move the bright opening in the HDRI falls in the upper left.
+        u = _smooth(-23, 227, frame)
+        p = (-2.97+1.06*u, -1.31+.47*u+.12*sin(pi*u),
+             -.367+.134*u)
+        return fixed(p, (.092, .504-.146*u, .142+.074*u), (.10, 0., .102), 32., 7.1)
+    if ctx.kind == "product":
+        # Carry the move across the front of the product. Start high
+        # enough to see the snow and leave the right third for the voice.
+        # Drop onto the fascia as the camera passes the optical axis.
+        u = _smooth(190, 362, frame)
+        phi = radians(28.-52.*u)
+        radial = V((-cos(phi), sin(phi), 0.))
+        right = V((-sin(phi), -cos(phi), 0.))
+        pivot = V((.143, 0., .142))
+        p = pivot + radial*(2.36-.162*u) + V((0., 0., .352-.122*u))
+        aim = pivot + right*(.143-.273*u) - V((0., 0., .009*(1.-u)))
+        return Setup(p, aim, V(LENS_TIP), 76., 16.)
+    if ctx.kind == "portrait":
+        # Approach the near eye from just below it. A small fraction of
+        # the head turn affects the aim. Keep the focus on the actual eye.
+        u = _smooth(337, 475, frame)
+        eye = _eye(ctx, frame)
+        rest = V(TAKEOFF) + V((.021, -.009, .050))
+        aim = rest + V((-.012, 0., -.002)) + .32*(eye-rest)
+        axis = V((.435-.252*u, -1., -.168+.136*u)).normalized()
+        return Setup(aim + axis*(.504-.073*u), aim, eye, 159., 18.)
+    raise ValueError("The dawn route ends after the portrait")
+
+
 def exterior(ctx, frame):
+    if ctx.scene.get("Opening route") == "dawn":
+        return _dawn(ctx, frame)
     if "Angle" in ctx.scene:
         from . import angles
         return angles.optics(ctx, frame, ctx.scene["Angle"])

@@ -30,6 +30,20 @@ The old W03 lighting controls are `--bounce-drop 0.314 --low-fill 0` with openin
 
 These are planned comparisons. A new light position must earn its place in the photographs.
 
+## An opening below the willow
+
+The [garden wide](review/garden-w04-sunday.jpg) puts a pale sky straight above a dark tree and the brightest snow at the left edge. The [portrait](review/garden-w04-sunhead.jpg) shows a thin crown highlight against an even grey field. Compare the pools of light between the dark stems in [Stanley Lake Creek](https://commons.wikimedia.org/wiki/File:Stanley_Lake_Creek_in_winter_with_sunrays_streaking_through_forest_-_Flickr_-_Knowles_Gallery.jpg) and the edge contrast of [the bird in North Rhine-Westphalia](https://commons.wikimedia.org/wiki/File:Great_tit_(Parus_major),_North_Rhine-Westphalia.jpg). The new positions change the background through the lens. The sun and sky stay at their measured orientation.
+
+Use the [two Windows processes](STAGE.md#when-the-garden-leaves-too-little-committed-memory). Add `--opening-route dawn` to **stage.py** in a new build folder. Leave it out to photograph the previous control. Start with `--component all --light day --weather veil --width 1920 --samples 20 --exposure -.36 --shutter 0 --build-only`, then use `develop.py --maps 2048`. Match build revision, lighting, focus state, maps, sampling and output controls within each pair. The route is stored in the scene as **Opening route** and in the receipt as `opening_route`. The stage rejects simultaneous angle and camera overrides.
+
+| Kind and frame | Lens and stop | Photographic question |
+|---|---|---|
+| Garden 100 | 32 mm, f/7.1 | From 30 cm below the rail, look for the actual bright opening above the snow. Does the young willow still frame the more distant feeder? |
+| Product 243 | 76 mm, f/16 | Start above the roof and arc from the dark side panel towards the bamboo side. Examine the edge of snow, side seams, grain, diagonal reflections in the two bins and the space to the right of the cabinet. |
+| Portrait 411 | 159 mm, f/18 | Move up towards the near eye from just below it. Compare iris reflection, white cheek, throat shadow, background branches and highlights along the crown. |
+
+If these improve the composition, inspect 0 and 202, 203 and 347, 348 and 467 for clipping, foreground interference, motion across the cut and gaze. Compare the vocal curves in each new camera, particularly against bright sky and the changing cabinet outline. They follow the same route as the lens, including the complete timing interval for a page that crosses a cut. These are candidates for the photographic review. The original feeder capture and five landing cameras remain independent.
+
 ## A break in the cloud
 
 The W03 clearing has a soft grey horizon. Most of the snow reads at a similar brightness, even where individual branches and rough areas of ground catch the sun. Compare the long, tapering shadows in [Luke's morning photograph](https://commons.wikimedia.org/wiki/File:Sun_rays_on_the_snow_in_the_morning.jpg) with the fine pits in the brighter snow. [Charles Knowles at Stanley Lake Creek](https://commons.wikimedia.org/wiki/File:Stanley_Lake_Creek_in_winter_with_sunrays_streaking_through_forest_-_Flickr_-_Knowles_Gallery.jpg) shows light passing between the trunks into the air over the bank. In [Betongfejset's pine trees at sunrise](https://commons.wikimedia.org/wiki/File:Snowy_pine_trees_in_sunrise.jpg) only the high, loaded branches receive the strongest light. Use these as visual references only. The project keeps the existing licensed [snow field sky](WINTER-INTAKE.md).

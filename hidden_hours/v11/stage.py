@@ -48,6 +48,8 @@ def arguments():
                         help="Multiplier for the fixed outdoor branch and eave highlights")
     parser.add_argument("--camera", type=float, nargs=11,
                         help="Override with eye XYZ, aim XYZ, focus XYZ, mm and f-number")
+    parser.add_argument("--opening-route", choices=("dawn",),
+                        help="Low 32 mm garden, 76 mm orbit or 159 mm near-eye portrait")
     parser.add_argument("--exposure", type=float, default=-.36, help="AgX EV compensation")
     parser.add_argument("--width", type=int, default=1920)
     parser.add_argument("--samples", type=int, default=24)
@@ -90,6 +92,12 @@ def arguments():
         args.frame = STUDIES[args.kind][1]
     if not 0 <= args.frame < 2880:
         parser.error("Choose an absolute MapV2 picture in the edit")
+    if args.opening_route:
+        opening = {"garden": (0, 203), "product": (203, 348), "portrait": (348, 468)}
+        first, stop = opening.get(args.kind, (0, 0))
+        if args.angle or args.camera or args.take or not first <= args.frame < stop:
+            parser.error("Use an opening route on an original garden, product or portrait picture "
+                         "without --camera, --angle or --take")
     allowed = {"all"}
     if args.kind in OUTDOOR:
         allowed.add("land")
@@ -198,6 +206,8 @@ def configure(ctx, a):
 def populate(ctx, a):
     if a.angle:
         ctx.scene["Angle"] = a.angle
+    if a.opening_route:
+        ctx.scene["Opening route"] = a.opening_route
     if ctx.kind in OUTDOOR:
         if a.component in ("all", "product", "grip"):
             from v11 import product
@@ -337,6 +347,8 @@ def run():
         recipe["camera_override"] = args.camera
     if args.angle:
         recipe["angle"] = args.angle
+    if args.opening_route:
+        recipe["opening_route"] = args.opening_route
     if args.take:
         scene.timeline_markers.new("First picture", frame=cut.first)
         scene.timeline_markers.new("Out (exclusive)", frame=cut.stop)
@@ -365,6 +377,7 @@ def run():
         raise ValueError("The fixed daylight rig changed on reopening")
     if (scene.get("MapV2") != recipe["clock"] or scene.get("Picture") != args.frame
             or scene.get("Angle") != args.angle
+            or scene.get("Opening route") != args.opening_route
             or validate(scene, args.frame) != maps or len(scene.objects) != recipe["objects"]):
         raise RuntimeError("The study changed across save and reopen")
     if ("hand_surfaces" in recipe
