@@ -33,6 +33,8 @@ def arguments():
     parser.add_argument("--capture", type=Path, help="New V11 clean camera PNG for the desk")
     parser.add_argument("--words", action="store_true",
                         help="Private vocal curves from MapV2, never on a feeder capture")
+    parser.add_argument("--tracked-words", action="store_true",
+                        help="Use the earlier lens-following motion for a private comparison still")
     parser.add_argument("--light", choices=("day", "sky", "neutral", "rake"), default="day")
     parser.add_argument("--weather", choices=tuple(cinema.SKIES), default="cloud",
                         help="Outdoor daylight at the measured winter sun direction")
@@ -112,6 +114,8 @@ def arguments():
     if args.words and (args.kind == "capture"
                        or args.component not in ("all", "bird", "grip", "product")):
         parser.error("Keep the camera capture and isolated construction tests clean")
+    if args.tracked_words and (not args.words or args.take):
+        parser.error("Use --tracked-words only with --words on an individual study")
     if args.take:
         flags = set(sys.argv[:sys.argv.index("--")])
         if (bpy.app.version[:3] != (5, 1, 2)
@@ -242,6 +246,7 @@ def populate(ctx, a):
     ctx.camera = cinema.camera(ctx, camera_override, a.sharp)
     if a.words:
         from v11 import lettering
+        ctx.scene["Word motion"] = "tracked" if a.tracked_words else "scene"
         ctx.pages = lettering.bake(ctx, a.home, camera_override)
     ctx.scene.frame_set(ctx.frame)
     bpy.context.view_layer.update()
@@ -331,6 +336,7 @@ def run():
                         [*sorted(HERE.glob("*.py")), HERE.parent/"render.py",
                          HERE.parent/"edit.py"]})
     if args.words:
+        recipe["word_motion"] = scene["Word motion"]
         recipe["code"].update({p.name: render.signature(p) for p in
                                (HERE.parent/"check_words.py", HERE.parent/"score.py",
                                 HERE.parent/"type_design.py")})
@@ -378,6 +384,7 @@ def run():
     if (scene.get("MapV2") != recipe["clock"] or scene.get("Picture") != args.frame
             or scene.get("Angle") != args.angle
             or scene.get("Opening route") != args.opening_route
+            or scene.get("Word motion") != recipe.get("word_motion")
             or validate(scene, args.frame) != maps or len(scene.objects) != recipe["objects"]):
         raise RuntimeError("The study changed across save and reopen")
     if ("hand_surfaces" in recipe

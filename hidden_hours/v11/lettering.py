@@ -179,7 +179,7 @@ def _measure(obj):
     return V(((min(xs)+max(xs))/2, (min(ys)+max(ys))/2, 0.)), dx, dy
 
 
-def _outline(collection, page, style):
+def _outline(collection, page, style, tracked):
     code = "Voice | %02d.%02d" % (page.line, page.part)
     lettering = bpy.data.curves.new(code, "FONT")
     lettering.font = _font(style.weight)
@@ -204,11 +204,18 @@ def _outline(collection, page, style):
         # Break only at existing spaces. Preserve case, punctuation and order.
         candidates = [(" ".join(page.words[:j]), " ".join(page.words[j:]))
                       for j in range(1, len(page.words))]
-        pair = min(candidates, key=lambda a: max(map(len, a))+.21*abs(len(a[1])-len(a[0])))
-        lettering.body = "\n".join(pair)
-        c2, w2, h2 = _measure(obj)
-        double = min(w/w2, h/h2)
+        if tracked:
+            candidates = [min(candidates, key=lambda a: max(map(len, a))+.21*abs(len(a[1])-len(a[0])))]
+        # A long run of narrow glyphs often fits more comfortably than a
+        # shorter run of wide letters. Measure each legal break on this face.
+        proofs = []
+        for pair in candidates:
+            lettering.body = "\n".join(pair)
+            c, dx, dy = _measure(obj)
+            proofs.append((min(w/dx, h/dy), dx, dy, c, lettering.body))
+        double, w2, h2, c2, best = max(proofs, key=lambda p: (p[0], -p[1]))
         if double > scale*.94 or (style.two_lines and double > scale*.82):
+            lettering.body = best
             center, width, height, scale = c2, w2, h2, double
         else:
             lettering.body = single
@@ -216,7 +223,7 @@ def _outline(collection, page, style):
         raise ValueError("Unexpected change to vocal content")
     lettering.space_character = 1.
     narrow, _, _ = _measure(obj)
-    return obj, center, narrow, width, scale
+    return obj, center, narrow, width, height, scale
 
 
 def _mask(obj, style, center, width):
@@ -291,32 +298,120 @@ def _visibility(obj, page):
         cinema._key(obj, frame, ("hide_viewport", "hide_render"))
 
 
-def _animate(collection, page, style, key, setup, frames):
-    obj, wide, narrow, width, scale = _outline(collection, page, style)
+# Entry travel in film-gate units, maximum attack in frames, portion of the
+# phrase used to finish the tracking. Feet barely move during the touchdown.
+_ENTRIES = {
+    "garden": (.004, -.028, 8., .81), "product": (.019, .003, 5., .63),
+    "portrait": (.004, -.009, 7., .74), "flight": (.026, -.006, 4., .49),
+    "feet": (.003, -.004, 3., .43), "phone": (.014, -.016, 5., .58),
+    "desk": (.009, .004, 4., .54),
+}
+
+
+def _transform(gate, reference, amount, tilt, slide):
+    q, nominal, w, h = gate
+    axis, origin, width, _ = reference
+    if amount is None:
+        # Retain the former tracking as an isolated still control.
+        offset = q.inverted() @ (origin-nominal)
+        dx = .035*tanh(offset.x/(.052*w))
+        dy = .025*tanh(offset.y/(.048*h))
+        pivot = nominal + q @ V((w*dx, h*dy, 0.))
+        rotation, size = q, w
+    else:
+        pivot = nominal.lerp(origin, amount)
+        rotation = q.slerp(axis, amount)
+        size = w+(width-w)*amount
+    pivot += q @ V((slide.x*w, slide.y*h, 0.))
+    return pivot, rotation @ tilt, size
+
+
+def _mount(samples, reference, style, corners, tilt):
+    """Keep one physical mount throughout the phrase when its whole outline fits.
+
+    On longer moves, solve for a single blend across the complete page. An
+    independent damped correction at each picture would slide on the set.
+    """
+    l, b, r, t = style.box
+    left, right = max(.027, l-.051), min(.973, r+.051)
+    bottom, top = max(.044, b-.069), min(.956, t+.069)
+    aspect = NATIVE[0]/NATIVE[1]
+
+    def fits(amount):
+        for gate, eye, ratio, distance, slide in samples:
+            p, q, size = _transform(gate, reference, amount, tilt, slide)
+            inverse = gate[0].inverted()
+            local = inverse @ (p-eye)
+            if (abs(-local.z-distance) > .48*style.depth
+                    or not .88 <= size/gate[2] <= 1.12):
+                return False
+            basis = inverse @ q
+            for corner in corners:
+                v = local + basis @ (corner*size)
+                if -v.z < distance-.78*style.depth:
+                    return False
+                x, y = .5-ratio*v.x/v.z, .5-ratio*aspect*v.y/v.z
+                if not (left <= x <= right and bottom <= y <= top):
+                    return False
+        return True
+
+    if fits(1.):
+        return 1.
+    if not fits(0.):
+        raise ValueError("Check vocal outline, entry or distance to the subject")
+    lo, hi = 0., 1.
+    for _ in range(10):
+        mid = (lo+hi)*.5
+        if fits(mid):
+            lo = mid
+        else:
+            hi = mid
+    return lo
+
+
+def _animate(collection, page, style, key, setup, frames, scene, kind):
+    tracked = scene["Word motion"] == "tracked"
+    obj, wide, narrow, width, height, scale = _outline(collection, page, style, tracked)
     edge, opacity = _mask(obj, style, wide, width)
     obj["Cue"], obj["Part"] = page.line, page.part
     obj["First"], obj["Stop"] = page.first, page.stop
     obj["Layout"], obj["Offset m"] = key, style.depth
     _visibility(obj, page)
-    reference = (page.first+page.stop-1)//2
-    _, anchor, _, _ = _gate(setup(reference), style)
+    start, stop = page.first, page.stop
+    if not tracked and "Angle" in scene:
+        from .angles import BY_NAME
+        cut = BY_NAME[scene["Angle"]]
+        # Each lens owns its own plane. The original page still owns age,
+        # release and kerning on both sides of any intervening cut.
+        if start < cut.stop and stop > cut.first:
+            start, stop = max(start, cut.first), min(stop, cut.stop)
+    reference = _gate(setup((start+stop-1)//2), style)
     tilt = Euler((radians(-1.5), radians(style.yaw), 0.)).to_quaternion()
     length = page.stop-page.first
-    attack = min(6., max(2., .20*length))
+    ex, ey, attack, tracking = (.014, -.012, 6., 1.) if tracked else _ENTRIES[kind]
+    attack = min(attack, max(2., .20*length))
     release = min(4., max(1., length*.12))
+    entry = V((-ex*style.direction, ey))
+    amount = None
+    if not tracked:
+        corners = [V((x*width, y*height, .0043))*scale
+                   for x in (-.501, .501) for y in (-.501, .501)]
+        samples = []
+        for f in range(start, stop):
+            camera = setup(f)
+            gate = _gate(camera, style)
+            ratio = camera.mm/36.
+            slide = entry*(1.-_ease((f-page.first)/attack))
+            samples.append((gate, camera.position, ratio, gate[2]*ratio, slide))
+        amount = _mount(samples, reference, style, corners, tilt)
+    obj["World fraction"] = -1. if tracked else amount
     for f in frames:
         age = f-page.first
         arrive = _ease(age/attack)
         leave = _ease((length-age-.25)/release)
-        track = 1.-(1.-min(1., age/max(1., length-1)))**2
-        q, nominal, w, h = _gate(setup(f), style)
-        offset = q.inverted() @ (anchor-nominal)
-        # Keep some world parallax even on the fast dolly. Ease out of the
-        # tracking limit so a near pass never sends the words off the sensor.
-        dx = .035*tanh(offset.x/(.052*w)) - .014*style.direction*(1.-arrive)
-        dy = .025*tanh(offset.y/(.048*h)) - .012*(1.-arrive)
-        pivot = nominal + q @ V((w*dx, h*dy, 0.))
-        rotation = q @ tilt
+        track = 1.-(1.-min(1., age/max(1., (length-1)*tracking)))**2
+        pivot, rotation, w = _transform(_gate(setup(f), style), reference, amount, tilt,
+                                        entry*(1.-arrive))
         if rotation.dot(obj.rotation_quaternion) < 0:
             rotation.negate()
         obj.rotation_quaternion = rotation
@@ -352,7 +447,7 @@ def bake(ctx, home, override=None):
     for page in pages:
         key, style = placement(ctx.kind, page, angle)
         frames = range(max(page.first, ctx.first), min(page.stop, ctx.last+1))
-        _animate(collection, page, style, key, setup, frames)
+        _animate(collection, page, style, key, setup, frames, ctx.scene, ctx.kind)
     return pages
 
 
@@ -415,6 +510,10 @@ def inspect(scene, pages):
         obj = indexed[p.line, p.part]
         key, style = placement(scene["Study"], p, scene.get("Angle"))
         visible = p.first <= scene.frame_current < p.stop
+        amount = obj["World fraction"]
+        if not (scene["Word motion"] == "tracked" and amount == -1.
+                or scene["Word motion"] == "scene" and 0. <= amount <= 1.):
+            raise ValueError("Check vocal movement after reopening")
         if (obj.hide_render == visible or obj.hide_viewport == visible
                 or (obj["First"], obj["Stop"], obj["Layout"]) != (p.first, p.stop, key)
                 or tuple(obj.data.body.split()) != p.words
@@ -424,7 +523,8 @@ def inspect(scene, pages):
             raise ValueError("Check vocal content, source, animation or interval after reload")
         if visible:
             active.append(dict(line=p.line, part=p.part, first=p.first, stop=p.stop,
-                               treatment=key, depth=style.depth, **_survey(scene, obj)))
+                               treatment=key, depth=style.depth, world_fraction=amount,
+                               lines=obj.data.body.count("\n")+1, **_survey(scene, obj)))
     if len(active) > 1:
         raise ValueError("Overlapping vocal pages")
     return dict(pages=len(objects), visible=active)
