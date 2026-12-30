@@ -72,6 +72,10 @@ def _scene(study, blend):
         raise ValueError("Unexpected settings on the saved still")
     if "eave" in study and cinema.eave_in(scene, study["eave"]["placement"]) != study["eave"]:
         raise ValueError("The soft eave return or cabinet changed after the first measurement")
+    if "fir_bank" in study or "Fir bank" in scene:
+        from v11 import fir_bank
+        if fir_bank.inspect(scene) != study.get("fir_bank"):
+            raise ValueError("The instanced conifer shoots changed after the first measurement")
     return scene
 
 
