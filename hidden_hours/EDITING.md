@@ -2,13 +2,15 @@
 
 ## Find the right file
 
-Paste `%USERPROFILE%\Videos\The Hidden Hours` into File Explorer. All paths in this table start there. **Film → V8** contains the [reviewed two-minute cut](ANIMATIC.md). **Proof → RobinV2** is the earlier landing study. Open an existing project with Blender 5.1.2 on this PC and use **File → Save As** in a new folder before making changes.
+Paste `%USERPROFILE%\Videos\The Hidden Hours` into File Explorer. All paths in this table start there. **Film → V8** contains the [two-minute film and native edit](MASTER-CHECK.md). **Proof → RobinV2** is the earlier landing study. Open an existing project with Blender 5.1.2 on this PC and use **File → Save As** in a new folder before making changes.
 
 | What you want to do | Where to start |
 |---|---|
-| Watch the full review | `Preview.mp4` is identical to `Film\V8\Review\Animatic\The Hidden Hours.mp4`. |
-| Locate a word or change a sound | `Film\V8\Edit\Review.blend` has [line markers L01–L30](TIMELINE.md), an index of the actual text objects and two separate audio strips. |
-| Get a still for the fair | `Film\V8\Delivery\Stills` contains [13 clean photographs](STILLS.md). Keep the credit and all demonstration labels. |
+| Watch the 4K film | `Film\V8\Delivery\Viewing\The Hidden Hours.mp4`. See [the file list](README.md#watch-the-film) for the master and projector copy. |
+| Edit the finished cut at native resolution | `Film\V8\Edit\The Hidden Hours.blend` uses the 2,880 images in `Film\V8\Frames\Final`. Keep the camera folders and PNG names intact. |
+| Locate a word or change a sound | Both edits have [line markers L01–L30](TIMELINE.md), an index of 78 text sections and two separate audio strips. |
+| Review the smaller images | `Film\V8\Edit\Review.blend` reads `Film\V8\Frames\Review`. The top-level `Preview.mp4` matches `Film\V8\Review\Animatic\The Hidden Hours.mp4`. |
+| Get a still for the fair | `Film\V8\Delivery\Stills` contains [13 photographs plus a second lens exposure](STILLS.md). Keep the credit and all demonstration labels. |
 | Open the original 3D assets | [Append a collection](LIBRARY.md) from `Film\V8\Delivery\Library` to a fresh scene. |
 | Change one camera in the complete film | `Film\V8\Shots` has 17 projects. Chapter 10 has six files, 10a to 10f. |
 | Watch the robin land | `Proof\RobinV2\Screening\Approach.mp4` |
@@ -33,7 +35,15 @@ In the edit, move the pointer over the strips and press **Home** to fit the cut.
 
 In the **11.96-second study** the first grip occurs at edit frame **215**. The [two-minute clock](SCORE.md) puts it at **683**. Both use local frame **74** of their respective 05 cameras.
 
-To balance the sound effects against the recording, select the effects strip on channel **2** and adjust its volume in the sidebar. This changes every effect. For a local change, key its volume before, during and after the impact. Channel **1** holds the recording. Keep the image folders in place. The pictures already include the camera's AgX look. Leave the sequencer at Standard to avoid applying it twice.
+To balance the sound effects against the recording, select the effects strip on channel **2** and adjust its volume in the sidebar. This changes every effect. For a local change, key its volume before, during and after the impact. Channel **1** holds the recording. The two edits are independent. If you try a change in the review, repeat it in a copy of the full edit to hear it against the native images.
+
+Keep the image folders in place. The pictures already include the camera's AgX look. Leave the sequencer at Standard to avoid applying it twice. The [delivery process](ASSEMBLY.md#native-finish) adds fine grain to the MP4 and ProRes. It leaves the original Blender images clean.
+
+### Watch a change made directly in the sequencer
+
+The saved edit defaults to numbered PNGs. For a short private review with sound, work in the new copy of the edit, choose a fresh output name and set the frame range around the change. Try frames **635–731** for two seconds on either side of the impact. Keep the sequencer enabled. For video output, choose the MPEG-4 container, H.264 picture and stereo AAC sound in [Blender’s encoding settings](https://docs.blender.org/api/5.1/bpy.types.FFmpegSettings.html). Keep 24 fps and 48 kHz. Use **Render → Render Animation**, then play the new file and restore the full frame range, **1–2880**. Keep the [credit](CREDITS.md) with the export.
+
+The production scripts rebuild the cut from numbered camera pictures, the edit map, the recording and the effects settings. They do not read manual strip edits from a saved timeline. Keep the modified project and its own export if you change the cut or key the sound in Blender. For a global effects change in a scripted rebuild, pass the same `--foley` value to both [assembly commands](ASSEMBLY.md#native-finish). The original value is 1.
 
 ## Adjust the performance
 

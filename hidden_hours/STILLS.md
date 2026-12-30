@@ -1,6 +1,8 @@
 # Photographs for the project
 
-The **Stills** folder holds separate 3840 × 1608 RGB16 PNGs. Each uses the screened camera, actual scene lighting, focus, shutter and AgX look. These images come straight from Cycles before movie grain, compression or chroma subsampling. The song text collection is hidden in memory for the exposure. The original 3D lettering stays in the camera project.
+Open `%USERPROFILE%\Videos\The Hidden Hours\Film\V8\Delivery\Stills`. The thirteen compositions are 3840 × 1608 RGB16 PNGs. Each uses the screened camera, actual scene lighting, focus, shutter and AgX look. These images come straight from Cycles before movie grain, compression or chroma subsampling. The song text collection is hidden in memory for the exposure. The original 3D lettering stays in the camera project.
+
+For a print of the camera glass, use **Fine glass → 07 - Inside the lens.png**. This separate exposure used a 384-sample cap at the same instant as the 48-sample original. The [three reflection areas](PROJECTOR-CHECK.md#clean-glass-photograph) look smoother at full resolution. A little texture remains on the bright edge. Keep its own **Credit.txt** and **Index** folder with it.
 
 | Selection | Shot | Moment |
 |---|---|---|
@@ -29,6 +31,13 @@ foreach ($id in $ids) {
 ```
 
 The twelve cameras yield thirteen photographs. Each receipt in **Index** records the source shot, one-based local frame, zero-based global picture, lens, shutter, Blender version, GPU, elapsed time and original and output hashes. Check all images at actual size, especially the eyes, feet, fingertip, smallest chart labels and title accents.
+
+To reproduce the higher-sample glass exposure in a fresh selection, keep the same audit and use 07's default frame. This is local Blender frame 45, global picture 987.
+
+```powershell
+& $blender @flags "$root\Shots\07.blend" --python hidden_hours/stills.py -- --audit $audit --out "$out\Fine glass" --samples 384
+if ($LASTEXITCODE) {throw 'Inspect the separate lens photograph'}
+```
 
 To select another pose, give [stills.py](stills.py) a local zero-based `--offset`. The first contact in 05 is local offset 73. The following example makes a new photograph of that frame.
 

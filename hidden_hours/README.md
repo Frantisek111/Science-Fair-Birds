@@ -6,13 +6,26 @@
 
 One Eurasian robin (*Erithacus rubecula*) leaves a snowy branch. A claw curls around the bamboo. A finger presses a key. Through one winter day, the film follows a feeder visit from the camera to a row in a spreadsheet and a column in an hourly chart. The bird leaves and the snow keeps falling.
 
-## Find the film
+## Watch the film
 
-Paste `%USERPROFILE%\Videos\The Hidden Hours` into File Explorer on the production PC. Open **Preview.mp4** to watch the full two-minute cut with music at 1280 × 536. The [screening record](ANIMATIC-REVIEW.md) covers the playback, audio and timing checks.
+Paste `%USERPROFILE%\Videos\The Hidden Hours\Film\V8` into File Explorer on the production PC. Open **Delivery → Viewing → The Hidden Hours.mp4** for the finished film. Each file below runs two minutes at 24 frames per second.
 
-To try an edit, open **Film → V8 → Edit → Review.blend** in Blender 5.1.2. Move the pointer over the strips and press **Home**. Go to frame **683** for the first toe contact. The [editing guide](EDITING.md) matches each important moment to its source camera in **Film → V8 → Shots**. Keep the **Frames** folder in place.
+| Use | Path inside V8 | Picture and sound | Size |
+|---|---|---|---:|
+| Full-size playback | `Delivery\Viewing\The Hidden Hours.mp4` | 3840 × 1608 H.264, stereo AAC | 542.4 MB |
+| Classroom projection | `Delivery\Projector\The Hidden Hours - 1920.mp4` | 1920 × 804 H.264, same AAC | 80.4 MB |
+| High-quality master | `Delivery\Master\The Hidden Hours.mov` | 3840 × 1608 10-bit ProRes 422 HQ, 24-bit PCM | 8.07 GB |
+| Earlier preview | `Review\Animatic\The Hidden Hours.mp4` | 1280 × 536 H.264, stereo AAC | 71.7 MB |
 
-**Film → V8 → Delivery** holds the [13 clean 4K photographs](STILLS.md) in **Stills** and [five editable collections](LIBRARY.md) in **Library**. See the [native image and asset checks](NATIVE-CHECK.md) for specific poses and filenames. The [source guide](HANDOFF.md) explains how to preserve the scripts and documentation with this version.
+Use **Fit** in the player to keep the full width of the garden and both wingtips. The [native delivery checks](MASTER-CHECK.md) and [projector checks](PROJECTOR-CHECK.md) record the file hashes and timing. **Preview.mp4** in the top-level film folder is the [earlier review cut](ANIMATIC-REVIEW.md).
+
+**The chart illustrates a method.** The 20 visits are demonstration data. They show how each recorded time adds to a column. The research question remains open until the observations and recording coverage are ready. See the [editing guide](EDITING.md#when-observations-are-available) and [asset credits](CREDITS.md) before presenting.
+
+## Open the project
+
+Open **Edit → The Hidden Hours.blend** in Blender 5.1.2. Move the pointer over the strips and press **Home**. Enter frame **683** to see the first toe contact. The two sound tracks are packed. The picture strips read **Frames → Final**. Keep those folders together. **Edit → Review.blend** uses the smaller preview frames.
+
+The [editing guide](EDITING.md) pairs each key moment with its source camera in **Shots**. The [rendering guide](RENDERING.md) gives the measured settings for all 17 cameras. **Delivery** also holds [13 clean photographs and a finer lens exposure](STILLS.md) in **Stills** and [five editable collections](LIBRARY.md) in **Library**. See the [native image and asset checks](NATIVE-CHECK.md) for specific poses and filenames. The [source guide](HANDOFF.md) explains how to preserve the scripts and documentation with this version.
 
 ## Watch the landing prototype
 
@@ -35,6 +48,6 @@ Use **Videos → The Hidden Hours** on the owner's Windows PC. Keep the supplied
 | `Film\<version>\Frames` | [Resumable per-shot image sequences](RENDERING.md), separated by quality |
 | `Film\<version>\Edit` | [Blender sequencer project](TIMELINE.md), shot markers and private soundtrack |
 | `Film\<version>\Review` | [Animatic](WATCH.md), image comparisons and readouts |
-| `Film\<version>\Delivery` | [Viewing copy and master](ASSEMBLY.md) after a full render |
+| `Film\<version>\Delivery` | [Viewing copy and master](ASSEMBLY.md), [projector copy](PROJECTION.md), stills, library and project source |
 
-Label every illustrative table and chart **Demonstration data**. The animation shows how a visit is recorded. Only verified observations and confirmed day coverage can support a finding. Preserve real species, times and ties, and leave the busiest hour open until those checks are complete.
+Keep the **Demonstration data** label on every illustrative table and chart. When verified observations are available, preserve the original species, times and any ties.
