@@ -34,6 +34,8 @@ def arguments():
     parser.add_argument("--words", action="store_true",
                         help="Private vocal curves from MapV2, never on a feeder capture")
     parser.add_argument("--light", choices=("day", "sky", "neutral", "rake"), default="day")
+    parser.add_argument("--weather", choices=tuple(cinema.SKIES), default="cloud",
+                        help="Outdoor daylight at the measured winter sun direction")
     parser.add_argument("--mist", type=float, default=.014, help="Outdoor day scattering per metre")
     parser.add_argument("--bounce", type=float, default=1., help="Outdoor day snow return multiplier")
     parser.add_argument("--bounce-drop", type=float, default=cinema.BOUNCE_DROP,
@@ -67,9 +69,10 @@ def arguments():
         parser.error("Check the winter mist density, snow return and sky opening strengths")
     if not (.15 <= args.bounce_drop <= .85 and 0. <= args.low_fill <= 3.):
         parser.error("Check the drop in metres and the low reflector multiplier")
-    if ((args.openings != 1. or args.low_fill != 1. or args.bounce_drop != cinema.BOUNCE_DROP)
+    if ((args.openings != 1. or args.low_fill != 1. or args.bounce_drop != cinema.BOUNCE_DROP
+         or args.weather != "cloud")
             and (args.kind not in OUTDOOR or args.light != "day")):
-        parser.error("Use opening and reflector controls only for exterior daylight studies")
+        parser.error("Use opening, reflector and weather controls only for exterior daylight studies")
     if args.camera and (not all(map(isfinite, args.camera)) or min(args.camera[-2:]) < .1):
         parser.error("Check the physical camera values")
     if args.room_return != "corner" and (args.kind in OUTDOOR or args.light != "day"):
@@ -225,7 +228,7 @@ def populate(ctx, a):
         v = a.camera
         camera_override = cinema.fixed(v[:3], v[3:6], v[6:9], v[9], v[10])
     cinema.light(ctx, a.light, a.mist, a.bounce, a.openings, a.bounce_drop, a.low_fill,
-                 a.room_return)
+                 a.room_return, a.weather)
     ctx.camera = cinema.camera(ctx, camera_override, a.sharp)
     if a.words:
         from v11 import lettering
@@ -326,6 +329,7 @@ def run():
         recipe["opening_scale"] = args.openings
         recipe["bounce_drop_m"], recipe["low_fill_scale"] = args.bounce_drop, args.low_fill
         recipe["daylight"] = cinema.openings_in(scene)
+        recipe["winter_sky"] = cinema.sun_in(scene)
         expected = 1 + int(args.bounce > 0) + (2+int(args.low_fill > 0))*int(args.openings > 0)
         if len(recipe["daylight"]) != expected:
             raise ValueError("Check the number of outdoor lights in this comparison")
@@ -355,6 +359,8 @@ def run():
                                                  use_scripts=False):
         raise RuntimeError("Could not reopen study")
     scene = bpy.context.scene
+    if "winter_sky" in recipe and recipe["winter_sky"] != cinema.sun_in(scene):
+        raise RuntimeError("The winter sun or measured sky changed after saving")
     if "daylight" in recipe and recipe["daylight"] != cinema.openings_in(scene):
         raise ValueError("The fixed daylight rig changed on reopening")
     if (scene.get("MapV2") != recipe["clock"] or scene.get("Picture") != args.frame

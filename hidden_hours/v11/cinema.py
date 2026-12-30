@@ -1,5 +1,5 @@
 """Lens and lighting presets. Units in metres apart from the focal length in mm."""
-from math import cos, exp, radians, sin, sqrt
+from math import cos, exp, isclose, radians, sin, sqrt
 from typing import NamedTuple
 
 import bpy
@@ -8,6 +8,10 @@ from mathutils import Vector as V
 from .contract import CONTACT, LENS_TIP, OUTDOOR, TAKEOFF
 
 BOUNCE_DROP = .465
+
+# Diffuse white sky value, sun diameter in degrees, direct energy. Keep the
+# total on sunlit, level snow fairly close as the sky becomes more directional.
+SKIES = {"cloud": (.70, 3.2, 1.56), "break": (.345, .84, 7.65)}
 
 
 class Setup(NamedTuple):
@@ -318,8 +322,43 @@ def _mist(ctx, extinction):
     ctx.scene.cycles.volume_bounces = 1
 
 
+def _panorama(world):
+    backgrounds = [n for n in world.node_tree.nodes if n.bl_idname == "ShaderNodeBackground"]
+    if len(backgrounds) != 1 or not backgrounds[0].inputs['Color'].is_linked:
+        raise ValueError("Check the measured winter sky connection")
+    return backgrounds[0]
+
+
+def sun_in(scene):
+    """Keep the original sky rotation, key and relative falloff across all lenses."""
+    world = scene.world
+    sky = _panorama(world)
+    panorama = sky.inputs['Color'].links[0].from_node
+    transform = panorama.inputs['Vector'].links[0].from_node
+    measured = V(world["Opening direction"]).normalized()
+    lamps = [o for o in scene.objects if o.type == 'LIGHT' and o.data.type == 'SUN']
+    if len(lamps) != 1 or lamps[0].hide_render:
+        raise ValueError("Expected one visible winter sun")
+    sun = lamps[0]
+    key = sun.data
+    toward = (sun.rotation_euler.to_matrix() @ V((0., 0., 1.))).normalized()
+    name = world["Weather"]
+    diffuse, diameter, watts = SKIES[name]
+    strength = sky.inputs["Strength"].default_value
+    effective = world["Diffuse radiance"]*strength
+    if (toward.dot(measured) < .999999 or not key.normalize
+            or not isclose(effective, diffuse, rel_tol=1.e-5)
+            or not isclose(key.angle, radians(diameter), rel_tol=1.e-5)
+            or not isclose(key.energy, watts, rel_tol=1.e-5)):
+        raise ValueError("Winter sun and recorded sky no longer agree")
+    return dict(weather=name, direction=list(toward), angle_rad=key.angle,
+                sun_w_m2=key.energy, rgb=list(key.color), diffuse=effective,
+                background=strength, rotation=transform.inputs["Angle"].default_value,
+                environment=panorama.image.name)
+
+
 def light(ctx, look, mist=.014, bounce=1., openings=1., drop=BOUNCE_DROP, low_fill=1.,
-          room_return="corner"):
+          room_return="corner", weather="cloud"):
     """The winter key must agree with the bright area of the actual HDRI."""
     if ctx.kind in OUTDOOR:
         if ctx.kind == "portrait":
@@ -359,8 +398,13 @@ def light(ctx, look, mist=.014, bounce=1., openings=1., drop=BOUNCE_DROP, low_fi
     source = V(ctx.garden.sun).normalized()
     if source.z <= 0:
         raise ValueError("Check sky orientation against the ground plane")
+    diffuse, diameter, direct = SKIES[weather]
+    sky = ctx.scene.world
+    sky["Weather"] = weather
+    _panorama(sky).inputs["Strength"].default_value = diffuse/sky["Diffuse radiance"]
     key = bpy.data.lights.new("Soft break in the cloud", 'SUN')
-    key.angle, key.energy, key.color = radians(3.2), 1.56, (1., .914, .808)
+    key.normalize = True
+    key.angle, key.energy, key.color = radians(diameter), direct, (1., .914, .808)
     sun = bpy.data.objects.new(key.name, key)
     ctx.scene.collection.objects.link(sun)
     sun.rotation_euler = (-source).to_track_quat('-Z', 'Y').to_euler()

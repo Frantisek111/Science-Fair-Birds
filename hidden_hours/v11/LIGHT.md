@@ -29,3 +29,20 @@ Use the [two-process procedure](STAGE.md) at 1920 × 804, twenty samples, maps c
 The old W03 lighting controls are `--bounce-drop 0.314 --low-fill 0` with openings enabled. For a test with no small openings use `--openings 0` alone. The extra lateral return varies with the other openings. A take receipt records the measured lamp centres, rotations, extents and powers. Identical world lighting across views is checked before resuming the same exposure series.
 
 These are planned comparisons. A new light position must earn its place in the photographs.
+
+## A break in the cloud
+
+The W03 clearing has a soft grey horizon. Most of the snow reads at a similar brightness, even where individual branches and rough areas of ground catch the sun. Compare the long, tapering shadows in [Luke's morning photograph](https://commons.wikimedia.org/wiki/File:Sun_rays_on_the_snow_in_the_morning.jpg) with the fine pits in the brighter snow. [Charles Knowles at Stanley Lake Creek](https://commons.wikimedia.org/wiki/File:Stanley_Lake_Creek_in_winter_with_sunrays_streaking_through_forest_-_Flickr_-_Knowles_Gallery.jpg) shows light passing between the trunks into the air over the bank. In [Betongfejset's pine trees at sunrise](https://commons.wikimedia.org/wiki/File:Snowy_pine_trees_in_sunrise.jpg) only the high, loaded branches receive the strongest light. Use these as visual references only. The project keeps the existing licensed [snow field sky](WINTER-INTAKE.md).
+
+Keep the sun aimed along the brightest region of that EXR. Compare two balances in [cinema.py](cinema.py) with the original colour of the key, tilt of the branches, sky rotation, fill, fog, film response, optical depth and exposure all held fixed.
+
+| Exterior day setting | Sky contribution on a horizontal white surface | Sun diameter | Normalized key | Approximate contribution of direct light on that surface |
+|---|---:|---:|---:|---:|
+| `--weather cloud` (original default) | 0.700 | 3.20° | 1.56 | 0.14 |
+| `--weather break` | 0.345 | 0.84° | 7.65 | 0.70 |
+
+These are relative scene values. For a rough comparison use the [normalized sun strength](https://docs.blender.org/manual/en/latest/render/lights/light_object.html?highlight=lumens#sun-light) times the sine of the measured elevation near 16.7°, divided by π. This simplified estimate assumes a neutral white diffuse surface and open sky. It omits spectral differences, volumetric attenuation, the actual orchard shadow and indirect bounces. The brightest parts of the sky also contribute to the first column. Both settings keep the supplemental openings in the same fixed positions.
+
+Make matching studies at 100 and 411 using both settings on the **same revision**. Compare the local shadow on the ridge, visibility of the branches, boundary of the snow around the pole, contrast on the dark crown and the edge of the white cheek. Inspect the 243 feeder, 683 feet and 1068 sensor before choosing a common setting. Reject a washed-out sky, a bright rim detached from the hood, lost acrylic detail, a new broad glare band or any loss of texture in the yellow and black feathers. Repeat with the actual environmental lettering when the clean plate works.
+
+Each exterior day study records `winter_sky` with the actual panorama, its rotation and strength, the diffuse level, world-space direction, colour, power and angular size of the sun. The saved scene must return the same values. The landing [exposure](TAKES.md) and [review edit](SCREENING.md) also compare the lighting across all five angles. These comparisons are pending Windows photography.
