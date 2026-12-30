@@ -511,53 +511,90 @@ def _seed_finish(key, dark, light, worn, rough):
         attr.attribute_name = name
         return attr.outputs[socket]
 
-    axis = field(SEED_AXIS, "Vector", -3290, 30)
-    tone = field(SEED_TONE, "Fac", -3060, -320)
+    axis = field(SEED_AXIS, "Vector", -4550, 30)
+    tone = field(SEED_TONE, "Fac", -4320, -320)
     rates = (13., 2.1, 8.) if long else (5.5, 1.8, 5.)
-    fibres = _stock_field(tree, axis, rates, -3060, 50, "Along the seed")
-    offset = _node(tree, "VectorMath", -2810, 50, "Shift each coat")
+    fibres = _stock_field(tree, axis, rates, -4320, 50, "Along the seed")
+    offset = _node(tree, "VectorMath", -4070, 50, "Shift each coat")
     offset.operation = 'ADD'
     link(fibres, offset.inputs[0])
     link(tone, offset.inputs[1])
-    grain = _noise(tree, offset.outputs[0], 1., -2580, 50)
-    tint = _combine(tree, 'MULTIPLY', tone, .36, -2310, -460)
-    fleck = _combine(tree, 'MULTIPLY', grain, .64, -2310, -250)
-    value = _combine(tree, 'ADD', fleck, tint, -2040, -305)
+    grain = _noise(tree, offset.outputs[0], 1., -3840, 50)
+    tint = _combine(tree, 'MULTIPLY', tone, .36, -3570, -570)
+    fleck = _combine(tree, 'MULTIPLY', grain, .64, -3570, -350)
+    value = _combine(tree, 'ADD', fleck, tint, -3300, -395)
 
     # Interpolate a signed coordinate before narrowing the fold. A painted
     # vertex line would spread over a whole facet on a low-sided millet.
-    marks = field(SEED_COAT, "Vector", -2770, 780)
-    split = _node(tree, "SeparateXYZ", -2510, 780, "Across · strength · wear")
+    marks = field(SEED_COAT, "Vector", -4070, 1100)
+    split = _node(tree, "SeparateXYZ", -3840, 1100, "Across · strength · wear")
     link(marks, split.inputs[0])
-    runout = _range(tree, grain, (.24, .76), (-.018, .018), -2300, 330, "Uneven edge")
-    seam = _combine(tree, 'ADD', split.outputs["X"], runout, -2070, 560)
+    wear = split.outputs["Z"]
+    runout = _range(tree, grain, (.24, .76), (-.018, .018), -3560, 370, "Uneven edge")
+    seam = _combine(tree, 'ADD', split.outputs["X"], runout, -3330, 930)
 
     def stroke(at, width, gain, y):
-        dist = _combine(tree, 'SUBTRACT', seam, at, -1840, y)
-        across = _node(tree, "Math", -1630, y)
+        dist = _combine(tree, 'SUBTRACT', seam, at, -3100, y)
+        across = _node(tree, "Math", -2890, y)
         across.operation = 'ABSOLUTE'
         link(dist, across.inputs[0])
         band = _range(tree, across.outputs[0], (.005, width), (gain, 0.),
-                      -1420, y, "Feather the edge", smooth=True)
-        return _combine(tree, 'MULTIPLY', band, split.outputs["Y"], -1190, y)
+                      -2680, y, "Feather the edge", smooth=True)
+        return _combine(tree, 'MULTIPLY', band, split.outputs["Y"], -2450, y)
 
     if husk:
-        streak = field("Hull striation", "Fac", -1650, 1080)
-        stripe = _range(tree, streak, (.085, .68), (0., .73), -1390, 1080, "Faded ivory")
-        neighbour = stroke(0., .061, 1., 560)
-        pale = _combine(tree, 'MAXIMUM', stripe, neighbour, -945, 730)
-        height = grain
+        # Thin the old wash only where individual ribs can take its place.
+        # The deep courses carry Hull striation alone.
+        streak = field("Hull striation", "Fac", -2680, 2090)
+        stripe = _range(tree, streak, (.085, .68), (0., .73), -2450, 2090, "Faded ivory")
+        base = _range(tree, split.outputs["Y"], (0., .63), (1., .42), -2210, 2350,
+                      "Pigment between ribs")
+        wash = _combine(tree, 'MULTIPLY', stripe, base, -1940, 2090)
+        # Sample the longitudinal fibres at each rib so their breaks differ.
+        inside = stroke(-.226, .041, .79, 1690)
+        margin = stroke(-.046, .094, .99, 1310)
+        outer = stroke(.134, .048, .91, 930)
+        thread = stroke(.278, .031, .74, 550)
+        pair = _combine(tree, 'MAXIMUM', inside, margin, -2210, 1480)
+        fringe = _combine(tree, 'MAXIMUM', outer, thread, -2210, 750)
+        ribs = _combine(tree, 'MAXIMUM', pair, fringe, -1940, 1200)
+        broken = _range(tree, grain, (.39, .54), (0., 1.), -1940, 430,
+                        "Interrupted stripes", smooth=True)
+        ivory = _combine(tree, 'MULTIPLY', ribs, broken, -1680, 1070)
+        pale = _combine(tree, 'MAXIMUM', wash, ivory, -1410, 1250)
+        ridge = _combine(tree, 'MULTIPLY', ivory, .24, -1410, -430)
+        height = _combine(tree, 'ADD', grain, ridge, -1000, -720)
     elif kernel:
-        crease = stroke(0., .068, 1., 150)
-        pale = stroke(.073, .058, .52, 690)
-        cut = _combine(tree, 'MULTIPLY', crease, .28, -940, 90)
-        value = _combine(tree, 'SUBTRACT', value, cut, -720, 30)
-        height = _combine(tree, 'SUBTRACT', grain, crease, -930, -570)
+        # The near lip rolls up before the split. A much smaller step
+        # catches light on the far side of the depressed meridian.
+        lip = stroke(-.118, .095, 1., 1310)
+        rim = stroke(.076, .048, .64, 930)
+        crease = stroke(.004, .052, 1., 550)
+        pale = _combine(tree, 'MAXIMUM', lip, rim, -2210, 1160)
+        rise = _combine(tree, 'MULTIPLY', pale, .54, -1940, 970)
+        step = _combine(tree, 'SUBTRACT', rise, crease, -1680, 750)
+        cut = _combine(tree, 'MULTIPLY', crease, .38, -2210, 370)
+        value = _combine(tree, 'SUBTRACT', value, cut, -1940, 60)
+
+        # Shorten the grain at the ends. One field drives both the pale
+        # fragments and the darker pits left by worn patches.
+        ends = _stock_field(tree, offset.outputs[0], (1., 10., 1.),
+                            -3300, -900, "Across the broken ends")
+        crumbs = _noise(tree, ends, 1., -3060, -900)
+        pits = _range(tree, crumbs, (.31, .42), (1., 0.), -2780, -730,
+                      "Worn flecks", smooth=True)
+        skin = _range(tree, crumbs, (.34, .57), (.12, 1.06), -2780, -1120,
+                      "Dry cut face", smooth=True)
+        chip = _combine(tree, 'MULTIPLY', pits, wear, -2490, -760)
+        wear = _combine(tree, 'MULTIPLY', skin, wear, -2490, -1190)
+        loss = _combine(tree, 'MULTIPLY', chip, .58, -2210, -690)
+        value = _combine(tree, 'SUBTRACT', value, loss, -1420, 60)
+        relief = _combine(tree, 'ADD', grain, step, -1410, -430)
+        height = _combine(tree, 'SUBTRACT', relief, loss, -1000, -720)
     else:
         pale = stroke(0., .115, .56, 570)
         height = _combine(tree, 'ADD', grain, pale, -930, -570)
 
-    wear = split.outputs["Z"]
     edge = _combine(tree, 'MAXIMUM', pale, wear, -685, 810)
     pigment = _ramp(tree, value, dark, light, -493, 360)
     coat = _node(tree, "MixRGB", -240, 680, "Husk, bract or broken heart")
