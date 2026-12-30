@@ -87,6 +87,22 @@ def _compose(mark, focus, offset, lens, aperture, x, y):
     return Setup(centre+offset, centre, focus, lens, aperture)
 
 
+def _keystroke(cue, frame):
+    # Pan past the last letter to the return key. Hold the focus on
+    # the resting plane throughout the 1.5 mm press.
+    move = _smooth(cue.species+3, cue.enter-7, frame)
+    release = _smooth(cue.enter+3, cue.enter+53, frame)
+    cap = V(interaction.KEYS["T"].top()).lerp(V(interaction.KEYS["Enter"].top()), move)
+    offset = V((-.210, -.433, .166)).lerp(V((-.255, -.484, .198)), release)
+    # See the space round the descending pad and keep the count
+    # above the film gate while the label is off screen. Preserve
+    # the chosen distance, horizontal bearing and magnification.
+    pitch = .625+.041*release
+    back = V((offset.x, offset.y, 0.)).normalized()
+    offset = offset.length*(cos(pitch)*back+V((0., 0., sin(pitch))))
+    return _compose(cap, cap, offset, 100., 18., .589-.051*release, .418+.059*release)
+
+
 def _gesture(ctx, frame):
     cut = ctx.scene["Gesture cut"]
     cue = interaction.cues(ctx)
@@ -114,13 +130,7 @@ def _gesture(ctx, frame):
             V(interaction.KEYS["T"].top()), _smooth(cue.date+3, cue.species-7, frame))
         return Setup(eye, centre, _track(ctx, frame).lerp(keys, write), 62., 15.)
     if cut == "Keystroke":
-        # Pan past the last letter to the return key. Hold the focus on
-        # the resting plane throughout the 1.5 mm press.
-        move = _smooth(cue.species+3, cue.enter-7, frame)
-        release = _smooth(cue.enter+3, cue.enter+53, frame)
-        cap = V(interaction.KEYS["T"].top()).lerp(V(interaction.KEYS["Enter"].top()), move)
-        offset = V((-.210, -.433, .166)).lerp(V((-.255, -.484, .198)), release)
-        return _compose(cap, cap, offset, 100., 18., .589-.051*release, .318+.042*release)
+        return _keystroke(cue, frame)
     if cut == "Saved row":
         u = _smooth(1411, 1575, frame)
         screen = interaction.SCREEN
@@ -218,6 +228,41 @@ def _projection(scene, matrix, limits):
     return dict(bounds=[round(v, 5) for v in bounds], min_height_px=round(span, 2))
 
 
+def _count_clearance(scene, ctx, graph):
+    """Project this frame's actual count over the complete keypress camera move."""
+    glass = scene.objects["Laptop | Outer glass"]
+    layer, = (o for o in glass.children if o.name.split(".")[0] == "Notebook | Sheet size"
+              and not o.hide_render and o.visible_camera)
+    obj = layer.evaluated_get(graph)
+    corners = [obj.matrix_world @ V(p) for p in obj.bound_box]
+    h = scene.render.resolution_y
+    ratio = scene.render.resolution_x/scene.camera.data.sensor_width
+    first, stop = GESTURES["Keystroke"]
+    # The scene reference in ctx belongs to the closed build. Read
+    # only the original timeline from it. The optics are analytic.
+    cue = interaction.cues(ctx)
+    margins = []
+    for frame in range(first, stop):
+        setup = _keystroke(cue, frame)
+        axis = (setup.target-setup.position).normalized()
+        up = axis.to_track_quat('-Z', 'Y') @ V((0., 1., 0.))
+        rays = [point-setup.position for point in corners]
+        if min(axis.dot(ray) for ray in rays) <= scene.camera.data.clip_start:
+            raise ValueError("Check screen depth on the keyboard angle")
+        # The lowest projected corner must clear the top of the image.
+        above = min(up.dot(ray)/axis.dot(ray) for ray in rays)
+        margins.append(above*ratio*setup.mm-.5*h)
+    minimum = min(margins)
+    live = margins[scene.frame_current-first]
+    lens = scene.camera.matrix_world.inverted()
+    seen = min(-ratio*scene.camera.data.lens*p.y/p.z-.5*h for p in (lens @ q for q in corners))
+    if abs(live-seen) > .05:
+        raise ValueError("Check the reopened 100 mm camera against the intended move")
+    return dict(pictures=len(margins), closest=first+margins.index(minimum),
+                min_top_px=round(minimum, 3), top_px=round(seen, 3),
+                width_mm=round(layer["ink_mm"][0], 4))
+
+
 def gesture_survey(scene, ctx):
     """Compare the active target with the actual glass and three moving caps."""
     from .human_rig import evaluated
@@ -284,7 +329,10 @@ def gesture_survey(scene, ctx):
         k = interaction.KEYS[label]
         points[label]["cap"] = _projection(scene, obj.matrix_world,
                                           (-k.width/2, -k.height/2, k.width/2, k.height/2))
-    return dict(cut=expected, press=state.press, key=state.key, contact=points)
+    result = dict(cut=expected, press=state.press, key=state.key, contact=points)
+    if expected == "Keystroke":
+        result["count"] = _count_clearance(scene, ctx, graph)
+    return result
 
 
 def _label(scene, graph, layer, glass):
@@ -374,7 +422,7 @@ def inspect(scene):
     names = (("Phone time", "App", "Arrival", "Alert title", "Thumbnail", "Detection",
               "Species", "Event time", "Day", "Device", "Disclosure", "Date", "Section",
               "Activity", "Event source", "Station") if phone else
-             ("Workbook", "Disclosure", "Edited record", "ID | A017", "Date | A017",
+             ("Workbook", "Disclosure", "Sheet size", "Edited record", "ID | A017", "Date | A017",
               "Time | A017", "Species | A017"))
     chart = hourly(scene["Study"], scene.frame_current)
     graph = bpy.context.evaluated_depsgraph_get()
