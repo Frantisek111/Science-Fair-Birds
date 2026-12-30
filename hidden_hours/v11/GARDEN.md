@@ -1,6 +1,27 @@
 # The V11 winter clearing
 
-The [garden survey](refs/GARDEN.md) contains the four photographic comparisons and publisher licences. The [Windows intake](WINTER-INTAKE.md) records the selected files. Use the [W04 orchard studies](GARDEN-W04.md) as the visual baseline. W05 awaits Windows inspection.
+The [garden survey](refs/GARDEN.md) contains the four photographic comparisons and publisher licences. The [Windows intake](WINTER-INTAKE.md) records the selected files. Compare [W04](GARDEN-W04.md) with the [W05 Windows frames](GARDEN-W05.md) before judging the new fork.
+
+## Willow at the opening
+
+In [W05 Day](review/garden-w05-day.jpg) the trunk now rolls into the grip. The sharp drop farther right belongs to the **other end** of the grip. At picture 100 the 35 mm lens looks from (−2.62, −0.87, 0.11) m to (0.07, 0.36, 0.158) m. Using the 36 mm horizontal gate gives the following approximate centreline positions before defocus. The origin is top left at 1920 × 804.
+
+| `branch.build` knot | 9 | 10 | 11 | 12 | 13 |
+|---|---|---|---|---|---|
+| Y relative to grip in mm | −51 | −78 | −112 | −160 | −208 |
+| Day pixel | 428, 474 | 448, 481 | 465, 501 | 509, 514 | 530, 538 |
+
+`_tip_profile` shapes four spans between these same knots. The wood, pores and snow follow the tangent through the three side shoots. A small snow bridge crosses the first split as in [Berlin](https://commons.wikimedia.org/wiki/File:Great_tit_in_the_snow.jpg). The short budded spur rises from the last span. A fixed collar surrounds the spring pivot at (−1.602, −0.088, 0.039) m. The fork uses seed 6217. The earlier deposits keep their original chord lengths for sampling so the moving tip still receives the same draws from seed 2471.
+
+### Quick comparison on Windows
+
+Match [W05](GARDEN-W05.md#commands-and-controls) at 1920 × 804, 20 samples, veil, original sun bearing, −0.36 EV, shutter 0 and 2048 maps. Use fresh private outputs and the same two processes. Check the actual integrated pictures before accepting the shape.
+
+1. Compare **100** in Day and [Dawn](review/garden-w05-dawn.jpg) with `--kind garden`, adding `--opening-route dawn` for the second. Follow Day x 410–560, y 450–570 and Dawn x 360–485, y 165–220. Check for a gradual taper, bare twig tips and a low broken bridge. Reject straight white bands, a flat cut or another dark elbow.
+2. Check **243** in [Pane](review/garden-w05-pane.jpg) and [Arc](review/garden-w05-arc.jpg) with `--kind product` and the same two routes. Keep growth away from the lid, acrylic and tray. Check the private lettering on both moves and keep the snow gap beyond the folded wing in [View 1068](review/garden-w05-view.jpg).
+3. If defocus hides the join, inspect the fork alone with `--kind garden --frame 100 --component land --sharp --camera -2.135 -.034 .127 -1.570 -.021 .048 -1.552 .008 .061 66 16`. Confirm that buds and both ends of the snow bridge meet the wood. At **480, 489 and 495** with `--kind flight --angle release` check wing and claw clearance, the fixed 60 mm dry patch, the spring seam and the thirteen grains leaving the original ledge.
+
+**Cost from the source.** Collection 01 keeps the same objects and materials. Twenty extra 36-sided rings add 1,440 triangles, the spur and its scales add 1,232, sixteen seams add 512 and the collar adds 192. The bridge adds 36 triangles per interval plus 32 for its ends and 24 per ice grain. With ten intervals and 33 grains the total increase would be 4,560 triangles. Compare the actual `V11 garden 01` counts, memory and timing with W05 on Windows.
 
 ## Reading the grove in the pictures
 
