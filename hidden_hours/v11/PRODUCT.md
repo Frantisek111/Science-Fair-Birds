@@ -45,6 +45,24 @@ The [tray detail](https://cdn.shopify.com/s/files/1/0782/9346/7416/files/Feeder_
 shows the open wire floor and clear outlet. The revised model removes the
 backing throughout both chambers. Every visible seed is a closed mesh island.
 
+## What W03 resolved and what to keep
+
+[T2, W64 and O2](PRODUCT-W03.md) at `6baf682` show separate grains down
+to the wires. The straight backing has gone. T2 still shows six similar
+russet grains shoulder to shoulder. O2 shows four near-equal white strokes
+along the lid. In [daylight at 100](GARDEN-W03.md) they almost merge into
+one line. The W04 changes address those two details.
+
+**Keep the shadow below the camera compartment.** The installed front in
+the [product survey](refs/BAMBOO.md) shows a suspended centre and dark floor.
+The bottom of the cover and the underside of that floor are both at Z 13 mm.
+The upper wires reach 4 mm. The resulting 9 mm slot runs back under the
+compartment, admitting very little light. T2 loses detail there, while O2
+retains the lower edge of the door. Check that the loose seeds still separate
+from the wires in the daylight product view at 243. If the slot remains
+featureless, inspect it under rake light before adjusting the lateral return.
+Preserve the opening and existing finishes.
+
 ## Local material
 
 Zoe confirmed the following publisher files under the owner's private
@@ -82,7 +100,7 @@ Photographic estimates have much larger uncertainty.
 | `kernel` | Independent mesh, unit scale, unrotated, rest centre (0.050, 0, 0.0052), XYZ size 0.0041 × 0.0083 × 0.0024. Only anatomy animates it. The long axis is Y. |
 | `panes`, `chambers` | First +Y, then −Y. Each bank starts with a control empty, followed by its linked mesh objects and the outlet. Scattered tray pieces share mesh data. Inspect the 0.016 opening beneath each sheet. |
 | `lens`, `objective`, `door` | World Vector (0.105, 0, 0.050), the convex glass object and the cut cover. The sensor view starts 0.001 in front of the glass, looking along −X. Check the small uppercase mark against installed view F. |
-| `roof`, `snow`, `pole`, `bracket` | Side hinge toward +Y, 0.060 overhang toward −Y. Snow sits on the lid and cheeks. The two bands pass through slotted steel to the rear post at X 0.300. Its stake continues below GROUND. |
+| `roof`, `snow`, `pole`, `bracket` | Side hinge toward +Y, 0.060 overhang toward −Y. The lid carries its drifts and meltwater. `snow` holds the cheek frost. Two bands pass through slotted steel to the rear post at X 0.300. Its stake continues below GROUND. |
 
 [cabinet.py](cabinet.py) cuts the stock before bevels, checks projected area
 against each outline less the through-holes, then closes the walls of every
@@ -90,10 +108,17 @@ opening. Inspect bevels in evaluated geometry. [seeds.py](seeds.py) uses a
 fixed distribution per bin. The point attribute `Hull striation` varies
 the pigment over a twisted shell, including faded tips and plain dark hulls.
 
-The roof has a broken wind lip, three small melt beads and scattered crystals.
-The root's `cheek_frost_min_y_m` records the closest low deposit to the centre
-plane. Construction stops below 0.099 m. Inspect the edges for detached snow,
-floating droplets and intersections with the hardware.
+The oblique survey shows a flat lid. Its closed surface at Z 0.296 stays
+level. **Wind on the lid** is a child mesh seated against the local top
+face. The high bank on the long overhang slopes away towards +X and +Y.
+Follow the [winter survey](refs/GARDEN.md) for gaps between deposits and
+the uneven transition from loose snow to a thin wet edge. Inspect the
+seven low beads and the pressed frost where the snow thins below 1.2 mm.
+The snow mesh records `crest_m` and `footprint_upper_m2`. The latter sums
+the plan area including buried edges. Expect less than 0.0259 m², half the
+lid. The mesh checks 0.8 mm clearance from the outer edges around a 0.72 mm
+bevel. The root's `cheek_frost_min_y_m` records the closest low deposit to
+the centre plane. Construction stops below 0.099 m.
 
 ## Building a supported pile
 
@@ -123,15 +148,15 @@ Check the evaluated geometry independently.
 The feeder root's `bin_pieces` includes the deep copies. Report actual build
 time, peak commit and VRAM alongside the image checks.
 
-## W03 review with Mark and Zoe
+## Paired W04 review with Mark and Zoe
 
 Use the [Windows stage recipe](STAGE.md) at the integrated revision. Match
-the W02 T and O overrides below at 243 with
+the W03 T2 and O2 overrides below at 243 with
 `--kind product --component product --light neutral --width 1920 --samples 16`.
-Compare W at 64 samples against the published W02 view. Verify the three maps
-and object counts survive reopening with auto-execution off. Inspect the
-saved project, `study.json` and `000243.png`. R remains an optional diagnostic
-angle. Each study needs a fresh Tests directory.
+Keep defocus and zero shutter. Verify the three maps and object counts survive
+reopening with auto-execution off. Inspect the saved project, `study.json`
+and `000243.png`. W64, R and the raised view are optional diagnostics for
+Mark to schedule. Use a fresh private Tests directory for each study.
 
 | View | Arguments for the stage |
 | --- | --- |
@@ -139,22 +164,40 @@ angle. Each study needs a fresh Tests directory.
 | T · wire deck, feed outlet and glazing | `--camera -.17 -.058 .040 .09 -.055 .011 .112 -.065 .012 84 19` |
 | W · lens depth, PIR, status light and trim | `--camera -.50 .125 .112 .11 0 .075 .105 0 .05 82 16` |
 | R · plate slots, rear hook, screws and straps | `--camera .88 -.36 .196 .275 0 .145 .275 0 .145 66 13` |
+| Raised · lid surface and meltwater | `--camera -.365 .195 .711 .1765 -.03 .296 .145 -.03 .296 42 16 --sharp` |
 
-In T follow the entire lower edge of the pile from guide to guide. Look for
-separate contact shadows on the wires, irregular gaps and uninterrupted
-acrylic. Reject a straight boundary, floating tips, obvious ranks of grain
-or a seed crossing the slide. Check the loose centre pieces against the
-pickup. In W look into the spaces between the front shells. In O compare
-the two fill heights and check the return and cheek clearances.
+**T2.** At 1920 × 804 compare x 830–1055, y 467–510 and the continuous
+acrylic edge near y 215. On the right outlet check `retinted_grains` for two
+changes. At Y −50.4 and −56.7 mm the builder selects the foremost grounded
+red grain within one wire pitch of each mark, from courses with X below
+103 mm. It assigns the existing `straw` and `millet` slots respectively.
+Compare the evaluated positions, face connectivity and pickup against W03.
+Expect identical positions and connectivity throughout both banks.
 
-The revised 64 mm product camera at 243 looks from +Y, unlike W01 P. Use
-`--kind product --component all --light day` without a camera override.
-Compare `--bounce 0` and `--bounce 1` with mist, exposure, resolution and
-samples held fixed. Locate both window interiors anew. Compare medians and
-90th percentiles in matching regions clear of timber and the sill. Inspect
-reflections against individual seeds, the dark face, pale stock and roof
-snow before changing any colours. Check the second band and right exterior
-separately.
+| Bank | Pieces / at outlet | Unique vertices | Wire contacts | Pane / outlet gaps in mm |
+| --- | ---: | ---: | ---: | ---: |
+| Left | 44,474 / 360 | 167,778 | 596 | 0.15416 / 0.33562 |
+| Right | 42,611 / 359 | 159,750 | 531 | 0.22066 / 0.35644 |
+
+These are W03 measurements. Its largest stored offset from a wire centre
+was 0.00000746 mm. Recheck all 87,085 pieces and reject any vertex below
+the deck by more than 0.00001 mm. Inspect gaps higher in the pile by eye.
+
+**O2 and 100.** Compare x 670–1290, y 60–136 in O2. Look for dark breaks,
+one stronger catch on the right, a low broken edge on the left and a clean
+hinge. Inspect the same silhouette at x 1100–1330, y 286–327 in the
+[daylight studies](LIGHT.md) at 100. Reuse those images. Changes in lighting
+and planting affect this comparison. Reject a continuous white trim, repeated
+peaks, detached tips or a visible mesh grid. If the low views hide the
+contact, inspect the raised view. Compare W at 64 samples if the unaltered
+optics or rear shells appear to have changed.
+
+At 243 use the daylight product view from the same lighting review with
+`--kind product --component all --light day` and the default camera.
+Locate both window interiors anew. Compare medians and 90th percentiles
+in matching regions clear of timber and the sill. Inspect reflections
+against individual seeds, the dark face, pale stock and roof snow before
+changing any colours. Check the second band and right exterior separately.
 
 The [first motion study](MOTION-W01.md) measured bare rail contact and the
 pickup before these changes. Inspect the grip through 682–684 at native size, including

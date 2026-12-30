@@ -93,29 +93,88 @@ def _camera(a):
     return _objective(a)
 
 
-def _rim(points, faces, rng, low, high):
-    """A broken wind lip around the front arris, anchored into the lid."""
-    origin = len(points)
-    count = int((high-low)/.00115)
-    for row in range(count+1):
-        t = row/count
-        y = low+t*(high-low)
-        edge = .10+.90*min(1., t*7, (1-t)*9)
-        h = edge*(.0038+.00128*sin(123*y)+.00091*cos(375*y)+rng.uniform(-.00048, .00048))
-        width = .003+edge*(.012+.004*cos(213*y)+rng.uniform(-.001, .001))
-        over = edge*(.0011+.00075*sin(448*y)+rng.uniform(-.00025, .00025))
-        # Counter-clockwise in ZX, around +Y. The buried return closes the strip.
-        section = ((-.00023, width), (-.00024, .0022), (-.35*h, .00018),
-                   (-.28*h, -over*.77), (.09*h, -over), (.63*h, -.24*over),
-                   (h, width*.17), (.87*h, width*.42), (.47*h, width*.79))
-        n = len(section)
-        p = len(points)
-        points.extend((.084+x, y, cabinet.LID_Z+z) for z, x in section)
-        if row:
-            for i in range(n):
-                j = (i+1) % n
-                faces.append((p+i-n, p+j-n, p+j, p+i))
-    faces.extend((tuple(reversed(range(origin, origin+n))), tuple(range(p, p+n))))
+def _lid_snow(a, roof):
+    """Seat closed, wind-swept banks in the plane of the opening lid."""
+    stock = roof.data.vertices
+    front, back = min(v.co.x for v in stock), max(v.co.x for v in stock)
+    side = max(v.co.y for v in stock)
+    top = max(v.co.z for v in stock)
+    points, faces, finishes = [], [], []
+    rng = Random(8631)
+    footprint = 0.
+
+    def drift(stations):
+        # Millimetres in the lid plane. Each station gives Y, setback from
+        # the front edge, length downwind and crest height. A shear sweeps
+        # the thinning tails towards the hinge without folding the surface.
+        nonlocal footprint
+        start = len(points)
+        cols = max(10, round(max(r[2] for r in stations)/1.8))
+        n = cols+3
+        for segment, (low, high) in enumerate(zip(stations, stations[1:])):
+            steps = max(1, round((high[0]-low[0])/.95))
+            for k in range(1 if segment else 0, steps+1):
+                y, x, run, h = (u+(v-u)*k/steps for u, v in zip(low, high))
+                x = max(1., x+.84*sin(.36*y)+.43*cos(.82*y)+rng.uniform(-.31, .31))
+                run *= .98+.088*sin(.21*y)+.054*cos(.67*y)+rng.uniform(-.039, .039)
+                base = len(points)
+                for col in range(cols+1):
+                    u = col/cols
+                    px = x+run*u
+                    # Packed windward face, long taper and shallow ripples.
+                    ridge = 1.44*(1-u)**1.28*(1-(1-u)**11)
+                    relief = 1+.08*sin(.36*y-.085*px)+.044*cos(.87*y+.11*px)
+                    # Wind cuts channels through the fine lee edge first.
+                    scour = max(0., .69*sin(.62*y+.02*px)+.42*cos(.29*y-.15*px))
+                    powder = h*relief+min(.28, h*.14)*rng.uniform(-1, 1)
+                    z = max(0., ridge*powder-1.6*u*u*scour)-.14
+                    points.append((front+px*.001, (y+.19*px)*.001, z*.001))
+                # Both toes and the return lie inside the flat stock, clear
+                # of the 0.72 mm fillet. Even the thinnest ends are seated.
+                for i in (base+cols, base):
+                    points.append((*points[i][:2], -.00036))
+                if base != start:
+                    footprint += (y-prev_y)*(run+prev_run)*.5e-6
+                    for i in range(n):
+                        j = (i+1) % n
+                        face = (base+i-n, base+j-n, base+j, base+i)
+                        faces.append(face)
+                        mean_z = .25*sum(points[p][2] for p in face)
+                        finishes.append(int(mean_z < .0012))
+                prev_y, prev_run = y, run
+        faces.extend((tuple(reversed(range(start, start+n))), tuple(range(base, base+n))))
+        finishes.extend((1, 1))
+
+    # One deep catch on the projecting end. The crest retreats from the
+    # front in two places, leaving dark, irregular openings in the low view.
+    drift(((-132, 13, 5, 0), (-123, 6, 32, 1.6), (-111, 1, 42, 4.1),
+           (-102, 3, 29, 2.8), (-85, 1, 68, 7.5), (-74, 2, 81, 8.6),
+           (-61, 8, 63, 6.2), (-47, 21, 41, 2.4), (-31, 5, 65, 4.1),
+           (-23, 1, 51, 5.3), (-15, 2, 23, 3.2), (7, 16, 8, 0)))
+    drift(((29, 48, 5, 0), (46, 22, 38, 1.9), (57, 6, 42, 2.6),
+           (62, 2, 31, 3.8), (76, 1, 21, 2.2), (84, 5, 28, 1.2), (91, 4, 6, 0)))
+    drift(((105, 2, 4, 0), (111, 1, 11, 1.5), (116, 4, 21, .9), (123, 9, 3, 0)))
+    drift(((-76, 138, 12, 0), (-51, 117, 49, 2.1), (-27, 128, 28, 1.5),
+           (8, 104, 57, 4.3), (26, 107, 40, 2.7), (61, 130, 9, 0)))
+    if any(min(x-front, back-x, side-abs(y)) < .0008 for x, y, _ in points):
+        raise ValueError("Snow crosses the bevel on the rain lid")
+    if footprint >= (back-front)*side:
+        raise ValueError("Leave half of the lid exposed between the drifts")
+    snow = a.mesh("Wind on the lid", ("snow", "crust"), (0, 0, top),
+                  points, faces, smooth=True)
+    snow.parent = roof
+    snow.data.polygons.foreach_set("material_index", finishes)
+    snow["crest_m"] = max(p[2] for p in points)
+    snow["footprint_upper_m2"] = footprint
+
+    # Flattened beads wet the newly exposed face beside the receding edge.
+    for x, y, r in ((4, -124, .52), (2, -57, .41), (4, -54, .82),
+                    (9, -49, .33), (3, -9, .61), (3, 54, .39), (4, 89, .47)):
+        profile = [(z*r*.001, radius*r*.001) for z, radius in
+                   ((-.15, .81), (.03, 1.), (.23, .86), (.38, .55), (.45, .11))]
+        bead = a.turn("Thaw on the lid", "melt", (front+x*.001, y*.001, top), 2, profile, 16)
+        bead.parent = roof
+        bead.scale.x = 1.27
 
 
 def _fern(points, faces, rng, x, y, z, angle, reach):
@@ -140,9 +199,10 @@ def _fern(points, faces, rng, x, y, z, angle, reach):
             spur(x+cos(angle)*distance, y+sin(angle)*distance, theta, span, radius*.56)
 
 
-def _snow(a):
+def _snow(a, roof):
     """Broken wind-scoured deposits. Never alter the analytic gripping radius."""
     a.section("06 · Settled snow")
+    _lid_snow(a, roof)
     points, faces = [], []
     rng = Random(4853)
 
@@ -169,22 +229,10 @@ def _snow(a):
                 faces.append((start, i, j) if row == 1 else (i-sides, i, j, j-sides))
         faces.append(list(reversed(range(len(points)-sides, len(points)))))
 
-    roof = cabinet.LID_Z
-    deposit(.186, -.033, roof, .071, .108, .010, 26, 120)
-    deposit(.124, .055, roof, .029, .040, .0045, 12, 72)
-    deposit(.224, -.122, roof, .027, .036, .0056, 12, 72)
-    for low, high in ((-.164, -.098), (-.084, -.066), (-.060, .028), (.047, .101)):
-        _rim(points, faces, rng, low, high)
-    for y, scale in ((-.131, .00094), (-.124, .00049), (.072, .00064)):
-        # Small melt beads hang from the wet edge. Keep the centre clear.
-        profile = [(h*scale, r*scale) for h, r in
-                   ((-2.8, .14), (-2.67, .59), (-2.32, .94), (-1.88, 1.),
-                    (-1.35, .89), (-.49, .57), (.12, .46))]
-        a.turn("Thaw on the lip", "melt", (.08383, y, roof-.00041), 2, profile, 20)
-    for _ in range(125):
-        size = rng.uniform(.00055, .003)
-        deposit(rng.uniform(.092, .260), rng.uniform(-.160, .100), roof,
-                size, size*rng.uniform(.63, 1.6), size*.53, 3, 10)
+    # Preserve the W03 cheek mesh at the grip. The original shared stream
+    # spent 4,851 draws on banks, 594 on rims and 4,375 on small deposits.
+    for _ in range(9820):
+        rng.random()
     for s in (-1, 1):
         for x, length in ((.018, .0083), (.044, .0037), (.072, .0096)):
             spread = rng.uniform(.00157, .0029)
@@ -195,14 +243,13 @@ def _snow(a):
             deposit(rng.uniform(-.009, .080), s*.1045+rng.uniform(-.0027, .0027),
                     .013, size*1.6, size, size*.64, 3, 10)
     first_ice = len(faces)
-    for _ in range(87):
-        _fern(points, faces, rng, rng.uniform(.089, .106), rng.uniform(-.159, .100),
-              roof, rng.uniform(-.95, .95), rng.uniform(.0028, .0076))
+    for _ in range(87*21):  # W03 roof crystals, each with eight side branches
+        rng.random()
     for side in (-1, 1):
         for _ in range(35):
             _fern(points, faces, rng, rng.uniform(-.008, .076), side*.1045+rng.uniform(-.001, .001),
                   .013, rng.uniform(-.54, .54), rng.uniform(.00165, .0041))
-    snow = a.mesh("Lid drifts and cheek frost", ("snow", "crust"), (0, 0, 0),
+    snow = a.mesh("Cheek frost", ("snow", "crust"), (0, 0, 0),
                   points, faces, smooth=True)
     for i in range(first_ice, len(faces)):
         face = snow.data.polygons[i]
@@ -251,7 +298,7 @@ def build(ctx):
     pole, bracket = cabinet.mounting(a)
     objective = _camera(a)
     kernel, chambers = seeds.populate(a)
-    snow = _snow(a)
+    snow = _snow(a, roof)
     product = SimpleNamespace(
         root=a.root, rail=rail, lens=Vector(contract.LENS_TIP), objective=objective,
         deck=deck, deck_z=cabinet.DECK, lip=lip, roof=roof, door=door, panes=panes,
