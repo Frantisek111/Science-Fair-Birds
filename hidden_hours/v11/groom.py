@@ -12,7 +12,42 @@ def smooth(a, b, x):
     return s*s*(3.-2.*s)
 
 
-def material(name, transmission=.068):
+_AXIS = "Barb direction"
+_POLISH = "Exposed keratin"
+
+
+def _reflections(tree, base):
+    """Keep the brightest ridge attached to each moving tuft, even on a head turn."""
+    nodes, join = tree.nodes, tree.links.new
+    along = nodes.new("ShaderNodeTangent")
+    along.direction_type = "UV_MAP"
+    along.uv_map = _AXIS
+    along.location = (-525, -790)
+    join(along.outputs["Tangent"], base.inputs["Tangent"])
+    cover = nodes.new("ShaderNodeAttribute")
+    cover.attribute_name = _POLISH
+    cover.location = (-1110, -180)
+    # One editable gain for a matched zero-return exposure in the same pose.
+    gain = nodes.new("ShaderNodeMath")
+    gain.operation = "MULTIPLY"
+    gain.name = gain.label = "Black feather reflections"
+    gain.location = (-840, -185)
+    gain.inputs[1].default_value = 1.
+    gain.use_clamp = True
+    join(cover.outputs["Fac"], gain.inputs[0])
+    for i, (socket, slope) in enumerate((
+            ("Anisotropic", .67), ("Specular IOR Level", .385), ("Sheen Weight", .135))):
+        scale = nodes.new("ShaderNodeMath")
+        scale.operation = "MULTIPLY_ADD"
+        scale.label = socket
+        scale.location = (-570, -157-204*i)
+        scale.inputs[1].default_value = slope
+        scale.inputs[2].default_value = base.inputs[socket].default_value
+        join(gain.outputs[0], scale.inputs[0])
+        join(scale.outputs[0], base.inputs[socket])
+
+
+def material(name, transmission=.068, *, directional=False):
     """The opaque core is coloured keratin. Thin edges transmit diffuse light."""
     mat = bpy.data.materials.new(name)
     mat.use_nodes = True
@@ -26,6 +61,8 @@ def material(name, transmission=.068):
     base.inputs["IOR"].default_value = 1.49
     base.inputs["Specular IOR Level"].default_value = .29
     base.inputs["Sheen Weight"].default_value = .038
+    if directional:
+        _reflections(tree, base)
     join(source.outputs["Color"], base.inputs["Base Color"])
     join(source.outputs["Alpha"], base.inputs["Roughness"])
     thin = nodes.new("ShaderNodeBsdfTranslucent")
@@ -72,14 +109,25 @@ class Patch:
         return point, normal, tangent.normalized(), value(self.b.colors), self.b.weight(point)
 
 
+# Two adjacent quads, two tapered triangles. U increases from root to tip.
+# V follows the two shoulders of the raised ridge. Each triangle has area
+# in parameter space even where the tip narrows to a single vertex.
+_UV = array("f", (0., 0., 0., .5, .5, .5, .5, .195,
+                  0., .5, 0., 1., .5, .805, .5, .5,
+                  .5, .195, .5, .5, 1., .5,
+                  .5, .5, .5, .805, 1., .5))
+
+
 class Fibres:
     """Bulk arrays keep the memory cost independent of Python's per-tuple overhead."""
 
-    def __init__(self):
+    def __init__(self, *, directional=False):
         self.xyz, self.ink, self.weights = (array('f') for _ in range(3))
         self.start, self.ids = array('i'), array('i')
+        self.polish = array('f') if directional else None
 
-    def tuft(self, base, mid, end, normal, tangent, width, colour, rough, weight, tint):
+    def tuft(self, base, mid, end, normal, tangent, width, colour, rough, weight, tint,
+             *, gloss=0.):
         # A low ridged section takes a narrow glint. Its two sides meet
         # along a curved spine. Root and tip weights follow different rings.
         v = len(self.weights)
@@ -94,6 +142,10 @@ class Fibres:
         def tone(scale):
             return r*scale, g*scale, b*scale, rough
         self.ink.extend(tone(.78)*3 + tone(tint)*3 + tone(tint*1.07))
+        if self.polish is not None:
+            # The buried root, exposed midrib and free tip scatter differently.
+            self.polish.extend((.08*gloss, .19*gloss, .08*gloss,
+                                .53*gloss, .94*gloss, .53*gloss, gloss))
         self.start.extend((m, m+4, m+8, m+11))
         self.ids.extend((v, v+1, v+4, v+3, v+1, v+2, v+5, v+4,
                          v+3, v+4, v+6, v+4, v+5, v+6))
@@ -110,6 +162,14 @@ class Fibres:
         mesh.update(calc_edges=True)
         layer = mesh.attributes.new("Fibre tint", 'FLOAT_COLOR', 'POINT')
         layer.data.foreach_set("color", self.ink)
+        if self.polish is not None:
+            count, remainder = divmod(len(self.weights), 7)
+            if remainder or len(self.ids)*2 != count*len(_UV):
+                raise ValueError(f"Check directional feather topology on {name}")
+            layer = mesh.attributes.new(_POLISH, 'FLOAT', 'POINT')
+            layer.data.foreach_set("value", self.polish)
+            uv = mesh.uv_layers.new(name=_AXIS, do_init=False)
+            mesh.attributes[uv.name].data.foreach_set("vector", _UV*count)
         mesh.materials.append(mat)
         obj = bpy.data.objects.new(name, mesh)
         bird.collection.objects.link(obj)
@@ -174,12 +234,19 @@ def _cluster(patch, out, rng, x, a, definition):
     base.x *= 1.+.072*crown
     base.y *= 1.+.122*crown
     base.z *= 1.+.207*crown
+    # Male black tracts have different directional returns. A restrained
+    # throat gives way to the breast below it, then duller abdominal tips.
+    # Work in thorax rest space so the boundary never crawls through a turn.
+    breast = smooth(.003, -.009, p.z)*smooth(-.007, .011, p.x)
+    bib = smooth(.010, .004, p.z)*smooth(-.025, -.008, p.x)
+    gloss = dark*max(.54*cap*smooth(.012, .019, p.z), .44*bib, .98*breast)
+    gloss *= .83+.105*clump+.065*curl
     rough = min(.85, max(.36, .708 - .237*dark + rng.uniform(-.073, .059)))
     wt = (neck, mw, ew)
     # Broad central cover almost flush, then separated tapering barbs.
     # Do not let any broad material read as identical scales in side light.
     out.tuft(p-.000105*normal, m+.43*height*mn, e+.64*height*en,
-             mn, mt, tuft_width*.57, base, rough, wt, .98)
+             mn, mt, tuft_width*.57, base, rough, wt, .98, gloss=.62*gloss)
     count = rng.randint(4, 8) if definition else rng.randint(3, 5)
     edge = rng.uniform(.034, .128)
     for k in range(count):
@@ -202,7 +269,8 @@ def _cluster(patch, out, rng, x, a, definition):
         tip_weight = min(1., max(0., ew + 2.*(length-1.)*(ew-mw)))
         fine = rng.uniform(.000017, .000047)*(1.-.25*cap+.12*leg)
         out.tuft(start, middle, tip, mn, mt, fine, base*tint, rough,
-                 (neck, mw, tip_weight), rng.uniform(.97, 1.16))
+                 (neck, mw, tip_weight), rng.uniform(.97, 1.16),
+                 gloss=gloss*min(1.11, tip_lift/height))
 
 
 def _brow(patch, out, close):
@@ -269,16 +337,20 @@ def grow(ctx):
         ("Thigh and vent", -.024, .012, 2.17, 4.11, 2580, 3879),
     )
     mat = material("Parus major | Contour and loose barbs")
+    sheen = material("Parus major | Hood and breast", directional=True)
     layers = []
     for label, lo, hi, start, end, amount, seed in tracts:
         count = round(density*amount)
         rng = Random(seed)
-        fibres = Fibres()
+        # Both head and breast strata cross the same black marking. Keep
+        # tangent storage off the back, wing margins and rear rump.
+        glints = label != "Mantle and rump"
+        fibres = Fibres(directional=glints)
         for i in range(count):
             x = lo+(hi-lo)*(i+rng.random())/count
             a = rng.uniform(start, end)
             _cluster(patch, fibres, rng, x, a, close)
         if label == "Crown and throat":
             _brow(patch, fibres, close)
-        layers.append(fibres.publish(bird, label, mat))
+        layers.append(fibres.publish(bird, label, sheen if glints else mat))
     return layers
