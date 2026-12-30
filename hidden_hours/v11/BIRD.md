@@ -132,6 +132,23 @@ Use the integrated revision, fresh private folders, guard and one process at a t
 | 393 and 411 | Repeat [the inspection lenses](VIEWS.md) including Open and Eye392–394. Check the fine roots between x 815 and 1005, a continuous curved seam, no exposed iris at 393 and a clear pupil as the lids reopen. At 394 the motion is still about 57% closed. Compare the 148 mm portrait with [daylight](review/garden-w04-head.jpg) for a single small glint at 411. |
 | 411 and 719 | Inspect Front and Side719. Follow the down from the yellow belly to each blue-grey shaft. Reject a doubled edge or a row of equally long tips. |
 
+## Cushion and scale finish after Garden W05
+
+I inspected [Grasp at 683](review/garden-w05-grasp.jpg) and [Hold at 689](review/garden-w05-hold.jpg) from Windows checkout `8b4e4bf`. The fringe covers the old hock ledge. Lower down, the cushion still looks round and separate from the toe roots near (960,465). The [low view](review/bird-w04-689.jpg) shows pink ovals up its side. The [sharp reverse](review/bird-w04-toes.jpg) shows adjacent shields with much the same finish. Compare the small side scales and broken bright edges in [Franklin and Sharp](refs/GRIP.md).
+
+In [feet.py](feet.py) the shaded cell value retains 28% of its range at the fullest part of the unplated wall. Relief still uses the original value. The warm sole tint fades out by 0.92 mm in rest height, including the uneven edge. Scattering keeps its separate softness profile. Short parts of each turned shield and dorsal horn ridge now have a smoother finish. The additional polish disappears across the small side scales, at course boundaries and at the claw point. The existing **Pigment** and **Keratin** attributes carry the change through all four unroll keys. The pad, 3.18 mm hinge blend, contours, clock and shared material stay fixed.
+
+### Matched daylight check on Windows
+
+Repeat the [W05 build and develop pair](GARDEN-W05.md#commands-and-controls) in fresh private folders, one process at a time. Use `--kind feet --angle grasp --frame 683 --light day --weather veil --bounce-drop 0.465 --low-fill 1 --tray-return 0` and change only the frame to 689 for Hold. Keep the 100 mm lens at f/22, shutter zero, −0.36 EV, 1920 × 804, twenty samples and `--maps 2048`. Compare each frame to its own control as focus travels from 0.2505 to 0.2364 m.
+
+| Picture | Near cushion window and W05 L p10/50/90 | Inspect in the matched print |
+|---|---|---|
+| 683 | (938,441) to (976,474) · 57/71/87 | Softer oval markings with two lobes and a thin contact shadow. Look for short reflections on the front plates, the six forward tips and the raised far pad. |
+| 689 | (942,448) to (978,479) · 56/72/86 | Warmth under the cushion. Follow the rear hook near (820,525) and the near front pair around (1090,665). Reject a continuous white rim, new dark cuts or points that flash during the curl. |
+
+These are control readings. Check the [neutral Toes and low 689 views](BIRD-W04.md#windows-evidence) for a softened side pattern with the same silhouette. Use the [reopened action](BIRD-CHECK.md) and [rail checks](CLEARANCE.md) at 682, 683, 684 and 689 to confirm contact. The far pad should be 0.925 mm clear at 683 and seated at 684. Retain the 2 µm drift and 5 µm penetration limits. Projected claw overlap alone cannot establish contact.
+
 ## Action time
 
 `bird.pose(frame)` accepts fractional absolute MapV2 pictures. It returns world `position`, XYZ `rotation`, head-local `look`, `feet`, `seconds`, `phase` in radians, `spread`, `fan`, `brake`, `load`, `blink` and `gape`. Phase zero is high and π is low. Zero spread is folded. Each foot stores its world position, rotation and reach for I through IV, where zero is wrapped. The stage keys only the requested inclusive interval. Build the whole proof range for playback.
