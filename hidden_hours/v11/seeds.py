@@ -256,6 +256,11 @@ def _batch(a, s, name, slices, *, spill=False, deep=False):
     count = on_wire = 0
     wire_error = 0.
     origin = slices[0][0]
+    # In the right outlet a short run of russet millet reads as a stripe in
+    # T2. Pick the foremost seated grain near each of two physical wires.
+    # Keep the cached hulls, their random sequence and every contact intact.
+    accents = {-40: "straw", -45: "millet"} if spill and s < 0 else {}
+    front = {}
     for x, width, seed in slices:
         for placed, (polys, labels, pigment), grounded in _pile(
                 s, x, width, seed, spill=spill, deep=deep):
@@ -269,8 +274,20 @@ def _batch(a, s, name, slices, *, spill=False, deep=False):
             if grounded:
                 _, y, z = min(placed, key=lambda p: p[2])
                 wire_error = max(wire_error, abs(y-round(y/WIRE_PITCH)*WIRE_PITCH), abs(z-DECK))
+                if accents and x < .103 and labels[0] == FINISHES.index("red"):
+                    centre = sum(p[1] for p in placed)/len(placed)
+                    for wire in accents:
+                        offset = abs(centre-wire*WIRE_PITCH)
+                        if offset < WIRE_PITCH:
+                            candidate = (x, offset, len(tones)-len(labels), len(tones))
+                            if wire not in front or candidate < front[wire]:
+                                front[wire] = candidate
+    for wire, (_, _, first, end) in front.items():
+        tones[first:end] = array("i", [FINISHES.index(accents[wire])])*(end-first)
     obj = a.mesh(name, FINISHES, (origin, 0, 0), verts, faces, smooth=True)
     _pigment(obj.data, tones, veins)
+    if accents:
+        obj["retinted_grains"] = len(front)
     obj["pieces"] = count
     obj["on_wires"] = on_wire
     obj["wire_error_m"] = wire_error
