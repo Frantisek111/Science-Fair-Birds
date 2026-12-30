@@ -38,11 +38,37 @@ Keep the sun aimed along the brightest region of that EXR. Compare two balances 
 
 | Exterior day setting | Sky contribution on a horizontal white surface | Sun diameter | Normalized key | Approximate contribution of direct light on that surface |
 |---|---:|---:|---:|---:|
-| `--weather cloud` (original default) | 0.700 | 3.20° | 1.56 | 0.14 |
-| `--weather break` | 0.345 | 0.84° | 7.65 | 0.70 |
+| `--weather cloud` (original default) | 0.700 | 3.20° | 1.56 | 0.15 |
+| `--weather veil` | 0.475 | 1.18° | 4.55 | 0.44 |
+| `--weather break` | 0.345 | 0.84° | 7.65 | 0.74 |
 
-These are relative scene values. For a rough comparison use the [normalized sun strength](https://docs.blender.org/manual/en/latest/render/lights/light_object.html?highlight=lumens#sun-light) times the sine of the measured elevation near 16.7°, divided by π. This simplified estimate assumes a neutral white diffuse surface and open sky. It omits spectral differences, volumetric attenuation, the actual orchard shadow and indirect bounces. The brightest parts of the sky also contribute to the first column. Both settings keep the supplemental openings in the same fixed positions.
+These are relative scene values. For a rough comparison use the [normalized sun strength](https://docs.blender.org/manual/en/latest/render/lights/light_object.html?highlight=lumens#sun-light) times 0.30201, divided by π. The factor is the vertical component of the sky opening measured in [W04](GARDEN-W04.md). The [sky reader](weather.py) averages a 16 × 16 patch. That gives an elevation near 17.58°. The single brightest pixel in the [intake survey](WINTER-INTAKE.md) sits lower at 16.655°. This estimate assumes a neutral white diffuse surface and open sky. It omits spectral differences, volumetric attenuation, orchard shadow and indirect bounces. The brightest parts of the sky also contribute to the first column. All three settings keep the supplemental openings fixed.
 
 Make matching studies at 100 and 411 using both settings on the **same revision**. Compare the local shadow on the ridge, visibility of the branches, boundary of the snow around the pole, contrast on the dark crown and the edge of the white cheek. Inspect the 243 feeder, 683 feet and 1068 sensor before choosing a common setting. Reject a washed-out sky, a bright rim detached from the hood, lost acrylic detail, a new broad glare band or any loss of texture in the yellow and black feathers. Repeat with the actual environmental lettering when the clean plate works.
 
-Each exterior day study records `winter_sky` with the actual panorama, its rotation and strength, the diffuse level, world-space direction, colour, power and angular size of the sun. The saved scene must return the same values. The landing [exposure](TAKES.md) and [review edit](SCREENING.md) also compare the lighting across all five angles. These comparisons are pending Windows photography.
+Each exterior day study records `winter_sky` with the actual panorama, its rotation and strength, the diffuse level, world-space direction, colour, power and angular size of the sun. The saved scene must return the same values. The landing [exposure](TAKES.md) and [review edit](SCREENING.md) also compare the lighting across all five angles.
+
+## What the camera records in shade
+
+The [W04 pair](GARDEN-W04.md) keeps the left reservoir clear in either weather. At 100 the bright left bank reaches 238/247 for the median and 90th percentile under the break. The long shadows give the ground welcome depth but the sunlit bank competes with the feeder. At 411 the same sun picks out individual feather margins on the upper crown. The thin-cloud setting tests whether those shadows and bright tips survive a reduction in direct light. Compare all three at 100 on the same revision, then inspect the feeder, portrait, feet and capture. Check the right upright and cheek edges against the [bamboo studies](PRODUCT.md).
+
+Use the [two-process workflow](STAGE.md) on Windows. The following optional **develop.py** switches apply only to unlettered exterior daylight tests with all components.
+
+* `--compare-agx` prints **AgX.png** from the original linear Render Result with AgX still active and its extra contrast look disabled. This uses the same rays and denoising as the ordinary numbered print. The original look is restored in memory. Compare the black and yellow textures in the two photographs. Check snow, glass and the white cheek for a flat midtone range.
+* `--plain-barbs` reloads the same saved build for 411 or 1068 in a fresh process. It sets only the additional [directional feather response](PLUMAGE.md#light-along-the-dark-barbs) to zero. The normal contrast print is called **Plain.png** so it cannot become the phone photograph. Include `--compare-agx` on this run too for a four-way comparison.
+
+For example, after building the unlettered 1068 capture in a fresh directory, use the same maps and memory guard for both commands. Stop after any technical error. Inspect the first receipt and available memory before continuing.
+
+```powershell
+$dev = (Resolve-Path 'hidden_hours\v11\develop.py').Path
+$print = @('--background','--factory-startup','--disable-autoexec','--python-exit-code','1',
+           '--python',$dev,'--','--home',$homeFilm,'--maps','2048','--compare-agx',
+           '--input','Tests/Garden05/ViewBuild')
+& $blender @print --out Tests/Garden05/View2048
+if ($LASTEXITCODE) {throw 'Inspect the capture before comparing'}
+# After checking the original, in a separate Blender process
+& $blender @print --out Tests/Garden05/ViewPlain --plain-barbs
+if ($LASTEXITCODE) {throw 'Inspect the feather comparison'}
+```
+
+Keep the original project signature, lens, shutter, map limit and sky identical across both receipts. Compare the W04 breast, throat and upper crown windows. A brighter entire bird with no change in visible texture warrants another lighting or material pass. Retain the numbered 001068.png with its original receipt for the indoor display. The alternatives have no role in the delivery edit until a look has been selected and rebuilt in the source.
