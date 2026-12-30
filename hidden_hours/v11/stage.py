@@ -58,6 +58,10 @@ def arguments():
                         help="Use the held phone, set down, key and saved row camera sequence")
     parser.add_argument("--openings", type=float, default=1.,
                         help="Multiplier for the fixed outdoor branch and eave highlights")
+    parser.add_argument("--eave", choices=("current", "clear"),
+                        help="Measure the original soft return or move it clear of the cabinet")
+    parser.add_argument("--fir-spray", action="store_true",
+                        help="Include the lower silver fir branch opposite the clear panels")
     parser.add_argument("--camera", type=float, nargs=11,
                         help="Override with eye XYZ, aim XYZ, focus XYZ, mm and f-number")
     parser.add_argument("--opening-route", choices=("dawn",),
@@ -86,6 +90,12 @@ def arguments():
         parser.error("Check the drop in metres and the rail and tray return multipliers")
     if args.sun_bearing is not None and not -180. <= args.sun_bearing <= 180.:
         parser.error("Choose a sun bearing between -180 and 180 degrees")
+    if args.eave and (args.kind not in OUTDOOR or args.component != "all"
+                      or args.light != "day" or args.openings <= 0. or args.take):
+        parser.error("The eave measurement requires the complete day set and a live opening")
+    if args.fir_spray and (args.kind not in OUTDOOR or args.component != "all"
+                           or args.light != "day" or args.take):
+        parser.error("Use a complete outdoor daylight study for the reflected fir")
     if ((args.openings != 1. or args.low_fill != 1. or args.bounce_drop != cinema.BOUNCE_DROP
          or args.tray_return or args.weather != "cloud" or args.sun_bearing is not None)
             and (args.kind not in OUTDOOR or args.light != "day")):
@@ -277,6 +287,9 @@ def _outside(ctx, a):
     if a.component in ("all", "land"):
         from v11 import environment
         ctx.garden = environment.build(ctx)
+        if a.fir_spray:
+            from v11 import spray
+            spray.build(ctx.garden)
     if ctx.kind in WILDLIFE and a.component != "land":
         from v11 import anatomy
         actor = ctx
@@ -333,7 +346,7 @@ def populate(ctx, a):
         v = a.camera
         camera_override = cinema.fixed(v[:3], v[3:6], v[6:9], v[9], v[10])
     cinema.light(ctx, a.light, a.mist, a.bounce, a.openings, a.bounce_drop, a.low_fill,
-                 a.room_return, a.weather, a.room_window)
+                 a.room_return, a.weather, a.room_window, a.eave)
     if a.tray_return:
         cinema.tray_return(ctx, a.tray_return)
     if a.sun_bearing is not None:
@@ -449,6 +462,10 @@ def run():
     scene["Picture"] = ctx.frame
     scene["Component"] = args.component
     scene["MapV2"] = render.signature(mapping)
+    if args.fir_spray:
+        scene["Fir spray"] = "Lower silver fir"
+    if args.eave:
+        scene["Eave placement"] = args.eave
     if args.capture:
         scene["Capture SHA256"] = render.signature(args.capture)
     recipe = dict(kind=ctx.kind, component=args.component, light=args.light, frame=ctx.frame,
@@ -506,6 +523,8 @@ def run():
     if (scene.get("MapV2") != recipe["clock"] or scene.get("Picture") != args.frame
             or scene.get("Angle") != args.angle
             or scene.get("Opening route") != args.opening_route
+            or scene.get("Eave placement") != args.eave
+            or scene.get("Fir spray") != ("Lower silver fir" if args.fir_spray else None)
             or scene.get("Word motion") != recipe.get("word_motion")
             or validate(scene, args.frame) != maps or len(scene.objects) != recipe["objects"]):
         raise RuntimeError("The study changed across save and reopen")
@@ -514,6 +533,11 @@ def run():
         raise RuntimeError("Hand surface measurements changed across save and reopen")
     if "daylight" in recipe and args.component == "all" and ctx.kind in ("garden", "product"):
         recipe["window_reflections"] = cinema.reflected_openings(scene)
+    if args.eave:
+        recipe["eave"] = cinema.eave_in(scene, args.eave)
+    if args.fir_spray:
+        from v11 import spray
+        recipe["fir_spray"] = spray.inspect(scene)
     if ctx.kind == "feeding":
         from v11 import feeding
         recipe["feeding_survey"] = feeding.inspect(scene)
