@@ -1,6 +1,7 @@
 """An editable, instanced spray at every woody terminal of the bank conifers."""
 from array import array
 from collections import Counter
+from hashlib import sha256
 from math import sin, pi
 from random import Random
 
@@ -188,6 +189,20 @@ def build(g):
     g.ctx.scene["Fir bank"] = NODE
 
 
+def _positions(mesh, *, slots=None):
+    """Hash a local mesh once, independently of how often the scene instances it."""
+    digest = sha256()
+    values = array("f", [0.])*(3*len(mesh.vertices))
+    mesh.vertices.foreach_get("co", values)
+    digest.update(values)
+    if slots is not None:
+        digest.update(slots)
+        for field in (RAKE, SIZE):
+            mesh.attributes[field].data.foreach_get("vector", values)
+            digest.update(values)
+    return digest.digest()
+
+
 def inspect(scene):
     """Check the actual occurrence count of every shoot after reopening, without realizing."""
     if scene.get("Fir bank") != NODE or scene != bpy.context.scene:
@@ -196,8 +211,13 @@ def inspect(scene):
     if (len(sources) != len(SIZES)*VARIANTS or any(o.name in scene.objects for o in sources)
             or any(o.hide_render or not o.visible_camera or o["Needles"] <= 0 for o in sources)):
         raise ValueError("Check the collection of editable shoot originals")
-    expected, actual, counts = Counter(), Counter(), {}
-    crowns = _crowns()
+    graph = bpy.context.evaluated_depsgraph_get()
+    layout = sha256()
+    for source in sources:
+        layout.update(source.name.encode("utf-8"))
+        layout.update(_positions(source.data))
+    expected, actual, counts, forms = Counter(), Counter(), {}, {}
+    crowns = sorted(_crowns(), key=lambda o: o.name)
     for obj in crowns:
         modifier = obj.modifiers.get(NODE)
         if (not modifier or not modifier.show_render or not modifier.show_viewport
@@ -210,8 +230,12 @@ def inspect(scene):
             if min(slots) < 0 or max(slots) >= len(sources):
                 raise ValueError("Check the selected shoot variants")
             counts[obj.data] = Counter(sources[i].name for i in slots)
+            forms[obj.data] = _positions(obj.data, slots=slots)
         expected.update(counts[obj.data])
-    graph = bpy.context.evaluated_depsgraph_get()
+        matrix = obj.evaluated_get(graph).matrix_world
+        layout.update(obj.name.encode("utf-8"))
+        layout.update(forms[obj.data])
+        layout.update(array("f", (v for row in matrix for v in row)))
     for item in graph.object_instances:
         if item.is_instance and item.instance_object:
             name = item.instance_object.name
@@ -219,7 +243,8 @@ def inspect(scene):
                 actual[name] += 1
     if not expected or actual != expected:
         raise ValueError(f"Check bank instances, expected {dict(expected)}, got {dict(actual)}")
-    return dict(crowns=len(crowns), forms=len(counts), shoots=sum(actual.values()),
+    return dict(layout_sha256=layout.hexdigest(),
+                crowns=len(crowns), forms=len(counts), shoots=sum(actual.values()),
                 variants=dict(actual), unique_triangles=sum(len(obj.data.loops)-2*len(obj.data.polygons)
                                                            for obj in sources),
                 needles=sum(obj["Needles"]*actual[obj.name] for obj in sources))
