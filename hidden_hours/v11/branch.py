@@ -1,5 +1,6 @@
 """Editable sweeps in metres, shared by the launch willow and the garden."""
 from array import array
+from functools import partial
 from math import cos, exp, pi, sin, tau
 from random import Random
 
@@ -119,7 +120,7 @@ def smooth_path(controls, radii, steps):
     return points + [controls[-1]], widths + [radii[-1]]
 
 
-def _lip(snow, grains, start, run, width, depth, rng):
+def _lip(snow, grains, start, run, width, depth, rng, *, support=None):
     """A slumped D-section, with individual crystals seated on its upper rim."""
     axis = run.normalized()
     lateral = UP.cross(axis).normalized()
@@ -132,7 +133,17 @@ def _lip(snow, grains, start, run, width, depth, rng):
         t = i/n
         edge = .09+.91*sin(pi*t)**.33
         load = edge*(.85 + .15*cos(t*11+phase) + rng.uniform(-.07, .07))
-        centre = start + run*t + lateral*(width*.11*sin(t*8+phase))
+        if support is None:
+            centre = start + run*t
+        else:
+            # Keep the original chord for the sample count and random stream.
+            # The snow itself beds into the curved wood, thinning in the wind.
+            p, radius, axis = support(t)
+            lateral = UP.cross(axis).normalized()
+            above = axis.cross(lateral)
+            centre = p + above*(.87*radius)
+            load *= .77 + .16*cos(9*t+phase) + .07*sin(22*t+phase)
+        centre += lateral*(width*.11*sin(t*8+phase))
         row = len(snow.verts)
         for j in range(sides):
             a = tau*j/sides
@@ -168,7 +179,7 @@ def deposit(snow, start, end, width, depth, rng, grains=None):
                   sides=8, rings=3, rough=.14)
 
 
-def _shoot(wood, buds, seams, root, delta, radius, rng):
+def _shoot(wood, buds, seams, root, delta, radius, rng, *, split=False):
     """Young red stems with alternate nodes and overlapping bud scales."""
     bend = Vector((rng.uniform(-1, 1), rng.uniform(-1, 1), .6))*delta.length*.085
     path, widths = smooth_path([root, root+delta*.42+bend, root+delta*.72+bend, root+delta],
@@ -180,11 +191,64 @@ def _shoot(wood, buds, seams, root, delta, radius, rng):
         r = rng.uniform(.00068, .00120)
         foot = path[k] + side*widths[k]*.56
         lead = (axis + side*(.12 if k == 12 else .52)).normalized()
+        if split:
+            # A sliver of cambium follows the grain into the bud scale.
+            # Both ends tuck inside the shoot, only the torn lip catches light.
+            mid = path[k-1].lerp(path[k], .54)
+            edge = (side + axis.cross(side)*.13).normalized()
+            seams.tube([path[k-1] + side*widths[k-1]*.79,
+                        mid + edge*(.46*widths[k-1] + .54*widths[k]), foot],
+                       [.00004, .13*r, .00006], 6)
         seams.oval(foot, (r, .9*r, .76*r), lead, 9, 4)
         buds.oval(foot + lead*(r*1.45), (r, .87*r, 2.1*r), lead, 10, 5, tip=.42)
         wood.oval(foot + lead*(r*.69) + side*(.33*r),
                   (.84*r, .77*r, 1.26*r), lead, 9, 4, tip=.22)
     return path, widths
+
+
+def _tip_profile(arm, widths):
+    """Sample the fixed wood from the last straight knot to the spring hinge."""
+    # In Day the last two spans differ markedly in foreshortening.
+    # Lead out along -Y, ease through the lateral shoots, then turn into the
+    # hanging end. The knots themselves locate live shoots and must stay put.
+    directions = [Vector(v).normalized() for v in (
+        (0, -1, 0), (-.48, -1, -.42), (-.55, -1, -.30),
+        (-.43, -1, -.34), (-1.55, -1, -.55))]
+
+    def sample(i, t):
+        a, b = arm[i:i+2]
+        u = 1.-t
+        length = (b-a).length
+        left = directions[i-9]*length
+        right = directions[i-8]*length
+        blend = t*t*(3.-2*t)
+        p = a.lerp(b, blend) + (left*u-right*t)*(t*u)
+        tangent = (b-a)*(6*t*u) + left*(u*(1.-3*t)) + right*(t*(3*t-2.))
+        # Slow the taper at each bud attachment.
+        radius = widths[i]*(1.-blend) + widths[i+1]*blend
+        return p, radius, tangent.normalized()
+
+    return sample
+
+
+def _bud_fork(grip, buds, seams, snow, grains, profile, side):
+    """A low snow saddle at the first split and a short spur on the last one."""
+    rng = Random(6217)
+    path, radii = side
+    # The first side shoot runs towards the camera. Join its upper surface
+    # to the next arm before the two separate. Leave both outer tips bare.
+    a = path[1].lerp(path[2], .38) + UP*(.8*(radii[1]*.62 + radii[2]*.38))
+    p, radius, axis = profile(10, .23)
+    b = p + (UP-axis*axis.z).normalized()*(.81*radius)
+    deposit(snow, a, b, .0031, .0023, rng, grains)
+    # A shorter season of growth diverges above the returning spring.
+    root, _, _ = profile(12, .36)
+    _shoot(grip, buds, seams, root, Vector((-.006, -.023, .008)),
+           .00186, rng, split=True)
+    # Seat the moving root inside a fixed collar. The two cylinder caps
+    # otherwise meet at an angle and open a small wedge during recoil.
+    hinge, r, axis = profile(12, 1.)
+    grip.oval(hinge, (1.06*r, 1.08*r, 1.46*r), axis, 16, 6, tip=.055, rough=.022)
 
 
 def _lower_limb(p, start):
@@ -239,7 +303,13 @@ def build(g):
              (-.032, -.112, -.018), (-.043, -.16, -.026), (-.082, -.208, -.04)]
     arm = [origin + Vector(co) for co in local]
     widths = [.010, .0106, .0083, .0071] + [RAIL_RADIUS]*6 + [.0056, .0045, .0036, .0022]
-    seat, radii = smooth_path(arm, widths, 5)
+    seat, radii = smooth_path(arm[:10], widths[:10], 5)
+    profile = _tip_profile(arm, widths)
+    for i in range(9, 13):
+        for step in range(1, 11):
+            point, radius, _ = profile(i, step/10)
+            seat.append(point)
+            radii.append(radius)
     # Continue the fluted trunk through the old fork. The young branch
     # leaves a lower crotch, below the wing in the reverse 13 mm camera.
     crotch = fork + Vector((-.058, .08, -.36))
@@ -264,23 +334,33 @@ def build(g):
     # Keep bark pores and bud scars off the exact pad and claw surface.
     for i in (0, 1, 2, 3, 10, 11, 12):
         for _ in range(16):
-            j = i*5 + rng.randrange(5)
-            axis = (seat[j+1]-seat[j]).normalized()
+            j = rng.randrange(5)
+            t, a = rng.random(), rng.uniform(-1.3, 1.3)
+            if i >= 9:
+                p, radius, axis = profile(i, (j+t)/5)
+            else:
+                j += i*5
+                p = seat[j].lerp(seat[j+1], t)
+                radius = radii[j]*(1-t) + radii[j+1]*t
+                axis = (seat[j+1]-seat[j]).normalized()
             side = axis.cross(UP).normalized()
             normal = side.cross(axis)
-            t, a = rng.random(), rng.uniform(-1.3, 1.3)
-            radius = radii[j]*(1-t) + radii[j+1]*t
-            centre = seat[j].lerp(seat[j+1], t) + (normal*cos(a) + side*sin(a))*radius*.99
+            centre = p + (normal*cos(a) + side*sin(a))*radius*.99
             seams.oval(centre, (.00014, .00013, rng.uniform(.00025, .00074)), axis, 6, 2)
     # The upper side shoot turns out with the longer bend. Keep its tip
     # below the bill against the snow in the reverse view.
     for i, delta in ((1, (-.098, .024, .021)), (2, (-.077, -.044, .032)),
                      (3, (.048, .032, -.025)), (10, (-.062, -.022, -.014)),
                      (11, (.015, -.051, -.077)), (12, (-.072, .011, .016))):
-        _shoot(grip, buds, seams, arm[i], Vector(delta), rng.uniform(.0015, .0025), rng)
+        shoot = _shoot(grip, buds, seams, arm[i], Vector(delta),
+                       rng.uniform(.0015, .0025), rng, split=i >= 10)
+        if i == 10:
+            _bud_fork(grip, buds, seams, snow, grains, profile, shoot)
     for i in (0, 1, 2, 10, 11):
-        deposit(snow, arm[i]+UP*widths[i], arm[i+1]+UP*widths[i+1],
-                widths[i]*.93, widths[i]*.59, rng, grains)
+        start = arm[i]+UP*widths[i]
+        run = arm[i+1]+UP*widths[i+1]-start
+        _lip(snow, grains, start, run, widths[i]*.93, widths[i]*.59, rng,
+             support=partial(profile, i) if i >= 10 else None)
     # Bend the finished surfaces together past the +51 mm knot. This keeps
     # the 60 mm seat vertices, pore sampling and free-tip random stream exact.
     for batch in (grip, snow, grains, buds, seams):
