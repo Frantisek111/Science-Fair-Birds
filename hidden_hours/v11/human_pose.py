@@ -3,8 +3,10 @@ from dataclasses import dataclass
 from math import cos, sin, sqrt
 
 from mathutils import Euler, Matrix, Quaternion, Vector as V
+from mathutils.bvhtree import BVHTree
 
-from .human_rig import ease, evaluated, fit_web
+from . import interaction, saddle
+from .human_rig import ease, evaluated
 
 
 X, Y, Z = V((1, 0, 0)), V((0, 1, 0)), V((0, 0, 1))
@@ -66,7 +68,68 @@ class Pad:
         return self.free.lerp(self.loaded, amount)
 
 
-def calibrate(rig, held):
+@dataclass
+class Roll:
+    angle: float
+    slide: V
+    key: object
+
+
+def _roll(rig, pad):
+    """Find the smallest lift with the nail intact and the side patch still seated."""
+    # Rotation about the case normal leaves the original pressure plane and
+    # the set of points nearest it unchanged. Bound the desk side of the
+    # rigid tip with the loaded control hull and the finished nail plate.
+    tip = {}
+    for v in rig.body.data.vertices:
+        for g in v.groups:
+            if g.group == pad.group and g.weight > .32:
+                tip[v.index] = (pad.key.data[v.index].co.copy(), g.weight)
+    with evaluated(rig.nails[0]) as mesh:
+        plate = [v.co.copy() for v in mesh.vertices]
+        nail = BVHTree.FromPolygons(plate, [tuple(p.vertices) for p in mesh.polygons])
+    envelope = [p-pad.loaded for p in plate] + [p-pad.loaded for p, _ in tip.values()]
+    floor = -interaction.HALF_D - interaction.THUMB_LOCAL[2]
+
+    def clearance(angle):
+        up = (Quaternion(X, angle) @ pad.terminal).inverted() @ Z
+        return min(p.dot(up) for p in envelope)-floor
+
+    angle = max((.18, .22, .26, .30, .34, .38), key=clearance)
+    lift = max(0., .0012-clearance(angle))
+    flat = Quaternion(X, angle) @ pad.terminal
+    shift = flat.inverted() @ (-lift*Z)
+    key = rig.body.shape_key_add(name="Thumb pad roll", from_mix=False)
+    for i, (p, weight) in tip.items():
+        # Move the pulp down relative to the raised bone. The lower rim
+        # compresses against the table while the nail bed follows the bone.
+        local = flat @ (p-pad.loaded)
+        amount = ease(weight, .32, .91)*(1-ease(local.x, .0018, .012))
+        amount *= ease(local.z, floor+.0012-lift, -.0026)
+        amount *= ease(nail.find_nearest(p)[3], .0018, .006)
+        key.data[i].co = rig.body.data.vertices[i].co + amount*shift
+    key.value = 1.
+    try:
+        # Re-seat the smoothed rim. The armature receives the opposite
+        # offset even on a partial roll, so the pad stays on the guide.
+        with evaluated(rig.body) as mesh:
+            slide = _patch(mesh.vertices, pad.group, pad.direction) - pad.loaded
+    finally:
+        key.value = 0.
+    rig.body["Flat thumb roll in radians"] = angle
+    rig.body["Seated thumb shift in mm"] = [round(x*1000, 5) for x in slide]
+    return Roll(angle, slide, key)
+
+
+def _height(phone):
+    return phone.point((0., -interaction.HALF_H, -interaction.HALF_D))[2] - interaction.DESK_Z
+
+
+def _rock(state):
+    return ease(state.left.approach, .08, .96)*(1-ease(_height(state.phone), .011, .072))
+
+
+def calibrate(rig, ctx):
     """Measure the smoothed rest patches twice, before and after pressure."""
     fingers = [d for d in rig.digits if d.name in rig.contacts]
     with evaluated(rig.body) as mesh:
@@ -96,22 +159,38 @@ def calibrate(rig, held):
         for digit in fingers:
             pad = rig.pads[digit.name]
             pad.loaded = _patch(mesh.vertices, pad.group, pad.direction)
+    if rig.left:
+        rig.roll = _roll(rig, rig.pads["Thumb"])
     for digit in fingers:
         pad = rig.pads[digit.name]
         pad.key.value = 0.
         pad.free -= digit.joints[2]
         pad.loaded -= digit.joints[2]
     if rig.left:
-        # Fit once to the same fully loaded pose even for a single still.
-        # Restore the neutral hand before the baseline collision inspection.
-        _, root, rotations, pressure = _left(rig, held)
-        case = Euler(held.phone.rotation, 'XYZ').to_quaternion()
+        # Use the same two MapV2 pictures for every range, including stills.
+        cues = interaction.cues(ctx)
+        region = saddle.Saddle(rig)
         try:
-            _digits(rig, rotations)
-            for name, value in pressure.items():
-                rig.pads[name].key.value = value
-            rig.cup = fit_web(rig, case.inverted() @ root)
+            for frame, loaded in ((cues.tap, True), (cues.desk_start+25, False)):
+                state = interaction.sample(ctx, frame)
+                if state.left.support != float(loaded) or state.left.pinch != 1.:
+                    raise ValueError("Check the two hand calibration poses against MapV2")
+                _, root, rotations, pressure = _left(rig, state)
+                case = Euler(state.phone.rotation, 'XYZ').to_quaternion()
+                _digits(rig, rotations)
+                for name, value in pressure.items():
+                    rig.pads[name].key.value = value
+                rig.roll.key.value = _rock(state)
+                label = "First web cup" if loaded else "Flat pinch"
+                key = region.fit(label, case.inverted() @ root, loaded)
+                if loaded:
+                    rig.cup = key
+                    _, second, third = rotations["Middle"]
+                    rig.support_joint = second.inverted() @ third
+                else:
+                    rig.flat = key
         finally:
+            rig.roll.key.value = 0.
             for bone in rig.arm.pose.bones:
                 bone.rotation_quaternion = Quaternion()
             for pad in rig.pads.values():
@@ -169,7 +248,9 @@ def _right(rig, state):
             # Raise the saddle as the wrist comes lower over the deck.
             # Oppose the tucked fingers with a bent tip beside the handset.
             slack = release*(1-phone)
-            arc = ((-.66 - .10*phone + .043*slack, -.088 - .155*phone + .018*slack),
+            # Open the first joint on the return. The loaded key and phone
+            # arcs keep their original thumb position.
+            arc = ((-.66 - .10*phone - .031*slack, -.088 - .155*phone + .033*slack),
                    (-.44 - .22*phone, .133 + .107*phone - .039*slack),
                    (-.22 - .16*phone, .28 + .67*phone - .058*slack))
             rotations[d.name] = tuple(_turn(d, i, _ray(yaw, bend), V((-.90, .22, .45)))
@@ -269,7 +350,13 @@ def _left(rig, state):
             rotations[d.name] = _outer(d, support)
             continue
         pad = rig.pads[d.name]
-        tip = palm.inverted() @ pad.terminal
+        terminal = pad.terminal
+        patch = pad.offset(pressure[d.name])
+        if d.name == "Thumb":
+            roll = _rock(state)
+            terminal = Quaternion(X, roll*rig.roll.angle) @ terminal
+            patch += rig.roll.slide*roll
+        tip = palm.inverted() @ terminal
         if d.name == "Middle":
             # Follow the outside of the index while the case is flat. The
             # free finger cannot pull the planted thumb and index off target.
@@ -279,7 +366,7 @@ def _left(rig, state):
             if support <= .45:
                 continue
         target = root.inverted() @ (V(targets[d.name]) - wrist)
-        hinge = target - tip @ pad.offset(pressure[d.name])
+        hinge = target - tip @ patch
         constraints.append((d, hinge - d.joints[0], tip))
 
     # Each chain admits a range of wrist positions. Project the shared wrist
@@ -298,6 +385,14 @@ def _left(rig, state):
         if name == "Middle":
             turns = _blend(rotations[name], turns, ease(support, .45, .97))
         rotations[name] = turns
+    if 0. < support < 1.:
+        # Interpolate just the last hinge in its parent's frame. Two
+        # absolute turns previously compounded into a 29-degree local step.
+        first, second, third = rotations["Middle"]
+        straight = side[1].inverted() @ side[2]
+        fold = straight.slerp(rig.support_joint, ease(_height(state.phone), .021, .103))
+        fold = fold.slerp(second.inverted() @ third, ease(support, .84, 1.))
+        rotations["Middle"] = first, second, second @ fold
     wrist += root @ shift
     if reach < 1.:
         rotations = {k: _blend(relaxed[k], turns, reach) for k, turns in rotations.items()}
@@ -336,8 +431,12 @@ def pose(rig, state, frame):
     _rotate(rig.root, root, frame)
     _digits(rig, rotations, frame)
     if rig.left:
-        rig.cup.value = state.left.pinch*ease(state.left.support, .18, .98)
-        rig.cup.keyframe_insert(data_path="value", frame=frame)
+        grip = state.left
+        for key, amount in ((rig.roll.key, _rock(state)),
+                            (rig.flat, grip.pinch*(1-grip.support)),
+                            (rig.cup, grip.pinch*grip.support)):
+            key.value = amount
+            key.keyframe_insert(data_path="value", frame=frame)
 
     # Aim the forearm back to the operator. Keep the sleeve over the wrist
     # section when the palm tips toward the observer.
