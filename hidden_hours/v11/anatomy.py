@@ -53,10 +53,12 @@ def material(name, roughness, *, grain=0., bump=0., coat=0., grain_axes=None,
     nodes, links = mat.node_tree.nodes, mat.node_tree.links
     bsdf = next(n for n in nodes if n.type == 'BSDF_PRINCIPLED')
     bsdf.inputs["Roughness"].default_value = roughness
-    bsdf.inputs["Specular IOR Level"].default_value = .33
+    bsdf.inputs["Specular IOR Level"].default_value = .19 if coat else .33
     if coat:
+        # A single wet outer surface supplies the catchlight. Keep the
+        # broader reflection on the pigmented tissue beneath it subdued.
         bsdf.inputs["Coat Weight"].default_value = coat
-        bsdf.inputs["Coat Roughness"].default_value = .094
+        bsdf.inputs["Coat Roughness"].default_value = .104
         bsdf.inputs["Coat IOR"].default_value = 1.376
 
     def node(kind, x, y):
@@ -74,9 +76,10 @@ def material(name, roughness, *, grain=0., bump=0., coat=0., grain_axes=None,
         layer.attribute_name = "Keratin"
         channels = node("SeparateXYZ", -430, 680)
         links.new(layer.outputs["Vector"], channels.inputs["Vector"])
-        for channel, field in zip("XYZ", ("Roughness", "Subsurface Weight",
-                                          "Specular IOR Level")):
-            links.new(channels.outputs[channel], bsdf.inputs[field])
+        if not grain:
+            links.new(channels.outputs["X"], bsdf.inputs["Roughness"])
+        links.new(channels.outputs["Y"], bsdf.inputs["Subsurface Weight"])
+        links.new(channels.outputs["Z"], bsdf.inputs["Specular IOR Level"])
         bsdf.inputs["Subsurface Scale"].default_value = .00019
         bsdf.inputs["Subsurface Radius"].default_value = (1., .61, .38)
     if grain:
@@ -95,13 +98,27 @@ def material(name, roughness, *, grain=0., bump=0., coat=0., grain_axes=None,
         noise.inputs["Scale"].default_value = grain
         noise.inputs["Detail"].default_value = 2.
         noise.inputs["Roughness"].default_value = .56
+        if keratin:
+            # The same fine furrows break up the reflection on a scale or
+            # bill as the animal turns. Sample in rest space through flexion.
+            grain_gloss = node("Math", -455, 96)
+            grain_gloss.operation = 'MULTIPLY_ADD'
+            links.new(noise.outputs["Fac"], grain_gloss.inputs[0])
+            grain_gloss.inputs[1].default_value = -.184
+            grain_gloss.inputs[2].default_value = .092
+            rough = node("Math", -174, 520)
+            rough.operation = 'ADD'
+            rough.use_clamp = True
+            links.new(channels.outputs["X"], rough.inputs[0])
+            links.new(grain_gloss.outputs[0], rough.inputs[1])
+            links.new(rough.outputs[0], bsdf.inputs["Roughness"])
         mix = node("MixRGB", -420, 360)
         mix.blend_type = 'MULTIPLY'
         mix.inputs[0].default_value = .29
         links.new(color, mix.inputs[1])
         links.new(noise.outputs["Fac"], mix.inputs[2])
         color = mix.outputs[0]
-        relief = node("Bump", -380, -100)
+        relief = node("Bump", -295, -180)
         relief.inputs["Distance"].default_value = bump
         relief.inputs["Strength"].default_value = .28
         links.new(noise.outputs["Fac"], relief.inputs["Height"])
@@ -203,10 +220,13 @@ def _point(x, section, angle):
     # Soft thigh covers on either side of the keel. The ocular recess
     # follows the narrowing forehead, with a much slighter brow above.
     thigh = exp(-((x+5.25)/7.84)**2-((abs(y)-8.22)/4.51)**2)*ease(-.21, -.79, c)
+    # Let the breast round into the keel between the two thigh covers.
+    # Keep the centreline and maximum flank radius used by the mantle.
+    thigh *= 1.-.61*ease(0., 6.6, abs(y))*exp(-((x-1.)/7.)**2)
     z -= 3.66*thigh
     socket = exp(-((x-25.)/2.5)**2-((z-16.)/2.44)**2)
     brow = exp(-((x-24.65)/3.2)**2-((z-18.7)/1.13)**2)
-    y += s*(.91*socket-.23*brow)
+    y += s*(.75*socket-.34*brow)
     return Vector((x*.001, y*.001, z*.001))
 
 
@@ -225,11 +245,18 @@ def _pigment(point, cheek):
     flank = flank.lerp(_VENT, max(ease(-10., -25., x), .94*thigh))
     back = _MANTLE.lerp(_RUMP, max(ease(-15., -29., x), .31*ease(8., 15., u)))
     coat = flank.lerp(back, ease(-1.5, 3., z+jitter+.13*max(0., -x)))
-    # Broad male stripe between the legs, continuous with the black bib.
-    width = 3.15 + 1.9*exp(-((x+8.)/9.)**2) + 8.65*ease(4., 17., x)
-    tie = ease(.46, -.46, u-width)*ease(1., -3., z)*ease(-26., -18., x)
+    # Widen between the legs. Follow the height of the breast up to the
+    # throat, keeping two yellow fields visible to the feeder's short lens.
+    width = 3.04 + 1.96*exp(-((x+8.)/8.1)**2) + 1.31*ease(4., 17., x)
+    width += 7.72*ease(-9.45, .2, z)*ease(8.7, 16.3, x)
+    width += .14*sin(.91*x-.37*z)+.09*sin(1.7*z+.3*y)
+    stripe = ease(.5, -.5, u-width)
+    tie = stripe*ease(1., -3., z)*ease(-26., -18., x)
     coat = coat.lerp(_BIB, tie)
     hood = ease(-.65, .65, x+.32*z-12.5+jitter)
+    # The hood otherwise repaints the whole upper breast black below the
+    # cheeks even when the underlying stripe has already narrowed.
+    hood *= max(stripe, ease(-2.2, -.55, z+.51*jitter))
     # Subdued slate at the throat and over the brow, separate from the
     # highlights contributed by the directional groom and the sky.
     throat = exp(-((z-3.)/5.5)**2-((x-18.)/7.)**2)

@@ -9,16 +9,21 @@ from .motion import BILL, EYES, MOUTH, NECK, TIP, ease
 
 
 _PUPIL, _IRIS, _LIMBUS = rgb("040608"), rgb("251f1e"), rgb("101118")
-_MARGIN, _LID = rgb("4a4741"), rgb("181d24")
+_MARGIN, _LID = rgb("48423e"), rgb("151b22")
+_APEX = .00190
 _SAG = .001025
 
 
 def _rim(c, s, side, w=0.):
     """Same aperture on cornea and lids. The outer fold sinks under the cap."""
-    x = (1.005+.285*w)*c
-    height = .906 if s >= 0. else .837
-    height += .009*sin(6.5*c+.37*side)-.017*c
-    return x, .036*x+(height+.32*w)*s
+    # Keep a generous round centre. The roof flattens near the bill and
+    # the lower margin lifts a little into the forward corner.
+    height = .872 if s >= 0. else .822
+    height += .014*sin(6.5*c+.37*side)-.067*c-.092*c*c
+    fold = 1.+.083*sin(8.*c+.38*side)+.049*sin(19.*c+side)
+    outer = ease(.63, 1., w)
+    x = (1.005+(.164*w+.121*outer)*fold)*c
+    return x, .036*x+(height+(.18*w+.14*outer)*fold)*s
 
 
 def _eye(bird, target, side, label, glass, skin):
@@ -27,7 +32,9 @@ def _eye(bird, target, side, label, glass, skin):
     up = right.cross(normal)*side
 
     def at(x, z, offset=0.):
-        depth = .00227 - _SAG*(x*x+z*z) + offset
+        # Seat both surfaces together. Keep the curvature which picks up
+        # the small opening in the sky in the 411 daylight portrait.
+        depth = _APEX - _SAG*(x*x+z*z) + offset
         return right*(.00218*x) + up*(.00204*z) + normal*depth
 
     # The catchlight is a real reflection. The annulus inside the cornea
@@ -42,12 +49,12 @@ def _eye(bird, target, side, label, glass, skin):
             u, v = _rim(c, s, side)
             # Keep the pupil round. Only the peripheral tissue follows the
             # almond opening. Roll the edge down behind the moving margin.
-            f = ease(.63, 1., r)
+            f = ease(.51, 1., r)
             x, z = r*(c+f*(u-c)), r*(s+f*(v-s))
             radius = hypot(x, z)
             streak = .93+.095*sin(41*a+2*r)+.11*sin(23*a+side)+.064*sin(57*a-r)
-            ink = _PUPIL.lerp(_IRIS*streak, ease(.719, .766, radius))
-            ink = ink.lerp(_LIMBUS, ease(.79, .978, radius))
+            ink = _PUPIL.lerp(_IRIS*streak, ease(.678, .761, radius))
+            ink = ink.lerp(_LIMBUS, ease(.797, .985, radius))
             row.append((at(x, z, -.00052*ease(1.01, 1.08, r)), ink))
         rows.append(row)
     globe.strip(rows, reverse=side < 0)
@@ -66,16 +73,16 @@ def _eye(bird, target, side, label, glass, skin):
                 x, z = _rim(c, s, side, w)
                 edge_x, edge_z = _rim(c, s, side)
                 join = .036*edge_x+(.165-.014*sign)*sin(a)
-                shut = z+(join-edge_z)*(1.-w)**1.25
+                shut = z+(join-edge_z)*(1.-w)**2
                 # The seam lifts over the dome as the lower lid rises.
                 scale = .5+.5*cos(68*a+2.7*sin(7.*a+side)+2.25*w)
                 broken = (.48+.23*sin(9*a+sign)+.16*cos(17*a+side)+.13*scale)
-                ridge = exp(-((w-.105)/.106)**2)
-                # The moving fold still overlaps the globe two thirds of
-                # the way out during a blink. Bury only its stationary lip.
-                offset = .000039+.000044*broken*ridge-.00084*ease(.69, 1., w)
-                ink = _LID.lerp(_MARGIN, (.24+.68*broken)*ridge)
-                ink *= .92+.11*scale+.073*sin(11*a-4*w)
+                ridge = exp(-((w-.061)/(.045+.049*broken))**2)
+                # The inner margin travels furthest. Keep the outer fold
+                # proud of the cornea until the closing arc has died away.
+                offset = .000031+.000022*broken*ridge-.00084*ease(.75, 1., w)
+                ink = _LID.lerp(_MARGIN, (.093+.65*broken*broken)*ridge)
+                ink *= .9+.18*scale+.092*sin(11*a-4*w)
                 point = at(x, z, offset)
                 row.append((point, ink))
                 closed.append(at(x, shut, offset))
@@ -124,16 +131,20 @@ def _horn_point(x, a, upper, section):
         hood = .038+.061*ease(.59, .77, v)
         dent = .26*exp(-1.3*r2)-hood*exp(-((r2-1.13)/.48)**2)
         ink = ink.lerp(_NARIS, ease(1.37, .34, r2))
-    wear = .36+.063*cos(.85*x+u)+.051*sin(3.2*x-.7*u)
-    edge = exp(-((v-.115-.021*strand)/.092)**2)*ease(9.9, 7.55, x)
+    wear = .227+.086*cos(.85*x+u)+.063*sin(3.2*x-.7*u)
+    edge = exp(-((v-.103-.034*strand)/.061)**2)*ease(9.9, 7.55, x)
     ink = ink.lerp(_CUT, wear*edge*(1. if upper else .52))
     ink = ink.lerp(_GAPE, ease(.05, -.13, v))
     lip = .031*(1.-ease(8.65, 10., x))
     z = seam + sign*(lip+h*rise+(relief-dent)*v)
     p = Vector((x*.001, u*(width+relief-dent)*.001, z*.001))
     basal = ease(3.83, .91, x)
-    rough = .529+.064*strand*exposed+.061*basal-.073*edge-.055*ease(7., 9.91, x)
-    return p, ink, (rough, .031+.053*basal, .256+.053*edge)
+    # Keep a worn cutting edge and a drier upper face. The narrow flutes
+    # remain aligned to the bill under head motion and independent gape.
+    dry = exposed*ease(.09, .78, v)
+    rough = .578+.071*strand*exposed+.048*basal-.076*edge-.054*ease(7., 9.91, x)
+    rough += .042*dry+.025*sin(5.*a+.82*x)
+    return p, ink, (rough, .031+.053*basal, .197+.063*edge-.036*dry)
 
 
 def _mandible(bird, upper, horn):
@@ -193,10 +204,10 @@ def _bristles(bird):
 
 class Face:
     def __init__(self, ctx, bird):
-        glass = material("Iris | Reflected sky", .29, coat=.86)
-        skin = material("Lids | Bare margin", .57, grain=8600., bump=.000012)
-        horn = material("Bill | Dark keratin", .529, grain=7610., bump=.000029,
-                        grain_axes=(.091, 1.24, 1.), keratin=True)
+        glass = material("Iris | Reflected sky", .36, coat=.76)
+        skin = material("Lids | Bare margin", .66, grain=8640., bump=.000015)
+        horn = material("Bill | Dark keratin", .578, grain=7170., bump=.000024,
+                        grain_axes=(.137, 1.33, 1.), keratin=True)
         bird.eye_targets = tuple(bird.empty(label+" | Eye", bird.head, eye-NECK)
                                  for label, eye in zip(("Near", "Far"), EYES))
         self.lids = [_eye(bird, obj, s, label, glass, skin)

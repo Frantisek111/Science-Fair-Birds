@@ -11,9 +11,9 @@ from .motion import ease
 
 _PIVOT = Vector((0., 0., .00132))
 _TARSUS = .0184
-_BLUE, _SCALE, _FOLD = rgb("525e6b"), rgb("9ba9b6"), rgb("353239")
-_SOLE, _DUST = rgb("96806e"), rgb("705b4a")
-_HORN, _EDGE, _QUICK = rgb("393837"), rgb("7c7b74"), rgb("85736c")
+_BLUE, _SCALE, _FOLD = rgb("495664"), rgb("909fae"), rgb("413e44")
+_SOLE, _DUST = rgb("987c6d"), rgb("765d4a")
+_HORN, _EDGE, _QUICK = rgb("353437"), rgb("838077"), rgb("927b71")
 _STEPS = 4
 _PAD = (
     # Height, anterior and lateral radii, centre X in mm.
@@ -28,14 +28,14 @@ _PAD = (
 )
 
 
-# From proximal crease to distal lip. Position, height in mm, overhang as a
-# fraction of the interval and local pigment. Turn the lip back under itself
-# on the exposed surface only. The plantar rows always advance monotonically.
+# Position, rise in mm, forward displacement as a fraction of the interval,
+# and pigment. The same row positions keep every unroll key and talon index.
+# A shallow rolled edge avoids the deep undercut shadow on every W03 scale.
 _LIP = (
-    (0., -.024, 0., .04), (.044, -.008, 0., .15), (.136, .016, 0., .43),
-    (.42, .036, 0., .54), (.73, .055, 0., .63), (.873, .075, .023, .76),
-    (.933, .079, .044, .96), (.958, .051, .012, .69),
-    (.98, -.004, -.028, .17), (1., -.024, 0., .04),
+    (0., -.006, 0., .28), (.044, -.002, 0., .37), (.136, .005, 0., .56),
+    (.42, .012, .002, .63), (.73, .021, .005, .73), (.873, .031, .010, .84),
+    (.933, .033, .012, .91), (.958, .022, .008, .69),
+    (.98, .003, .001, .36), (1., -.006, 0., .28),
 )
 
 
@@ -52,22 +52,22 @@ def _plates(stations, step):
 
 
 def _cells(mm, a, phase):
-    """Staggered small scales, continuous across the angular seam."""
-    v = 2.89*mm+.16*sin(3.*a+.83*mm+phase)+.083*cos(7.*a-.91*mm)
-    u = 13.*a/tau+.5*round(v)+.19*sin(2.*a+1.6*mm+phase)
-    x, y = abs(u-round(u)), abs(v-round(v))
-    d = max(x, y)+.34*min(x, y)
-    return 1.-ease(.21, .56, d)
+    """Interleaved oval reticula. Blend over a row boundary without a step."""
+    v = 2.67*mm+.224*sin(3.*a+.83*mm+phase)+.124*cos(7.*a-.91*mm)
+    u = 13.*a/tau+.26*sin(2.*a+1.6*mm+phase)+.12*cos(5.*a-.92*mm)
+    x, y = abs(u-round(u)), abs(v-2.*round(.5*v))
+    radius = min(3.63*x*x+2.54*y*y, 3.63*(.5-x)**2+2.54*(1.-y)**2)
+    return 1.-ease(.065, 1.09, radius)
 
 
 def _skin(plate, tone, cell, soft, stain, mottling):
     """Warm, compliant skin beneath a colder, weathered shield."""
-    colour = _BLUE.lerp(_SCALE, .21+.57*plate*tone+.15*cell)
-    colour = colour.lerp(_SOLE, .77*soft).lerp(_DUST, .47*stain)
-    crease = plate*(1.-ease(.03, .48, tone))+(1.-plate)*.45*(1.-cell)
-    colour = colour.lerp(_FOLD, .76*crease)*mottling
+    colour = _BLUE.lerp(_SCALE, .18+.42*plate*tone+.19*cell)
+    colour = colour.lerp(_SOLE, (.51+.34*cell)*soft).lerp(_DUST, .43*stain)
+    crease = plate*(1.-ease(.26, .59, tone))+(1.-plate)*.62*(1.-cell)
+    colour = colour.lerp(_FOLD, (.32+.19*soft)*crease)*mottling
     hard = plate*tone
-    finish = (.62-.19*hard+.061*crease, .087+.127*soft-.059*hard, .29+.11*hard)
+    finish = (.65-.136*hard+.053*crease, .091+.134*soft-.063*hard, .228+.093*hard)
     return colour, finish
 
 
@@ -84,26 +84,37 @@ def _shank(bird, parent, side, label, mat):
         shaft = ease(2.11, 4.38, z)*ease(19.72, 17.76, z)
         joint = ease(1.34, 2.12, z)*ease(5.35, 3.06, z)
         heel = ease(.026, .43, z)*ease(2.32, 1.17, z)
+        # A slim bow under the tendon, fading to zero at both joint centres.
+        bow = sin(pi*ease(2.1, 18.4, z))
+        offset -= bow*(.146+.086*side)
+        width *= 1.-.048*bow
         row = []
         for j in range(56):
             a = tau*j/56.
             x, y = cos(a), sin(a)
-            plate = ease(-.37, .42, x+.12*sin(2.4*z+side*y))*ease(1.39, 2.1, z)
-            plate += (1.-plate)*joint*(.63+.16*y)
-            skew = (.29*side*y+.093*sin(3.*a-.51*z))*(shaft+.31*joint)
-            cell = _cells(z-.66*max(0., z-4.1), a, side)
+            roll = .18*sin(1.91*z+side*y)+.115*side*y
+            plate = ease(-.18, .51, x+roll)*ease(1.47, 2.53, z)
+            plate += (1.-plate)*joint*(.22+.16*y)
+            skew = (.33*side*y+.148*sin(3.*a-.51*z)+.115*cos(2.*a+side))*(shaft+.32*joint)
+            cell = _cells(z-.66*max(0., z-4.1)+.094*sin(2.*a+side), a, side)
             tendon = exp(-((x+.84+.038*sin(.7*z))/.132)**2)
             trough = ease(-.91, -.998, x)
-            # The heel is low and broad with two soft lobes below the tendon.
-            valley = heel*exp(-((x+.17)/.32)**2)
-            relief = lip*plate+.057*shaft*tendon-.066*valley
-            relief += .047*(cell-.46)*(1.-plate)*ease(.035, .21, z)*(1.-.6*shaft)
-            relief += heel*(.051*sin(3.*a+side*.4)+.036*cos(5.*a-.41))
+            # The ventral cushion runs into three toe roots at the front
+            # and a single off-centre one at the back. Keep the sole fixed.
+            valley = heel*exp(-((x+.17+.085*side*y)/.32)**2)
+            webs = heel*ease(.24, .81, x)*exp(-((abs(y)-.34)/.125)**2)
+            lobe = heel*ease(-.42, -.85, x)*exp(-((y-.14*side)/.44)**2)
+            wear = .73+.17*sin(2.*a+1.47*z)+.11*sin(5.*a-.37*z+side)
+            relief = lip*plate*wear+.067*shaft*tendon-.089*valley
+            relief += .061*(cell-.46)*(1.-plate)*ease(.035, .21, z)*(1.-.67*shaft)
+            relief += heel*(.071*sin(3.*a+side*.4)+.04*cos(5.*a-.41))+.119*lobe-.105*webs
             stain = exp(-((z-6.1-side*1.3)/1.13)**2-((y-.7*side)/.32)**2)
             stain += .6*exp(-((z-13.25+side*.63)/.72)**2-((x-.51)/.32)**2)
-            mottling = 1.+.093*sin(3.*a+2.7*z)+.12*sin(2.61*index+side)*plate
-            pigment, surface = _skin(plate, tone, cell, ease(2.12, .12, z), stain, mottling)
-            pigment = pigment.lerp(_FOLD, .4*shaft*trough+.31*valley)
+            mottling = 1.+.078*sin(3.*a+2.7*z)+.073*sin(2.61*index+side)*plate
+            mottling += heel*(.21*(cell-.5)+.086*sin(3.*a+side+3.1*z))
+            soft = ease(2.12, .12, z+.19*sin(3.*a+side)*heel)
+            pigment, surface = _skin(plate, .61+(tone-.61)*wear, cell, soft, stain, mottling)
+            pigment = pigment.lerp(_FOLD, .37*shaft*trough+.28*valley+.32*webs)
             pigment = pigment.lerp(_SCALE, .52*shaft*tendon)
             p = .001*Vector((offset+x*(width+relief), y*(depth+relief),
                              z+skew+advance*plate))
@@ -122,15 +133,17 @@ def _shank(bird, parent, side, label, mat):
 def _cuff(bird, parent, label, mat):
     """Overlap the hock and disappear under the feathered thigh."""
     shell, rows = Shell(), []
-    low, high = rgb("938f82"), rgb("d3cbaa")
+    low, high = rgb("716f69"), rgb("d3cbaa")
     for i in range(23):
         t, row = i/22., []
         for j in range(44):
             a = tau*j/44.
             plume = sin(17.*a+3.*t)+.44*sin(11.*a-5.3*t)
-            r = (.00112+.00242*ease(0., .73, t))*(1.+.046*plume)
-            z = .012*t+.00015*plume*(1.-t)
-            ink = low.lerp(high, ease(0., .4, t))*(.944+.054*plume)
+            # Start inside the hinge and rise sooner over the rear tendon.
+            fan = ease(.059*cos(a), .73+.076*sin(a), t)
+            r = (.00081+.00273*fan)*(1.+.056*plume)
+            z = .012*t+.00022*plume*(1.-t)
+            ink = low.lerp(high, ease(.016, .39, t))*(.944+.054*plume)
             row.append((Vector((r*cos(a), .92*r*sin(a), z)), ink))
         rows.append(row)
     shell.strip(rows, caps=True)
@@ -141,17 +154,21 @@ def _fringe(bird, pivot, label, side, mat):
     """Short loose down at the feather line, in the unscaled tarsal frame."""
     rng, shell = Random(55642+side), Shell()
     shadow, straw, cream = rgb("716b5c"), rgb("b5ae8a"), rgb("dfdcc9")
-    for i in range(64):
-        a = tau*(i+rng.random())/64.
+    for i in range(48):
+        a = tau*(i+rng.random())/48.
         n = Vector((cos(a), sin(a), 0.))
         along = Vector((-sin(a), cos(a), 0.))
         rear = .5*(1.-n.x)
-        # Bury the fan roots inside the fully weighted end of the shank.
-        root = n*rng.uniform(.00073, .00091)+Vector((-.00008, 0., _TARSUS-.00025))
-        reach = rng.uniform(.00127, .00289)+rear*.00066
-        outward = rng.uniform(.00021, .00087)
-        twist = rng.uniform(-.00031, .00031)+.00044*n.y
-        colour = straw.lerp(cream, rng.uniform(.33, .93))
+        # Leave a bare leading edge. Loose strands sweep backwards over
+        # the moving hinge instead of forming a ring around the leg.
+        if rng.random() > .24+.71*rear:
+            continue
+        height = _TARSUS-rng.uniform(.00017, .00138)
+        root = n*rng.uniform(.00068, .00081)+Vector((-.00008, 0., height))
+        reach = rng.uniform(.00084, .00196)+rear*.00071
+        outward = rng.uniform(.00029, .00089)
+        twist = rng.uniform(-.00029, .00029)+.00077*n.y
+        colour = straw.lerp(cream, rng.uniform(.24, .82))
         for strand in range(5):
             lean = twist+.00012*(strand-2)+rng.uniform(-.00008, .00008)
             length = reach*rng.uniform(.91, 1.11)
@@ -168,6 +185,49 @@ def _fringe(bird, pivot, label, side, mat):
                              for b in (0., tau/3., 2.*tau/3.)])
             shell.strip(rows)
     return bird.mesh(label+" | Hock fringe", shell, mat, pivot)
+
+
+def _thigh(bird, side, label, mat):
+    """Body-rooted down crosses the tarsus even when the hock tucks inside."""
+    rng, shell = Random(29107+side), Shell()
+    skin, stride = bird.skin.data.vertices, bird.sides
+    # This patch stays behind the neck hook. Use the actual rest rings
+    # and their colours so it follows the belly through the entire tuck.
+    roots = [v.index for v in skin if -.0117 < v.co.x < -.0016
+             and .0066 < side*v.co.y < .01154 and v.co.z < -.0091]
+    rng.shuffle(roots)
+    if not roots:
+        raise ValueError("Check the feather tract over the tarsus")
+    for i in roots[:126]:
+        j = i-stride*rng.randint(4, 9)+side*rng.choice((-1, 0, 0, 1, 1, 2))
+        p, q = skin[i], skin[j]
+        tangent = (skin[i+1].co-skin[i-1].co).normalized()
+        root_normal, tip_normal = p.normal.copy(), q.normal.copy()
+        start = p.co-.00012*root_normal
+        ink = bird.colors[i].lerp(bird.colors[j], .46)*rng.uniform(.8, 1.04)
+        # Loose pale tips overlap the leg. The shorter neighbours vanish
+        # among the surrounding breast feathers, breaking up the silhouette.
+        reach = rng.uniform(.00052, .00146)
+        curl = rng.uniform(-.00024, .00024)
+        for strand in range(rng.randint(4, 7)):
+            spread = rng.uniform(-.00029, .00029)
+            lift = reach*rng.uniform(.79, 1.22)
+            tip = q.co+tip_normal*lift+spread*tangent
+            tip.z -= lift*.36
+            width = rng.uniform(.000021, .000053) if strand else .000127
+            tone = ink*rng.uniform(.89, 1.13)
+            rows = []
+            for step in range(5):
+                t = step*.25
+                normal = root_normal.lerp(tip_normal, t).normalized()
+                centre = start.lerp(tip, t)+tangent*(curl*sin(pi*t)+spread*.19*(1.-t))
+                centre += normal*(.00026*sin(pi*t)-.00012*sin(tau*t))
+                radius = width*(1.008-t)**.72
+                rows.append([(centre-tangent*radius, tone*.88),
+                             (centre+normal*(.42*radius), tone*1.065),
+                             (centre+tangent*radius, tone)])
+            shell.strip(rows, loop=False, reverse=True)
+    return bird.mesh(label+" | Thigh down", shell, mat, bird.body)
 
 
 # Digit I opposes II–IV. Signed lateral positions are relative to the outside
@@ -193,16 +253,19 @@ _FOLDS = ((.181, .818), (.169, .478, .823), (.158, .353, .595, .854),
 
 def _nail(t, a, dorsal, lateral, phase):
     """Crescent in the same polar coordinates as the toe, in millimetres."""
-    ridge = .5+.5*sin(7.*a+.65*sin(4.*a+phase)+1.4*t)
+    fibre = a+.16*sin(a+phase)*t+.06*sin(2.*a+phase-1.6*t)
+    ridge = .5+.32*sin(7.*fibre+phase)+.18*cos(12.*fibre-.93*t)
     r = .504*(1.-t)**.85+.013
     gap = .026+.092*(1.-t)+.21*sin(pi*t)
-    gap += r*(1.+dorsal)*(.97+.05*ridge)
+    keel = ease(.41, .98, dorsal)*ease(1., .35, t)
+    gap += r*(1.+dorsal)*(.962+.042*ridge+.057*keel)
     # A deep dorsal keel and a narrower ventral edge, worn along the sides.
-    half = lateral*r*(.716+.102*dorsal+.045*ridge)
-    quick = ease(.55, 0., t)*ease(.88, -.8, dorsal)
-    wear = .13+.24*ridge+.27*abs(lateral)-.27*ease(.62, 1., t)
-    ink = _HORN.lerp(_EDGE, max(0., wear)).lerp(_QUICK, .71*quick)
-    return gap, half, ink, (.343+.083*ridge, .025+.153*quick, .402-.04*quick)
+    half = lateral*r*(.728+.132*dorsal+.051*ridge-.049*keel)
+    quick = ease(.64+.12*lateral, .01, t)*ease(.96, -.56, dorsal)
+    wear = .047+.223*ridge+.28*abs(lateral)-.19*ease(.51, .93, t)
+    ink = _HORN.lerp(_EDGE, max(0., wear)).lerp(_QUICK, .68*quick)
+    ink *= .92+.12*sin(15.*fibre+.8*t)+.18*ridge
+    return gap, half, ink, (.428+.11*ridge-.06*keel, .035+.139*quick, .333-.05*quick)
 
 
 def _digit_rows(side, number):
@@ -219,19 +282,28 @@ def _digit_rows(side, number):
         outward += .153*sin(pi*u)*sin(2.82*u+side+number)
         joint = min(_FOLDS[number], key=lambda v: abs(v-u))
         radius = .554+.18*ease(0., .139, u)-.204*u+.075*exp(-((u-.905)/.068)**2)
+        radius *= 1.-(.032, .086, .011, .073)[number]*ease(.09, .41, u)
+        # A long central course and narrower side digits. Bias the apex
+        # over each joint and trail the corners back into smaller scales.
+        bow = sin(pi*u)
+        tilt = .025*sin(7.5*u+phase)
+        arc = 6.6*curve
+        along = nail+(u-1.)*(sweep-.067)/claw
         for j in range(_SIDES):
             a = tau*j/_SIDES
             dorsal, lateral = sin(a), cos(a)
-            plate = ease(-.14, .55, dorsal+.102*sin(19.*u+phase))*ease(.043, .172, u)
-            skew = (.018*lateral*sin(8.7*u+phase)+.013*dorsal)*sin(pi*u)
-            theta = curve+(sweep-.067)*plate*(advance+skew)
+            roll = .18*sin(13.*u+phase)*lateral+.083*sin(3.*a+21.*u)
+            plate = ease(.031, .63, dorsal+roll)*ease(.034, .183, u)*ease(1.03, .892, u)
+            edge = .71+.19*sin(2.16*arc+phase+2.*a)+.15*cos(1.32*arc-3.*a)
+            skew = lateral*tilt+.031*(.44-lateral*lateral)+.007*sin(3.*a+8.*u+phase)
+            theta = curve+(sweep-.067)*(plate*advance+skew*bow*ease(-.12, .65, dorsal))
             d = u-joint+.009*lateral*side
             crease = exp(-(d/.014)**2)+.48*exp(-((d-.029)/.009)**2)
             knuckle = exp(-((d+.016)/.056)**2)
             soft = ease(.38, -.86, dorsal)
-            cell = _cells(6.6*curve, a, phase)
-            relief = lip*plate+(1.-plate)*(.056*(cell-.46)-.072*crease)
-            r = radius+.098*knuckle
+            cell = _cells(arc, a, phase)
+            relief = lip*plate*edge+(1.-.86*plate)*(.043*(cell-.46)-.052*crease)
+            r = radius+.076*knuckle+.021*bow*sin(2.23*arc+phase)
             half = lateral*(r*(.94+.08*soft)+relief)
             # Compress the under-surface into lobes. Keep the low vertices
             # on the old 4 µm envelope and carve each fold away from it.
@@ -239,20 +311,24 @@ def _digit_rows(side, number):
             gap += r*(1.+dorsal)*(1.-.52*ease(-.34, -1., dorsal))
             gap += relief*max(0., dorsal)+.018*(1.-cell)*soft*ease(-1., -.73, dorsal)
             stain = exp(-((u-stain_at)/.105)**2-((lateral+.4*side)/.69)**2)
-            mottling = (.97+.09*sin(3.*a+19.*u+phase)+.10*sin(index*3.71+phase)*plate
-                        -.21*crease*(1.-plate))
-            ink, finish = _skin(plate, tone, cell, soft, stain, mottling)
+            mottling = (.95+.092*sin(3.*a+19.*u+phase)+.068*sin(index*3.71+phase)*plate
+                        +.055*cos(7.*a-3.1*arc)-.16*crease*(1.-plate))
+            ink, finish = _skin(plate, .61+(tone-.61)*edge, cell, soft, stain, mottling)
 
-            # Let the horn grow out under an oblique last scale. Crossfade
-            # the full section and optical properties before the old seam.
-            bed = nail+(u-1.)*(sweep-.067)/claw-.058*dorsal-.037*lateral*side
-            mix = ease(-.224, .104, bed)
-            if mix:
+            # The nail bed sweeps further down one wall than the other.
+            # Let colour show through the thin sheath before the section
+            # changes shape. The last scale and claw share one smooth mesh.
+            bed = along-.098*dorsal-.099*lateral*side+.044*sin(3.*a+phase)
+            mix = ease(-.207, .159, bed)
+            horn = ease(-.403, .216, bed+.041*sin(5.*a+phase))
+            if mix or horn:
                 depth, width, colour, sheen = _nail(nail, a, dorsal, lateral, phase)
                 gap += (depth-gap)*mix
                 half += (width-half)*mix
-                ink = ink.lerp(colour, mix)
-                finish = tuple(b+(e-b)*mix for b, e in zip(finish, sheen))
+                rim = plate*exp(-((bed+.12)/.093)**2)
+                gap += .018*rim
+                ink = ink.lerp(colour, horn).lerp(_QUICK, .23*rim)
+                finish = tuple(b+(e-b)*horn for b, e in zip(finish, sheen))
             # Only the excess 63 µm of gathered skin can relax as the toe
             # straightens. The low envelope, horn and planted pad stay fixed.
             relax = .000042*crease*soft*(1.-mix)
@@ -298,7 +374,7 @@ def _aim(v):
 
 class Legs:
     def __init__(self, bird):
-        skin = material("Scutes to talons | Blue grey", .56, grain=10840., bump=.000031,
+        skin = material("Scutes to talons | Blue grey", .56, grain=8260., bump=.000024,
                         keratin=True)
         cuff = material("Thigh | Down at hock", .79, grain=5410., bump=.000048)
         bird.feet = tuple(bird.empty(label+" | Load") for label in ("Near", "Far"))
@@ -307,6 +383,7 @@ class Legs:
             pad, pivot = _shank(bird, parent, side, label, skin)
             cover = _cuff(bird, parent, label, cuff)
             _fringe(bird, pivot, label, side, cuff)
+            _thigh(bird, side, label, cuff)
             digits = [_digit(bird, parent, side, j, label, skin) for j in range(4)]
             bird.contact_surfaces.append((pad, *(obj for obj, _ in digits)))
             self.controls.append((parent, side, pivot, cover, [keys for _, keys in digits]))
