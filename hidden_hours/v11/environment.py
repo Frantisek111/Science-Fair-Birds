@@ -151,15 +151,40 @@ def mottled(name, dark, light, scale, roughness=.73, relief=.00024):
     return s.mat
 
 
-def _willow(lib):
-    s = Surface("Willow  •  Mature bark, one metre", (.11, .073, .045), .72)
-    uv = s.node("TexCoord", -1050, 280).outputs["UV"]
+def _willow(lib, *, woodland=False):
+    name = "Grove  •  Willow and pale lichens" if woodland else "Willow  •  Mature bark, one metre"
+    s = Surface(name, (.11, .073, .045), .72)
+    coord = s.node("TexCoord", -1370, 280)
+    uv = coord.outputs["UV"]
     diffuse = lib.image("bark_willow", ("diff", "albedo"), 4096,
                         colour=True, extensions=(".jpg", ".jpeg", ".png"))
     rough = lib.image("bark_willow", ("rough",), 4096)
     normal = lib.image("bark_willow", ("nor_gl", "normalgl"), 4096)
     height = lib.image("bark_willow", ("disp", "height"), 4096, extensions=(".exr", ".png"))
-    s.put(s.inputs["Base Color"], s.texture(diffuse, uv, -700, 600))
+    colour = s.texture(diffuse, uv, -700, 600)
+    if woodland:
+        # The metre UV unwrap follows each branch. Damp streaks run along
+        # it, while patches of lichen continue around the cylindrical seam.
+        along = s.node("VectorMath", -1110, 1180)
+        along.operation = 'MULTIPLY'
+        s.put(along.inputs[0], uv)
+        along.inputs[1].default_value = (1., .23, 1.)
+        ridges = s.noise(along.outputs[0], 24., 3., -825, 1330)
+        dark = s.mix(ridges, (.45, .39, .31, 1.), (1., .96, .91, 1.), -502, 1250)
+        colour = s.mix(.74, colour, dark, -254, 665, 'MULTIPLY')
+        xyz = coord.outputs["Object"]
+        bloom = s.noise(xyz, 3.65, 5., -1080, 875)
+        patch = s.node("MapRange", -445, 955, "Lichens on older wood")
+        patch.interpolation_type = 'SMOOTHSTEP'
+        s.put(patch.inputs["Value"], bloom)
+        for label, value in (("From Min", .38), ("From Max", .67),
+                             ("To Min", .036), ("To Max", .59)):
+            patch.inputs[label].default_value = value
+        age = s.node("ObjectInfo", -720, 1550).outputs["Random"]
+        ash = s.mix(age, (.126, .12, .085, 1.), (.284, .306, .253, 1.), -232, 1480)
+        scurf = s.mix(ridges, (.044, .034, .018, 1.), ash, -12, 1180)
+        colour = s.mix(patch.outputs["Result"], colour, scurf, 232, 768, 'SCREEN')
+    s.put(s.inputs["Base Color"], colour)
     s.put(s.inputs["Roughness"], s.texture(rough, uv, -700, 270))
     pores = s.normal(s.texture(normal, uv, -700, -60), .68, -350, -60)
     fissures = s.texture(height, uv, -700, -390)
@@ -201,6 +226,7 @@ def build(ctx):
     g.scar = mottled("Leaf scars", (.10, .067, .036), (.32, .238, .134), 224)
     terrain.build(g)
     g.shed = branch.build(g)
+    g.tree_bark = _willow(g.lib, woodland=True)
     forest.build(g)
     weather.flakes(g)
     _inventory(root)
