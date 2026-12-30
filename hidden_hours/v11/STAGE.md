@@ -79,6 +79,22 @@ if ($LASTEXITCODE) {throw 'Inspect the release'}
 
 For a 100 mm profile of the loaded pad, repeat the 1214 command with `--camera -0.580 -0.157 0.217 -0.1845 -0.0975 0.198 -0.1845 -0.0975 0.198 100 18`. For Enter at 1382 use `--camera -0.215 0.010 0.052 0.1564 0.050 0.0113 0.1564 0.050 0.0113 100 18`. Give each its own output folder. Inspect nail clearance, flesh compression and the neighbouring fingers.
 
+## Second outdoor comparison
+
+The [garden and cabinet tests](GARDEN-W01.md) showed an exposed horizon and insufficient detail in the windows at 243. Daylight now includes a low elliptical return below the front of the feeder, aimed toward its openings, and a finite layer of scattering air. The separately authored garden determines the actual silhouettes behind the product. The sky-only test still gives the calibrated HDRI alone. All measurements below are proposed study settings. Verify the effect in the resulting PNG.
+
+| Picture | First comparison |
+|---|---|
+| 100 | Move at the feeder's height with the 35 mm. Inspect branches crossing the left quarter, gaps in the skyline and rooted plants from near to far. Check both the distant glades and the nearest buds. |
+| 243 | Look from the positive Y side with the 64 mm. Keep the cabinet, lens, rail, snow and sky in the same position while comparing `--bounce 0` and `--bounce 1`. Measure window values with the roof and bamboo as references. |
+| 411 | Inspect the [new shoulder and orbital margins](PLUMAGE.md) at 148 mm under neutral and real winter light. The closer framing gives the crown room. Compare the original whole-bird view with the new profile override. |
+| 574 | At 108 mm, inspect both raised wings from slightly above. The lateral offset separates their leading edges in projection. Scrub the flight study either way and check intermediate spread. |
+| 682 to 689 | Use the 100 mm with `--component grip --light neutral` for alignment. Compare with `--component all --light day`. The macro eases to 183 mm from the target and lowers its optical axis. Keep the claw tips inside the frame and watch both [deposits](IMPACT.md). |
+
+Use the same scene revision, width, samples and exposure to change one control at a time. `--mist 0` removes the homogeneous air volume. The trial density of 0.014 per metre keeps short paths clear and separates more distant silhouettes. The volume boundary has no surface material. Compare branch contrast, noise in the dark cheek, white balance, VRAM and render times. Retain the lighter setup if the difference is negligible or the volume creates a veil over the near subject.
+
+Whenever the study contains a dressed bird and installed feeder, even in the isolated grip mode, the builder adds a narrow layer of rail frost with two release cues. The receipt includes the minimum reserved dry half-width. [The independent motion check](MOTION-W01.md) measured attachment on a bare cylinder. The rendered close-ups must also establish that frost, the real dowel, hocks and moving toes are clear of each other.
+
 ## Acceptance on the actual device
 
 Use `--frame` to check the neighbouring pose. The project keeps one handle on either side of the chosen picture. Keep the initial shutter at zero for still texture and contact checks. Compare physical motion with a short exposure such as `--shutter 0.18`. Camera f-numbers are on the real metre scale. The full gate is 3840 × 1608. Measure true costs before setting a presentation sample count. Use `--build-only` for a save and reload check without the still.

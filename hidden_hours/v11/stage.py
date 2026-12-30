@@ -30,6 +30,8 @@ def arguments():
                         help="Show both hands at rest with an explicit diagnostic camera")
     parser.add_argument("--capture", type=Path, help="New V11 clean camera PNG for the desk")
     parser.add_argument("--light", choices=("day", "sky", "neutral", "rake"), default="day")
+    parser.add_argument("--mist", type=float, default=.014, help="Outdoor day scattering per metre")
+    parser.add_argument("--bounce", type=float, default=1., help="Outdoor day snow return multiplier")
     parser.add_argument("--camera", type=float, nargs=11,
                         help="Override with eye XYZ, aim XYZ, focus XYZ, mm and f-number")
     parser.add_argument("--exposure", type=float, default=-.36, help="AgX EV compensation")
@@ -47,6 +49,8 @@ def arguments():
         parser.error("Choose positive samples and a long edge from 320 to 3840 in steps of 320")
     if not (0 <= args.shutter <= 1 and 0 < args.threshold <= .25 and -8 <= args.exposure <= 8):
         parser.error("Check the shutter, noise threshold and exposure")
+    if not (0. <= args.mist <= .08 and 0. <= args.bounce <= 4.):
+        parser.error("Check the winter mist density and snow return strength")
     if args.camera and (not all(map(isfinite, args.camera)) or min(args.camera[-2:]) < .1):
         parser.error("Check the physical camera values")
     if args.frame is None:
@@ -156,6 +160,9 @@ def populate(ctx, a):
             if a.component != "body":
                 from v11 import feathers
                 ctx.plumage = feathers.build(ctx)
+            if ctx.product is not None:
+                from v11 import impact
+                ctx.frost = impact.build(ctx)
     elif a.component == "hands":
         from v11 import hand
         ctx.hands = hand.build(ctx, neutral=True) if a.open_palms else hand.build(ctx)
@@ -169,7 +176,7 @@ def populate(ctx, a):
     if a.camera:
         v = a.camera
         camera_override = cinema.fixed(v[:3], v[3:6], v[6:9], v[9], v[10])
-    cinema.light(ctx, a.light)
+    cinema.light(ctx, a.light, a.mist, a.bounce)
     ctx.camera = cinema.camera(ctx, camera_override, a.sharp)
     ctx.scene.frame_set(ctx.frame)
     bpy.context.view_layer.update()
@@ -233,9 +240,14 @@ def run():
                   code={p.name: render.signature(p) for p in
                         [*sorted(HERE.glob("*.py")), HERE.parent/"render.py",
                          HERE.parent/"edit.py"]})
+    if args.kind in OUTDOOR and args.light == "day":
+        recipe["mist_per_m"], recipe["bounce_scale"] = args.mist, args.bounce
+    if args.camera:
+        recipe["camera_override"] = args.camera
+    if hasattr(ctx, "frost"):
+        recipe["dry_half_width_m"] = ctx.frost.collection["dry_half_width_m"]
     if args.component == "hands":
         recipe["open_palms"] = args.open_palms
-        recipe["camera_override"] = args.camera
         if not args.open_palms:
             recipe["hand_surfaces"] = {str(f): ctx.hands.checks[f] for f in ctx.frames}
     print("Constructed", ctx.kind, recipe["objects"], "objects in",
