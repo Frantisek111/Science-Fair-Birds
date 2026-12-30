@@ -1,0 +1,302 @@
+"""Editable OLED surfaces for the V11 props. Use the clean local sensor image."""
+from math import cos, sin, pi
+from os import environ
+from pathlib import Path
+
+import bpy
+
+from . import interaction, logbook
+
+
+_PALETTE = {
+    "off": "030407", "base": "101316", "group": "1B2024", "rule": "384047",
+    "muted": "B0BEC6", "ink": "F0F4F3", "active": "72E7BD", "selection": "163831",
+}
+_MM = .001
+
+
+def _linear(h):
+    x = int(h, 16)/255
+    return x/12.92 if x <= .04045 else ((x+.055)/1.055)**2.4
+
+
+def _face(bold):
+    path = Path(environ.get("WINDIR", "C:/Windows"))/"Fonts"/(
+        "seguisb.ttf" if bold else "segoeui.ttf")
+    if not path.is_file() or bpy.data.use_autopack:
+        raise RuntimeError("Display fonts must remain external on the PC")
+    face = bpy.data.fonts.load(str(path), check_existing=True)
+    if face.packed_file:
+        raise ValueError("Keep the installed Windows font external")
+    return face
+
+
+def _box(w, h, r):
+    a, b = w/2, h/2
+    if r < 0 or r > min(a, b) or min(a, b) <= 0:
+        raise ValueError("Invalid screen or ink bounds")
+    if not r:
+        return [(-a, -b), (a, -b), (a, b), (-a, b)]
+    rim = []
+    for i, (x, y) in enumerate(((a-r, b-r), (r-a, b-r), (r-a, r-b), (a-r, r-b))):
+        for j in range(13):
+            t = (i+j/12)*pi/2
+            rim.append((x+r*cos(t), y+r*sin(t)))
+    return rim
+
+
+def _reveal(ctx, obj, intervals):
+    # Keep both the image and the native viewport seekable after re-opening.
+    if intervals == [(ctx.first, ctx.last+1)]:
+        return
+    changes = {ctx.first: True}
+    for lo, hi in intervals:
+        changes[lo] = False
+        if hi <= ctx.last:
+            changes[hi] = True
+    for frame, hidden in sorted(changes.items()):
+        obj.hide_render = obj.hide_viewport = hidden
+        for key in ("hide_render", "hide_viewport"):
+            obj.keyframe_insert(data_path=key, frame=frame)
+
+
+class _Glass:
+    def __init__(self, ctx, mount, label, size, brightness):
+        self.ctx, self.mount, self.label = ctx, mount, label
+        self.width, self.height = (d/_MM for d in size)
+        self.brightness = brightness
+        self.inks, self.objects, self.spans = {}, {}, {}
+        self.measures = []
+        self.carets = {}
+        self.interval = None
+        self.photo = None
+
+    def _material(self, key):
+        if key in self.inks:
+            return self.inks[key]
+        m = bpy.data.materials.new(self.label + " | " + key)
+        m.use_nodes = True
+        t = m.node_tree
+        t.nodes.clear()
+        light = t.nodes.new("ShaderNodeEmission")
+        light.inputs["Strength"].default_value = self.brightness
+        out = t.nodes.new("ShaderNodeOutputMaterial")
+        out.location.x = 280
+        t.links.new(light.outputs[0], out.inputs["Surface"])
+        if key == "camera":
+            tex = t.nodes.new("ShaderNodeTexImage")
+            tex.location.x = -340
+            tex.image = self.photo
+            tex.extension = 'EXTEND'
+            t.links.new(tex.outputs["Color"], light.inputs["Color"])
+        else:
+            code = _PALETTE[key]
+            rgba = tuple(_linear(code[i:i+2]) for i in (0, 2, 4))+(1.,)
+            light.inputs["Color"].default_value = m.diffuse_color = rgba
+        self.inks[key] = m
+        return m
+
+    def _remember(self, key):
+        runs = self.spans.setdefault(key, [])
+        lo, hi = self.interval
+        if runs and runs[-1][1] == lo:
+            runs[-1] = (runs[-1][0], hi)
+        elif not runs or runs[-1] != self.interval:
+            runs.append(self.interval)
+        return key in self.objects
+
+    def _new(self, key, data, x, y, level, colour):
+        if not 0 <= level <= 6:
+            raise ValueError("Artwork beyond the gap under the device glass")
+        obj = bpy.data.objects.new(self.label+" | "+key[0], data)
+        self.mount.users_collection[0].objects.link(obj)
+        obj.parent = self.mount
+        obj.location = (x*_MM, y*_MM, (-.77+.04*level)*_MM)
+        obj.visible_diffuse = obj.visible_volume_scatter = obj.visible_shadow = False
+        obj.data.materials.append(self._material(colour))
+        self.objects[key] = obj
+        return obj
+
+    def box(self, name, x, y, w, h, level, colour, radius=0.):
+        key = (name, x, y, w, h, level, colour, radius)
+        if self._remember(key):
+            return
+        if abs(x)+w/2 > self.width/2+.0001 or abs(y)+h/2 > self.height/2+.0001:
+            raise ValueError("Drawing outside the display in "+name)
+        pts = _box(w, h, radius)
+        data = bpy.data.meshes.new(name)
+        data.from_pydata([(u*_MM, v*_MM, 0.) for u, v in pts], [],
+                         [tuple(range(len(pts)))])
+        data.update()
+        if colour == "camera":
+            uv = data.uv_layers.new(name="Capture")
+            # Full height for the thumbnail, full width and height in the viewer.
+            aspect = self.photo.size[0]/self.photo.size[1]
+            scale = min(1., (w/h)/aspect)
+            for loop in data.loops:
+                u, v = pts[loop.vertex_index]
+                uv.data[loop.index].uv = (.5+scale*u/w, .5+v/h)
+        self._new(key, data, x, y, level, colour)
+
+    def label_at(self, name, value, x, y, w, h, colour="ink", bold=False,
+                 align="LEFT", level=4):
+        if not value:
+            return
+        key = (name, value, x, y, w, h, colour, bold, align, level)
+        if self._remember(key):
+            return self.objects[key]
+        curve = bpy.data.curves.new(name, "FONT")
+        curve.body, curve.font, curve.size = value, _face(bold), 1.
+        curve.align_x, curve.align_y = align, 'CENTER'
+        curve.resolution_u = 8
+        obj = self._new(key, curve, x, y, level, colour)
+        self.measures.append((obj, w, h, bold, align))
+        return obj
+
+    def caret(self, text):
+        x, y = text.location.x/_MM, text.location.y/_MM
+        name = "Caret | " + text.name
+        self.box(name, x, y, .43, 7.2, 6, "active")
+        self.carets[text] = self.objects[(name, x, y, .43, 7.2, 6, "active", 0.)]
+
+    def finish(self):
+        bpy.context.view_layer.update()
+        graph = bpy.context.evaluated_depsgraph_get()
+        bounds, groups = [], {}
+        for obj, w, h, bold, align in self.measures:
+            xs, ys, _ = zip(*obj.evaluated_get(graph).bound_box)
+            dx, dy = max(xs)-min(xs), max(ys)-min(ys)
+            if min(dx, dy) <= 0:
+                raise ValueError("Unmeasurable display text at "+obj.name)
+            group = (h, bold)
+            size = _MM*min(w/dx, h/dy)
+            groups[group] = min(size, groups.get(group, size))
+            anchor = {"LEFT": min(xs), "RIGHT": max(xs), "CENTER": (min(xs)+max(xs))/2}
+            bounds.append((obj, group, anchor[align], (min(ys)+max(ys))/2, dx, dy))
+        for obj, group, x, y, dx, dy in bounds:
+            size = groups[group]
+            obj.data.size = size
+            obj.delta_location = (-size*x, -size*y, 0.)
+            obj["ink_mm"] = [dx*size/_MM, dy*size/_MM]
+            if obj in self.carets:
+                # The input is left aligned. Keep the insertion point next
+                # to its true outline through every partial word.
+                self.carets[obj].location.x = obj.location.x+dx*size+1.15*_MM
+        for key, obj in self.objects.items():
+            _reveal(self.ctx, obj, self.spans[key])
+
+
+def _phone(p, state, tab):
+    p.box("OLED", 0., 0., p.width, p.height, 0,
+          "off" if state == "asleep" else "base", interaction.DISPLAY_RADIUS/_MM)
+    if state == "asleep":
+        return
+    row = tab["rows"][tab["focus"]["later" if state == "reminder" else "first"]]
+    say = p.label_at
+    if state == "photo":
+        say("Back", "‹", -27.8, 59, 5, 5.2, "active", True)
+        say("Event source", "Birdfy", 0, 59, 29, 4.5, bold=True, align="CENTER")
+        say("Section", "Moments", -28.2, 42, 55, 6, bold=True)
+        say("Day", row["date"], -28.2, 32, 25, 3.8, "muted")
+        say("Event time", row["time"], 28.2, 32, 25, 3.8, "muted", align="RIGHT")
+        w = 62.
+        p.box("Detection", 0., 10., w, w*p.photo.size[1]/p.photo.size[0],
+              2, "camera", 1.65)
+        say("Species", row["species"], -28.2, -15., 55, 5.4, bold=True)
+        say("Station", "Garden feeder", -28.2, -25., 55, 3.5, "muted")
+        p.box("Divider", 0., -35., 56.4, .24, 2, "rule")
+        say("Activity", "Bird detected", -28.2, -42., 54, 3.6)
+    else:
+        say("Phone time", row["time"], 0., 53., 49, 13., bold=True, align="CENTER")
+        x, y = (v/_MM for v in interaction.ALERT_CENTER[:2])
+        w, h = (v/_MM for v in interaction.ALERT_SIZE)
+        p.box("Notice", x, y, w, h, 1, "group", 4.6)
+        say("App", "Birdfy", -26., 31., 27., 4.3, "active", True)
+        say("Arrival", "now", 26., 31., 20., 3., "muted", align="RIGHT")
+        if state == "alert":
+            p.box("Thumbnail", -15.75, 12., 22., 22., 2, "camera", 2.)
+            left, space = -1.6, 30.
+        else:
+            left, space = -26., 52.
+        say("Alert title", "Bird detected", left, 17.4, space, 4., bold=True)
+        say("Device", "Garden feeder", left, 10.1, space, 3.3, "muted")
+        say("Date", row["date"], left, 4., space, 2.95, "muted")
+    say("Disclosure", "Demonstration data", 0., -57., 56., 3.45, "muted", align="CENTER")
+    p.box("Home", 0., -68., 22., .98, 1, "ink", .48)
+
+
+def _laptop(p, edit, tab):
+    say = p.label_at
+    p.box("Matrix", 0., 0., p.width, p.height, 0, "base", 3.)
+    say("Workbook", "Garden visits", -139, 78., 146., 9., bold=True)
+    say("Disclosure", "Demonstration data", 139., 78., 124., 7.3, "active", True, "RIGHT")
+    columns = (-134., -80., -19., 41., 140.)
+    fields = ("ID", "Date", "Time", "Species")
+    p.box("Headers", 3., 57., 274., 16., 1, "group")
+    for x, name in zip(columns, fields):
+        say("Field", name, x+5., 57., 46., 6., "muted", True)
+    pitch = 15.
+    first, last = edit.number-6, edit.number
+    y0, y1 = 41.5, 41.5-6*pitch
+    # The current row stays above the bottom of the window, leaving a blank
+    # line for the next field and a sheet name below the grid.
+    for i in range(9):
+        p.box("Row rule", 3., 49.-pitch*i, 274., .28, 2, "rule")
+    for x in columns:
+        p.box("Column rule", x, -11., .28, 120., 2, "rule")
+    for n in range(first, last+1):
+        row = tab["rows"][n]
+        y = y0 - pitch*(n-first)
+        current = n == last and (edit.column >= 0 or n >= tab["focus"]["first"])
+        if current:
+            p.box("Edited record", 3., y, 273.8, 14.76, 1, "selection")
+            p.box("Active row", -135.6, y, 1.65, 14.76, 3, "active")
+        cells = (row["id"], row["date"], row["time"], row["species"])
+        if n == last:
+            cells = (row["id"], edit.date, edit.time, edit.species)
+        for j, (x, value) in enumerate(zip(columns, cells)):
+            colour = "active" if (current and j == 0) else ("muted" if j == 0 else "ink")
+            label = say(fields[j]+" | "+row["id"], value, x+5, y, columns[j+1]-x-10.,
+                        6.4, colour, current, level=5)
+            if n == last and j == edit.column:
+                if label is not None:
+                    p.caret(label)
+                else:
+                    p.box("Insertion", x+5., y, .43, 7.2, 6, "active")
+    if edit.column >= 0:
+        l, r = columns[edit.column:edit.column+2]
+        p.box("Selection border", (l+r)/2, y1, r-l, pitch, 3, "active")
+        p.box("Editing", (l+r)/2, y1, r-l-1.6, pitch-1.6, 4, "base")
+    if edit.stored and edit.number >= tab["focus"]["first"]:
+        # Small navigator on the next empty ID cell.
+        p.box("Next record", -107., y1-pitch, 54., pitch, 3, "active")
+        p.box("Cell", -107., y1-pitch, 52.4, pitch-1.6, 4, "base")
+        p.box("Handle", -80., y1-pitch*1.5, 2., 2., 5, "active")
+    p.box("Tab underline", -118., -90., 42., .8, 1, "active")
+    say("Tab", "Visits", -118., -82., 42., 5.3, "ink", True, "CENTER")
+    say("Adjacent sheet", "By hour", -84., -82., 64., 5.3, "muted")
+    count = edit.number + int(edit.stored)
+    say("Sheet size", str(count)+" visits", 139., -82., 76., 5.3, "muted", align="RIGHT")
+
+
+def build(ctx, phone, screen):
+    if ctx.capture is None or ctx.capture.name != "001068.png" or not ctx.capture.is_file():
+        raise ValueError("The V11 screens require the original clean sensor capture")
+    tab = logbook.example()
+    handset = _Glass(ctx, phone, "Phone", interaction.DISPLAY_SIZE, 2.8)
+    notebook = _Glass(ctx, screen, "Notebook", interaction.SCREEN_SIZE, 2.)
+    for start, end, (state, row) in logbook.moments(ctx):
+        handset.interval = notebook.interval = (start, end)
+        if state in ("photo", "alert") and handset.photo is None:
+            image = bpy.data.images.load(str(ctx.capture), check_existing=True)
+            if (image.size[0] < 320 or image.size[1] < 1
+                    or abs(image.size[0]/image.size[1]-3840/1608) > .02):
+                raise ValueError("Check the original film gate on the screen image")
+            handset.photo = image
+        _phone(handset, state, tab)
+        _laptop(notebook, row, tab)
+    handset.finish()
+    notebook.finish()
+    ctx.scene.frame_set(ctx.frame)
+    ctx.scene["Visits"] = "Demonstration data"
+    return handset, notebook
