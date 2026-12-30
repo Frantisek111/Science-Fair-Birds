@@ -17,7 +17,7 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(HERE.parent))
-from v11 import anatomy, bamboo, check_bird as native, cinema, feathers, feet, impact, product
+from v11 import anatomy, bamboo, check_bird as native, cinema, feathers, feet, impact, product, wing
 from v11.contract import CAPTURE, CONTACT, LAUNCH, NATIVE, RAIL_TOP, SECOND_CONTACT, Study
 
 
@@ -30,16 +30,26 @@ GROUPS = {
     "capture": (CAPTURE,),
 }
 
+# A separate choice keeps the original windows intact. Never key the long
+# interval between the sitting portrait, launch, recovery and feeder view.
+WING_TAIL = {"portrait": (411,), "launch": (480,), "landing": (701, 710, 719),
+             "capture": (CAPTURE,)}
+
 
 def _arguments():
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("--only", required=True, choices=GROUPS)
     parser.add_argument("--frames", type=int, nargs="+")
+    parser.add_argument("--wing-tail", action="store_true",
+                        help="Measure the long wing feathers against the moving tail")
     args = _options(parser)
-    frames = sorted(set(args.frames or GROUPS[args.only]))
-    if not set(frames).issubset(GROUPS[args.only]):
+    schedule = WING_TAIL if args.wing_tail else GROUPS
+    if args.only not in schedule:
+        parser.error("Use portrait, launch, landing or capture with --wing-tail")
+    frames = sorted(set(args.frames or schedule[args.only]))
+    if not set(frames).issubset(schedule[args.only]):
         parser.error("Select pictures from the chosen group only")
-    return (*_paths(parser, args), args.only, frames)
+    return (*_paths(parser, args), args.only, frames, args.wing_tail)
 
 
 def _options(parser):
@@ -243,21 +253,23 @@ class Surface:
         return self.names[i], int(triangle-self.starts[i])
 
 
+def _plane(one, other):
+    """Unnormalised signed heights, with a 0.0001 mm transverse tolerance."""
+    v = one[:, 0]
+    normal = np.cross(one[:, 1]-v, one[:, 2]-v)
+    heights = np.einsum("ijk,ik->ij", other-v[:, None, :], normal)
+    eps = .0001*np.linalg.norm(normal, axis=1)
+    return heights, (heights.min(axis=1) < -eps) & (heights.max(axis=1) > eps)
+
+
 def _intersections(a, b, claw=None):
     """Separate near-tangent pairs from transverse evidence on both planes."""
-    def straddles(one, other):
-        v = one[:, 0]
-        normal = np.cross(one[:, 1]-v, one[:, 2]-v)
-        heights = np.einsum("ijk,ik->ij", other-v[:, None, :], normal)
-        eps = .0001*np.linalg.norm(normal, axis=1)
-        return (heights.min(axis=1) < -eps) & (heights.max(axis=1) > eps)
-
     pairs = a.tree.overlap(b.tree)
     if not pairs:
         return []
     left, right = np.asarray(pairs).T
     p, q = a.points[a.faces[left]], b.points[b.faces[right]]
-    cross = straddles(p, q) & straddles(q, p)
+    cross = _plane(p, q)[1] & _plane(q, p)[1]
     hits = {}
     for (i, j), transverse in zip(pairs, cross):
         target, local = b.identify(j)
@@ -367,6 +379,195 @@ def _pickup(graph, roster, frame, flags):
     return report
 
 
+def _box_gaps(part, low, high):
+    delta = np.maximum(0., np.maximum(low-part.high, part.low-high))
+    return np.linalg.norm(delta, axis=1)
+
+
+class VaneSurface(Surface):
+    """Same evaluated vertices and loop triangles, in thorax millimetres."""
+    def __init__(self, source, inverse):
+        self.names, self.starts = source.names, source.starts
+        self.mesh, self.faces = source.mesh, source.faces
+        self.points = source.points @ inverse[:3, :3].T + 1000*inverse[:3, 3]
+        self.low, self.high = self.points.min(axis=0), self.points.max(axis=0)
+        obj = bpy.context.scene.objects[self.names[0]]
+        # Only the station label comes from the rest mesh. As in gate.py,
+        # shape keys preserve vertex indices across both moving surfaces.
+        data = obj.data.attributes["Barb field"]
+        keys = obj.data.shape_keys
+        if (obj.modifiers or data.domain != 'POINT' or len(data.data) != len(self.points)
+                or not obj.animation_data or not keys or not keys.animation_data
+                or "Load at tip" not in keys.key_blocks
+                or (" | Rectrix " not in obj.name and "Flank camber" not in keys.key_blocks)):
+            raise ValueError(f"Check the moving vane topology of {obj.name}")
+        field = np.empty(3*len(self.points), dtype=np.float32)
+        data.data.foreach_get("vector", field)
+        station, width, _ = field.reshape(-1, 3).T
+        length = obj["Vane length mm"]
+        self.tip = length - station.astype(np.float64)/11.7
+        if (not np.isfinite(field).all() or not np.isfinite(self.points).all()
+                or not 0. < length < 100. or abs(self.tip.min()) > .0001
+                or abs(self.tip.max()-length) > .0001):
+            raise ValueError(f"Check shaft stations on {obj.name}")
+        self.tip = self.tip.clip(0., length)
+        # vane.form spans two shaft stations. Stem faces have u=0, loose
+        # strips each have one station, and the final web column has |u|>=.96.
+        u = width[self.faces]/1.8
+        self.region = np.full(len(self.faces), "web", dtype="U5")
+        self.region[u.min(axis=1) >= .96] = "rim"
+        self.region[np.ptp(station[self.faces], axis=1) == 0.] = "barb"
+        self.region[u.max(axis=1) == 0.] = "shaft"
+        if set(self.region) != {"web", "rim", "shaft", "barb"}:
+            raise ValueError(f"Revisit the long feather components on {obj.name}")
+
+
+def _sections(xyz, heights, tip):
+    """Cut each straddling triangle on the other plane, interpolating station too."""
+    positive = heights > 0.
+    row, i = np.nonzero(positive != np.roll(positive, -1, axis=1))
+    j = (i+1) % 3
+    h = heights[row, i]
+    t = h/(h-heights[row, j])
+    start = xyz[row, i]
+    ends = start + t[:, None]*(xyz[row, j]-start)
+    mm = tip[row, i] + t*(tip[row, j]-tip[row, i])
+    return ends.reshape(-1, 2, 3), mm.reshape(-1, 2)
+
+
+def _spans(a, b, pairs):
+    """Intersect the finite sections. A single shared corner has zero length."""
+    left, right = np.asarray(pairs).T
+    f, g = a.faces[left], b.faces[right]
+    p, q = a.points[f], b.points[g]
+    hq, crosses_p = _plane(p, q)
+    hp, crosses_q = _plane(q, p)
+    ids = np.flatnonzero(crosses_p & crosses_q)
+    if not len(ids):
+        return
+    wing_xyz, wing_mm = _sections(p[ids], hp[ids], a.tip[f[ids]])
+    tail_xyz, tail_mm = _sections(q[ids], hq[ids], b.tip[g[ids]])
+    origin = wing_xyz[:, 0]
+    axis = wing_xyz[:, 1]-origin
+    length = np.linalg.norm(axis, axis=1)
+    if not np.all(length > 0.):
+        raise ValueError("Degenerate wing section")
+    axis /= length[:, None]
+    tail = np.einsum("ijk,ik->ij", tail_xyz-origin[:, None, :], axis)
+    lo = np.maximum(0., tail.min(axis=1))
+    hi = np.minimum(length, tail.max(axis=1))
+    for k in np.flatnonzero(hi-lo > .0001):
+        # Only process positive-length intersections returned by the BVHs.
+        distance = np.array([lo[k], hi[k]])
+        segment = origin[k] + distance[:, None]*axis[k]
+        w0, w1 = wing_mm[k]
+        t0, t1 = tail_mm[k]
+        x0, x1 = tail[k]
+        yield (ids[k], segment, w0+(w1-w0)*distance/length[k],
+               t0+(t1-t0)*(distance-x0)/(x1-x0), float(hi[k]-lo[k]))
+
+
+def _vane_hits(a, b):
+    pairs = sorted(a.tree.overlap(b.tree))
+    if not pairs:
+        return []
+    groups, rows = {}, []
+    for i, j in pairs:
+        key = str(a.region[i]), str(b.region[j])
+        row = groups.setdefault(key, dict(wing=key[0], tail=key[1], pairs=0, across=0,
+                                          distal_30=0))
+        row["pairs"] += 1
+        rows.append(row)
+    crossed = set()
+    for k, segment, remex, rectrix, span in _spans(a, b, pairs):
+        crossed.add(k)
+        row = rows[k]
+        row["across"] += 1
+        near = int(remex.argmin())
+        if remex[near] <= 30.:
+            row["distal_30"] += 1
+            if "distal" not in row or remex[near] < row["distal"]["wing_tip_mm"]:
+                row["distal"] = dict(triangles=pairs[k], body_mm=segment[near].tolist(),
+                                     wing_tip_mm=float(remex[near]), tail_tip_mm=float(rectrix[near]))
+        for field, values in (("body_x_mm", segment[:, 0]), ("wing_tip_mm", remex),
+                              ("tail_tip_mm", rectrix)):
+            lo, hi = row.get(field, (np.inf, -np.inf))
+            row[field] = (min(lo, float(values.min())), max(hi, float(values.max())))
+        # The midpoint of the common segment lies on both triangles.
+        if "crossing" not in row or span > row["crossing"]["span_mm"]:
+            row["crossing"] = dict(triangles=pairs[k], span_mm=span,
+                                   body_mm=segment.mean(axis=0).tolist(),
+                                   wing_tip_mm=float(remex.mean()), tail_tip_mm=float(rectrix.mean()))
+    for k, row in enumerate(rows):
+        if k not in crossed:
+            row.setdefault("touch", pairs[k])
+    return [groups[key] for key in sorted(groups)]
+
+
+def _wing_tail(graph, roster, flags, surfaces):
+    """Only independent P/S to rectrix pairs. Keep twelve target BVHs at most."""
+    wings = roster["wings"]
+    sides = ("Near", "Far")
+    names = []
+    for side in sides:
+        for kind, sizes in (("P", wing.PRIMARY), ("S", wing.SECONDARY)):
+            prefix = f"{side} | {kind} "
+            found = sorted(n for n in wings[side] if n.startswith(prefix))
+            if found != [f"{prefix}{i+1:02d}" for i in range(len(sizes))]:
+                raise ValueError(f"Check the {side} {kind} long feathers")
+            names.extend(found)
+    fan = [f"{side} | Rectrix {i+1}" for side in sides for i in range(len(wing.RECTRIX))]
+    if len(names) != 38 or len(fan) != 12 or sorted(fan) != sorted(wings["Tail"]):
+        raise ValueError("Check both wings and the twelve tail feathers")
+    objects = bpy.context.scene.objects
+    body = objects["Thorax | Flight"].evaluated_get(graph)
+    root = objects["Pygostyle | Fan"]
+    if (not root.animation_data or root.parent != body.original
+            or any(objects[n].parent != root for n in fan)):
+        raise ValueError("Check the animated fan and its body attachment")
+    world = np.asarray(body.matrix_world, dtype=np.float64)
+    axes = world[:3, :3]
+    if np.linalg.det(axes) <= 0. or not np.allclose(axes.T @ axes, np.eye(3), atol=1.e-6):
+        raise ValueError("Check the orientation and scale of the thorax")
+    inverse = np.linalg.inv(world)
+
+    def blade(name):
+        # Retain just the world surfaces for the original cabinet and gate checks.
+        surfaces[name] = Surface(graph, name)
+        return VaneSurface(surfaces[name], inverse)
+
+    tail = [blade(n) for n in fan]
+    low, high = np.stack([r.low for r in tail]), np.stack([r.high for r in tail])
+    report = dict(pairs=0, profile_boxes=0, separated_y=0, tested=[], overlaps=0,
+                  across=0, core_across=0, distal_30=0, core_distal_30=0)
+    for name in names:
+        part = blade(name)
+        gaps = _box_gaps(part, low, high)
+        # The XZ side profile loses lateral separation. Count those apparent
+        # overlaps independently from evidence on the actual 3D surfaces.
+        profile = ((high >= part.low) & (low <= part.high))[:, [0, 2]].all(axis=1)
+        report["pairs"] += len(tail)
+        report["profile_boxes"] += int(profile.sum())
+        report["separated_y"] += int((profile & (gaps > .001)).sum())
+        for i in np.flatnonzero(gaps <= .001):
+            hits = _vane_hits(part, tail[i])
+            report["tested"].append(dict(source=name, target=fan[i], hits=hits))
+            if not hits:
+                continue
+            total = sum(h["pairs"] for h in hits)
+            across = sum(h["across"] for h in hits)
+            inner = [h for h in hits if {h["wing"], h["tail"]} <= {"web", "shaft"}]
+            core = sum(h["across"] for h in inner)
+            report["overlaps"] += total
+            report["across"] += across
+            report["core_across"] += core
+            report["distal_30"] += sum(h["distal_30"] for h in hits)
+            report["core_distal_30"] += sum(h["distal_30"] for h in inner)
+            flags.append(f"{name} vs {fan[i]}: {core} core, {across-core} rim or barb, "
+                         f"{total-across} unresolved or grazing pairs")
+    return report
+
+
 class Obstacles:
     """Conservative boxes for the whole cabinet. Only build nearby BVHs."""
     def __init__(self, graph, names):
@@ -385,8 +586,7 @@ class Obstacles:
 
     def test(self, part, report, flags):
         src = part.names[0]
-        delta = np.maximum(0., np.maximum(self.low-part.high, part.low-self.high))
-        gaps = np.linalg.norm(delta, axis=1)
+        gaps = _box_gaps(part, self.low, self.high)
         i = int(gaps.argmin())
         if "box_mm" not in report or gaps[i] < report["box_mm"]:
             report.update(box_mm=float(gaps[i]), nearest_boxes=[src, self.names[i]])
@@ -459,7 +659,7 @@ def _projection(frame):
     return graph, cam, matrix
 
 
-def _measure(group, frame, roster, cameras):
+def _measure(group, frame, roster, cameras, *, wing_tail=False):
     view = _view(group, frame)
     scene = bpy.context.scene
     scene.camera = scene.objects[cameras[view]]
@@ -484,6 +684,9 @@ def _measure(group, frame, roster, cameras):
             gate[name] = project([name])
     if view != "feet":
         gate["bill"] = project(roster["bill"])
+    surfaces = {}
+    if wing_tail:
+        row["wing_tail"] = _wing_tail(graph, roster, flags, surfaces)
     if view == "flight" or group == "landing":
         obstacles = {}
         if group in ("landing", "flight"):
@@ -491,7 +694,7 @@ def _measure(group, frame, roster, cameras):
                              cabinet=Obstacles(graph, roster["cabinet"]))
         for label, names in roster["wings"].items():
             # The macro camera deliberately crops both wings and the tail.
-            parts = (Surface(graph, name) for name in names)
+            parts = (surfaces.pop(name, None) or Surface(graph, name) for name in names)
             clearance = {}
             margins = _inspect(matrix if view == "flight" else None, cam, parts, flags,
                                obstacles, clearance)
@@ -511,11 +714,13 @@ def _source():
 
 
 def run():
-    library, mapping, dest, group, frames = _arguments()
+    library, mapping, dest, group, frames, wing_tail = _arguments()
     start = perf_counter()
     trace, project = dest/"poses.jsonl", dest/"clearance.blend"
     report = dict(blender=bpy.app.version_string, group=group, selected=frames, measured=[],
                   resolution=NATIVE, complete=False, review={})
+    if wing_tail:
+        report["wing_tail"] = {}
     phase = "private inputs"
     try:
         report["clock_sha256"] = native._digest(mapping)
@@ -530,8 +735,12 @@ def run():
             for frame in frames:
                 phase = f"picture {frame}"
                 print("Measuring", group, frame, flush=True)
-                row = _measure(group, frame, roster, cameras)
+                row = _measure(group, frame, roster, cameras, wing_tail=wing_tail)
                 print(json.dumps(row, allow_nan=False), file=output, flush=True)
+                if wing_tail:
+                    check = row["wing_tail"]
+                    report["wing_tail"][frame] = {k: v for k, v in check.items() if k != "tested"}
+                    report["wing_tail"][frame]["tested"] = len(check["tested"])
                 report["measured"].append(frame)
                 report["review"][frame] = row["review"]
         phase = "verify inputs"
