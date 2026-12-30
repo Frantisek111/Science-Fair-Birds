@@ -135,7 +135,7 @@ Repeat the 411 Head traces with the [diagnostic cameras](VIEWS.md). Check x 914 
 
 ## Covering the open wrist
 
-The [574 measurements](FLIGHT-W07.md#under) locate three different features in the [raised wing](review/bird-w07-under.jpg). A near wrist skin patch interrupts the surrounding feathers at x 800–805, y 195. The upright edge at x 833, y 56 and 107 belongs to the alula. Two pale slivers at x 550, y 142 and 187 are opposite sides of Greater 02, about 19.76 mm along that feather. The rays describe the photographed surface. Recheck the underlying webs separately for physical overlap.
+The [574 measurements](FLIGHT-W07.md#under) locate three different features in the [raised wing](review/bird-w07-under.jpg). A near wrist skin patch interrupts the surrounding feathers at x 800–805, y 195. The upright edge at x 833, y 56 and 107 belongs to the alula. Two pale slivers at x 550, y 142 and 187 are opposite sides of Greater 02 near local X 19.76 mm above S02 and S03. Each barb sweeps away from its own shaft origin. Use the stored shaft coordinate to locate that origin.
 
 Compare Holger Uwe Schmitt's [backlit view](https://commons.wikimedia.org/wiki/File:13_bis_15_Zentimeter_wird_eine_Kohlmeise_lang._01.jpg) and [side view](https://commons.wikimedia.org/wiki/File:13_bis_15_Zentimeter_wird_eine_Kohlmeise_lang._03.jpg) for the soft grey curve below the shafts and the dark thumb against the sky. Both images are CC BY-SA 4.0, used as visual references only. The [study of the alula in slow flight](https://pmc.ncbi.nlm.nih.gov/articles/PMC4423427/) informed the motion. The opening angles here are animation choices.
 
@@ -143,7 +143,15 @@ The additional **Carpal tips** in leading.py have 384 short groups per wing on t
 
 The three rows of dorsal coverts in vane.py rise over the convex secondaries on opening. The correction grows with distance along the wing chord, reaching an extra 1.58 mm on the outer greater shafts with up to 0.185 mm more towards their edges. The closed white bar still follows its independent flank key. The long feathers keep their original surfaces and poses.
 
-Repeat [the registered views](VIEWS.md) at 574, 701 and 719. Require continuous fine cover across the central wrist samples, a narrow alula, a clean line along S02 and no new separation of the upper rows in the opposite camera. Check the folded bar and flank at 411, then follow both wrists through the filmed approach before acceptance. The measurements and photographs in this section describe W07. The new surfaces await the Windows comparison.
+In [W08 Under](review/bird-w08-under.jpg) the ten samples across the middle of the crease now reach the fine carpal tips. Seven other rays still reach skin, including two high on the wrist at y 118. The outer greater coverts have cleared the two pale slivers. The opposite [flight view](review/bird-w08-flight.jpg) has a nearly straight white bar. [Side701](review/bird-w08-side701.jpg) still shows a dark opening below the blue rows. Inspect both through the stroke.
+
+## Turning the outer bar over the hand
+
+The [W08 contact study](BIRD-W08.md#physical-crossings-in-order-of-core-count) found broad crossings in three pairs at 574. The outermost greater covert reaches through the first primary on both sides, including the shafts near 93% and 97% of their lengths. The near second covert crosses at its web only, between 90% and 95%. None coincided with the sampled visible faces. The affected webs originate on different bones and meet at a moving angle.
+
+The new trial adds a shallow rise along the positive local Z of the two outer coverts. It grows from 42% to 92.5% of each shaft. On the first feather it reaches 1.12 mm, on the second 0.44 mm. These amounts are adjustable trial values in `vane.wrist_turn`. Every barb follows its actual station in the stored field. The independent folded surface, moving primaries, pigment, animation and angles stay fixed. The seated shape key automatically takes the rise out when the wing closes.
+
+Use the [directional study](UNDER.md#measure-the-turn-over-the-first-primary) together with the original intersection search. Compare Flight and Under against W08 and the two photographs above. Follow the leading line past the thumb and look for separation of the upper rows or a heavy lifted corner on the pale band. Compare the dark slit and triangular patch in Side701 and the folded wrist and bar at 719 and 411. Repeat the relevant pose and shutter measurements before approving any movement.
 
 ## Alternatives if the groom falls short
 

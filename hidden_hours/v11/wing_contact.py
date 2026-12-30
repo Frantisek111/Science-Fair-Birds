@@ -15,7 +15,7 @@ HERE = Path(__file__).resolve().parent
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(HERE.parent))
 import render
-from v11 import check_clearance as survey, develop, viewpoints
+from v11 import check_clearance as survey, develop, vane, viewpoints
 
 
 # FLIGHT-W07.md. The sealed trace includes the full hashes of the camera
@@ -59,7 +59,7 @@ def _open(home, root, edition):
                 or render.signature(original) != prior["original"]):
             raise ValueError("Changed W07 flight study")
     elif develop._project(home, pose) != (study, original):
-        raise ValueError("Expected the current W08 build and source")
+        raise ValueError("Expected a fresh build and its matching source")
     viewpoints._check_pose(study)
     if (study["frame"] != 574 or study["maps"] or "picture" in study
             or study["version"] != bpy.app.version_string or study["sharp"] is not True
@@ -102,7 +102,7 @@ def _open(home, root, edition):
                                       for a, b in zip(grid, repeat, strict=True)):
             raise ValueError("First surfaces disagree with the saved trace")
     source = dict(edition=edition, w07_source=prior["w07_source"],
-                  current_code=develop._digest(study["code"]) if edition == "W08" else None,
+                  current_code=develop._digest(study["code"]) if edition != "W07" else None,
                   baseline=BASELINE, receipt=receipt, study=recipe, original=saved["original"],
                   project=saved["project"], picture=picture, clock=prior["clock"], view=view,
                   probes={f: render.signature(HERE/f)
@@ -126,6 +126,12 @@ class Blade(survey.Surface):
                 or len(field.data) != len(self.points)):
             raise ValueError(f"Check the moving feather and its attachment on {self.name}")
         self.points = self.points @ inverse[:3, :3].T + 1000*inverse[:3, 3]
+        posed = np.asarray(obj.evaluated_get(graph).matrix_world, dtype=np.float64)
+        self.outward = inverse[:3, :3] @ posed[:3, 2]
+        if abs(np.linalg.norm(self.outward)-1.) > 1.e-5:
+            raise ValueError("Read feather relief in unscaled local millimetres")
+        self.outward /= np.linalg.norm(self.outward)
+        self.deployed = 1.-keys.key_blocks["Flank camber"].value
         self.low, self.high = self.points.min(axis=0), self.points.max(axis=0)
         self.length = float(obj["Vane length mm"])
         data = np.empty(3*len(self.points), dtype=np.float32)
@@ -294,6 +300,44 @@ def _priority(pair):
             not pair["finite"], pair["short"], pair["remex"])
 
 
+def _over_hand(a, b, index):
+    """Signed clearances along the covert's +Z, independent of the camera."""
+    sheet, remex_faces = b.sheet
+    ratio = 1.-a.tip/a.length
+    ids = np.flatnonzero(np.isin(a.region, ("web", "rim", "shaft")))
+    # Include rim points even where the rolled edge lies well below its
+    # shaft. At a triangle centre use the interpolated lift of its vertices.
+    vertices = np.unique(a.faces[ids])
+    lift = a.deployed*np.array([vane.wrist_turn(index, t) for t in ratio])
+    samples = dict(vertices=0, centres=0, misses=0, below=0, grazing=0)
+    least = None
+    for mode, keys in (("vertices", vertices), ("centres", ids)):
+        for key in keys:
+            group = [key] if mode == "vertices" else a.faces[key]
+            t = float(ratio[group].mean())
+            if t < .6:
+                continue
+            samples[mode] += 1
+            p = a.points[group].mean(axis=0)
+            # Start above the deployed bar so a primary passing through
+            # from below still yields a negative separation.
+            _, _, face, depth = sheet.ray_cast((p+8.*a.outward).tolist(),
+                                                (-a.outward).tolist(), 16.)
+            if face is None:
+                samples["misses"] += 1
+                continue
+            gap = depth-8.
+            samples["below"] += int(gap < -RAY_EPS)
+            samples["grazing"] += int(abs(gap) <= RAY_EPS)
+            if least is None or gap < least["gap_mm"]:
+                tri = int(remex_faces[face])
+                least = dict(mode=mode, index=int(key), ratio=t, body_mm=p.tolist(),
+                             lift_mm=float(lift[group].mean()), gap_mm=gap,
+                             remex_face=int(b.polygons[tri]), remex_part=str(b.region[tri]))
+    return dict(short=a.name, remex=b.name, axis=a.outward.tolist(), fraction=a.deployed,
+                samples=samples, minimum=least)
+
+
 def _study(source, grid, baseline):
     scene = bpy.context.scene
     graph = bpy.context.evaluated_depsgraph_get()
@@ -310,7 +354,8 @@ def _study(source, grid, baseline):
     if len(slivers) != 140:
         raise ValueError("Check the two pale sliver transects")
     exposed = sum((r["first"] or "").startswith("Near | Greater ") for r in slivers)
-    pairs, rays, totals = [], [], {}
+    pairs, rays, totals, wrist = [], [], {}, []
+    measure_turn = source["edition"] not in ("W07", "W08")
     for side in ("Near", "Far"):
         long = [Blade(graph, inverse, side, kind, i) for kind, count in (("S", 9), ("P", 10))
                 for i in range(1, count+1)]
@@ -325,6 +370,9 @@ def _study(source, grid, baseline):
                     if r["w07"] == a.name and r["first"]:
                         r["original_vane"] = a.layer(eye, np.asarray(r["body_mm"]))
                 for b in long:
+                    if (measure_turn and kind == "Greater" and i <= 2
+                            and b.name in (side+" | P 01", side+" | P 02")):
+                        wrist.append(_over_hand(a, b, i))
                     group = f"{side} | {kind} vs {b.kind}"
                     if group not in totals:
                         totals[group] = Counter(dict.fromkeys(COUNTS, 0), box_tests=0,
@@ -340,16 +388,19 @@ def _study(source, grid, baseline):
                         for key in COUNTS:
                             total[key] += pair[key]
                         total["external_pairs"] += int(bool(pair["external_core"]))
+    if measure_turn and len(wrist) != 8:
+        raise ValueError("Check both outer coverts and the first two primaries on both wings")
     for counts in totals.values():
         counts["external_pair_ratio"] = counts["external_pairs"]/counts["pairs"]
     return dict(source=source, transverse_mm=survey._TRANSVERSE, ray_tolerance_mm=RAY_EPS,
                 sliver_hits=exposed, sliver_ratio=exposed/len(slivers), slivers=slivers,
-                first_hits=rays, totals=totals, overlaps=sorted(pairs, key=_priority))
+                first_hits=rays, totals=totals, overlaps=sorted(pairs, key=_priority),
+                wrist=wrist)
 
 
 def run():
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
-    parser.add_argument("--study", required=True, choices=("W07", "W08"))
+    parser.add_argument("--study", required=True, choices=tuple(f"W{i:02d}" for i in range(7, 100)))
     args = survey._options(parser)
     library, _, dest = survey._paths(parser, args)
     result = _study(*_open(args.home.resolve(strict=True), library.parent, args.study))
