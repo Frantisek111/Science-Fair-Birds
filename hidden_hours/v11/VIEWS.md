@@ -82,3 +82,11 @@ For the same three values of `$n`, use the usual stage `$base` and the `$probe` 
 ```
 
 This route keeps the current source check, editable copy, RGB16 prints and `views.json`. Compare its `views` entry for Under, Side701 or Side719 against the corresponding W07 trace by pixel. Check the first surface changes on the prints before assigning a visible edge to the alula, wrist, remiges or tail. A centre ray cannot establish a physical crossing. Use [clearance measurements](CLEARANCE.md) for that question.
+
+## What makes the dark shoulder partings
+
+The [W07 Head](review/bird-w07-head.jpg) has several dark, roughly parallel marks near the hood. A line of light green ends appears above them. In a fresh 1920 × 804 neutral 411 study add `--trace` to the normal viewpoints command. Leave the lens and focus in place. The original 40 wrist rays remain in `views.Head.surfaces`. A separate `views.Head.mantle` contains 880 samples. These ten columns run from y 396 through 570 in steps of two, starting at the upper left of Head.png. Start with x 899, 907 and 916.
+
+Compare the darkest parts of each vertical profile with the two brighter flanks close by. Record the pixel and printed brightness, first object, polygon and body coordinates. A positive change in `distance_mm` means the next surface lies farther from the lens. For one point between two neighbours in the same column subtract the mean of their distances to suppress the broad shoulder slope. Compare the depth steps against the local feather heights in [mantle.py](mantle.py).
+
+`incidence` is the absolute cosine of the ray and the geometric hit normal, close to zero at grazing incidence. `face_rgb` is an unweighted linear mean of the three or four vertex tints before material shading. It is absent or null on bare skin, topology changes and meshes outside the fibre system. A similar tint with a much darker photographed result can indicate shadowing. A different first object or abrupt depth step calls for a geometry check. Compare the actual pixels before inferring a cause. The sharp ray cannot reproduce aperture spread, overlapping translucent barbs, indirect light or denoising.
