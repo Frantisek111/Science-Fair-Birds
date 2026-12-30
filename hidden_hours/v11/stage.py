@@ -1,0 +1,263 @@
+"""Build, reopen and photograph one isolated V11 Cycles study on Windows."""
+import argparse
+import json
+from math import isfinite
+import os
+from pathlib import Path
+import sys
+from time import perf_counter
+
+import bpy
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent))
+import edit
+import render
+from v11 import cinema
+from v11.contract import OUTDOOR, STUDIES, WILDLIFE, Study
+
+
+def arguments():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--home", required=True, type=Path, help="Private film root")
+    parser.add_argument("--out", required=True, type=Path, help="New folder inside Film/V11")
+    parser.add_argument("--kind", choices=list(STUDIES), required=True)
+    parser.add_argument("--frame", type=int)
+    parser.add_argument("--detail", choices=("hero", "draft"), default="hero")
+    parser.add_argument("--component", choices=("all", "land", "product", "bird",
+                                               "body", "grip", "desk"), default="all")
+    parser.add_argument("--capture", type=Path, help="New V11 clean camera PNG for the desk")
+    parser.add_argument("--light", choices=("day", "sky", "neutral", "rake"), default="day")
+    parser.add_argument("--camera", type=float, nargs=11,
+                        help="Override with eye XYZ, aim XYZ, focus XYZ, mm and f-number")
+    parser.add_argument("--exposure", type=float, default=-.36, help="AgX EV compensation")
+    parser.add_argument("--width", type=int, default=1920)
+    parser.add_argument("--samples", type=int, default=24)
+    parser.add_argument("--threshold", type=float, default=.023)
+    parser.add_argument("--sharp", action="store_true", help="Diagnostic without defocus")
+    parser.add_argument("--shutter", type=float, default=0, help="Exposure in frame units")
+    parser.add_argument("--no-denoise", action="store_true")
+    parser.add_argument("--build-only", action="store_true", help="Save and verify project only")
+    args = parser.parse_args(sys.argv[sys.argv.index("--")+1:])
+    if os.name != "nt" or not bpy.app.background or bpy.data.filepath:
+        parser.error("Use an empty background instance of Blender on the Windows PC")
+    if not 1 <= args.samples <= 4096 or args.width < 320 or args.width % 320 or args.width > 3840:
+        parser.error("Choose positive samples and a long edge from 320 to 3840 in steps of 320")
+    if not (0 <= args.shutter <= 1 and 0 < args.threshold <= .25 and -8 <= args.exposure <= 8):
+        parser.error("Check the shutter, noise threshold and exposure")
+    if args.camera and (not all(map(isfinite, args.camera)) or min(args.camera[-2:]) < .1):
+        parser.error("Check the physical camera values")
+    if args.frame is None:
+        args.frame = STUDIES[args.kind][1]
+    if not 0 <= args.frame < 2880:
+        parser.error("Choose an absolute MapV2 picture in the edit")
+    allowed = {"all"}
+    if args.kind in OUTDOOR:
+        allowed.add("land")
+        if args.kind in ("garden", "product"):
+            allowed.add("product")
+        if args.kind in WILDLIFE:
+            allowed.update({"bird", "body", "grip"})
+    else:
+        allowed.add("desk")
+    if args.component not in allowed:
+        parser.error("Select a component supported by this camera")
+    if args.component in ("product", "bird", "body", "grip") and args.light in ("sky", "day"):
+        parser.error("Choose neutral or rake light when isolating a model from the garden")
+    if args.component == "land" and args.kind in WILDLIFE and not args.camera:
+        parser.error("Set an explicit camera when isolating terrain from the bird")
+    args.home = args.home.resolve()
+    root = (args.home/"Film"/"V11").resolve()
+    if (not root.is_relative_to(args.home) or not (root/"Library").is_dir()
+            or root.is_relative_to(HERE.parent.parent)):
+        parser.error("Choose the private Windows film root with a V11 Library")
+    if args.out.is_absolute() or args.out.drive or ".." in args.out.parts:
+        parser.error("Use a new child folder in Tests or Stills")
+    dest = (root/args.out).resolve()
+    if (not dest.is_relative_to(root) or dest == root
+            or dest.relative_to(root).parts[0] not in ("Tests", "Stills")
+            or len(dest.relative_to(root).parts) < 2 or dest.exists()):
+        parser.error("Use an unused V11 Tests or Stills study folder")
+    if args.kind not in OUTDOOR:
+        if args.capture is None:
+            parser.error("Supply the clean V11 1068 photograph")
+        args.capture = args.capture.resolve()
+        if (not args.capture.is_relative_to(root) or not args.capture.is_file()
+                or args.capture.name != "001068.png"):
+            parser.error("Select a V11 clean 001068.png")
+        receipt = args.capture.with_name("study.json")
+        if not receipt.is_file():
+            parser.error("The V11 1068 capture must have a study receipt")
+        ref = json.loads(receipt.read_text(encoding="utf-8"))
+        if (ref.get("kind") != "capture" or ref.get("component") != "all"
+                or ref.get("frame") != 1068
+                or ref.get("clock") != render.signature(args.home/"Private"/"MapV2"/"edit.json")
+                or ref.get("words", True) or ref.get("picture") != render.signature(args.capture)):
+            parser.error("The supplied picture does not match the clean feeder study")
+    return args, root, dest
+
+
+def configure(ctx, a):
+    scene = ctx.scene
+    scene.name = "V11 | " + ctx.kind.title()
+    scene.frame_start, scene.frame_end = ctx.first, ctx.last
+    scene.frame_set(ctx.frame)
+    scene.unit_settings.system = "METRIC"
+    scene.unit_settings.scale_length = 1.
+    scene.unit_settings.length_unit = "METERS"
+    scene.view_settings.view_transform = "AgX"
+    scene.view_settings.look = "AgX - Medium High Contrast"
+    scene.view_settings.exposure = a.exposure
+    scene.view_settings.gamma = 1.
+    settings = render.settings(scene, "still", a.samples, a.width)
+    settings["threshold"] = a.threshold
+    cycles = scene.cycles
+    cycles.adaptive_threshold = a.threshold
+    cycles.adaptive_min_samples = min(8, a.samples)
+    cycles.max_bounces = 9
+    cycles.transmission_bounces = 8
+    cycles.glossy_bounces = 5
+    cycles.diffuse_bounces = 3
+    cycles.transparent_max_bounces = 24
+    cycles.use_denoising = not a.no_denoise
+    cycles.sample_clamp_indirect = 8.
+    scene.render.use_persistent_data = False
+    scene.render.use_motion_blur = bool(a.shutter)
+    scene.render.motion_blur_shutter = a.shutter
+    scene.render.filepath = "//Frames/"
+    for picture, label in ((ctx.frame, ctx.kind.title()), (489, "Launch"),
+                           (682, "First contact"), (684, "Second contact"),
+                           (1068, "Lens capture"), (1214, "Screen tap"), (1382, "Enter")):
+        if ctx.first <= picture <= ctx.last:
+            scene.timeline_markers.new(label, frame=picture)
+    return settings
+
+
+def populate(ctx, a):
+    if ctx.kind in OUTDOOR:
+        if a.component in ("all", "product", "grip"):
+            from v11 import product
+            ctx.product = product.build(ctx)
+        if a.component in ("all", "land"):
+            from v11 import environment
+            ctx.garden = environment.build(ctx)
+        if ctx.kind in WILDLIFE and a.component != "land":
+            from v11 import anatomy
+            ctx.bird = anatomy.build(ctx)
+            if a.component != "body":
+                from v11 import feathers
+                ctx.plumage = feathers.build(ctx)
+    else:
+        from v11 import interior
+        ctx.room = interior.build(ctx)
+        if a.component != "desk":
+            from v11 import hand
+            ctx.hands = hand.build(ctx)
+    camera_override = None
+    if a.camera:
+        v = a.camera
+        camera_override = cinema.fixed(v[:3], v[3:6], v[6:9], v[9], v[10])
+    cinema.light(ctx, a.light)
+    ctx.camera = cinema.camera(ctx, camera_override, a.sharp)
+    ctx.scene.frame_set(ctx.frame)
+    bpy.context.view_layer.update()
+
+
+def validate(scene, frame):
+    scene.frame_set(frame)
+    bpy.context.view_layer.update()
+    if not scene.camera or not scene.camera.animation_data:
+        raise ValueError("Missing editable study lens")
+    if scene.render.engine != "CYCLES" or scene.view_settings.view_transform != "AgX":
+        raise RuntimeError("Incorrect render or colour configuration")
+    if not any(o.type in {"MESH", "CURVES", "CURVE"} and not o.hide_render
+               for o in scene.objects):
+        raise ValueError("No visible subject in the study")
+    for item in scene.objects:
+        if any(not isfinite(n) for row in item.matrix_world for n in row):
+            raise ValueError("Invalid transform on " + item.name)
+    files = []
+    for image in bpy.data.images:
+        if not image.users or image.source != 'FILE' or image.packed_file:
+            continue
+        path = Path(bpy.path.abspath(image.filepath, library=image.library))
+        if not path.is_file():
+            raise FileNotFoundError(f"Missing linked map {image.name}")
+        files.append([path.name, path.stat().st_size])
+    for font in bpy.data.fonts:
+        if not font.users or font.packed_file or font.filepath in ("", "<builtin>"):
+            continue
+        if not Path(bpy.path.abspath(font.filepath, library=font.library)).is_file():
+            raise FileNotFoundError("Missing typeface " + font.name)
+    return sorted(files)
+
+
+def run():
+    args, root, dest = arguments()
+    before = perf_counter()
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    cards = render.optix()
+    mapping = args.home/"Private"/"MapV2"/"edit.json"
+    timeline = edit.read(mapping)
+    ctx = Study(bpy.context.scene, root/"Library", args.kind, args.frame,
+                max(0, args.frame-1), min(2879, args.frame+1), timeline,
+                detail=args.detail, capture=args.capture)
+    settings = configure(ctx, args)
+    populate(ctx, args)
+    maps = validate(ctx.scene, args.frame)
+    scene = ctx.scene
+    scene["Production"] = "The Hidden Hours / V11"
+    scene["Study"] = ctx.kind
+    scene["Picture"] = ctx.frame
+    scene["Component"] = args.component
+    scene["MapV2"] = render.signature(mapping)
+    if args.capture:
+        scene["Capture SHA256"] = render.signature(args.capture)
+    recipe = dict(kind=ctx.kind, component=args.component, light=args.light, frame=ctx.frame,
+                  version=bpy.app.version_string, settings=settings, exposure=args.exposure,
+                  shutter=args.shutter, detail=args.detail, sharp=args.sharp, words=False,
+                  denoise=not args.no_denoise, clock=scene["MapV2"], devices=cards, maps=maps,
+                  objects=len(scene.objects), meshes=len(bpy.data.meshes),
+                  code={p.name: render.signature(p) for p in
+                        [*sorted(HERE.glob("*.py")), HERE.parent/"render.py",
+                         HERE.parent/"edit.py"]})
+    print("Constructed", ctx.kind, recipe["objects"], "objects in",
+          round(perf_counter()-before, 2), "seconds", flush=True)
+    dest.mkdir(parents=True, exist_ok=False)
+    project = dest/(ctx.kind+".blend")
+    if "FINISHED" not in bpy.ops.wm.save_as_mainfile(filepath=str(project), compress=True):
+        raise RuntimeError("Could not save study")
+    if "FINISHED" not in bpy.ops.wm.open_mainfile(filepath=str(project), load_ui=False,
+                                                 use_scripts=False):
+        raise RuntimeError("Could not reopen study")
+    scene = bpy.context.scene
+    if (scene.get("MapV2") != recipe["clock"] or scene.get("Picture") != args.frame
+            or validate(scene, args.frame) != maps or len(scene.objects) != recipe["objects"]):
+        raise RuntimeError("The study changed across save and reopen")
+    recipe["project"] = render.signature(project)
+    recipe["build_and_reopen"] = round(perf_counter()-before, 3)
+    camera = scene.camera
+    recipe["camera"] = dict(eye=list(camera.location), lens=camera.data.lens,
+                            stop=camera.data.dof.aperture_fstop,
+                            focus=camera.data.dof.focus_distance)
+    if not args.build_only:
+        print("Reopened", project.name, recipe["camera"], flush=True)
+        render.optix()
+        start = perf_counter()
+        temp = dest/"developing.png"
+        scene.render.filepath = str(temp)
+        if ("FINISHED" not in bpy.ops.render.render(write_still=True)
+                or not render.complete(temp, settings)):
+            raise RuntimeError("Incomplete RGB16 picture")
+        photo = dest/f"{args.frame:06d}.png"
+        temp.rename(photo)
+        recipe["render_seconds"] = round(perf_counter()-start, 3)
+        recipe["picture"] = render.signature(photo)
+    with (dest/"study.json").open("x", encoding="utf-8") as file:
+        json.dump(recipe, file, indent=2)
+    print("Verified", project.name, args.frame, "seconds",
+          round(perf_counter()-before, 3), flush=True)
+
+
+if __name__ == "__main__":
+    run()
