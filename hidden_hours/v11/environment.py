@@ -162,6 +162,10 @@ def _willow(lib, *, woodland=False):
     normal = lib.image("bark_willow", ("nor_gl", "normalgl"), 4096)
     height = lib.image("bark_willow", ("disp", "height"), 4096, extensions=(".exr", ".png"))
     colour = s.texture(diffuse, uv, -700, 600)
+    finish = s.texture(rough, uv, -700, 270)
+    pores = s.normal(s.texture(normal, uv, -700, -60), .68, -350, -60)
+    fissures = s.texture(height, uv, -700, -390)
+    relief = s.bump(fissures, .005, .42, 0, -160, pores)
     if woodland:
         # The metre UV unwrap follows each branch. Damp streaks run along
         # it, while patches of lichen continue around the cylindrical seam.
@@ -169,26 +173,35 @@ def _willow(lib, *, woodland=False):
         along.operation = 'MULTIPLY'
         s.put(along.inputs[0], uv)
         along.inputs[1].default_value = (1., .23, 1.)
-        ridges = s.noise(along.outputs[0], 24., 3., -825, 1330)
-        dark = s.mix(ridges, (.45, .39, .31, 1.), (1., .96, .91, 1.), -502, 1250)
-        colour = s.mix(.74, colour, dark, -254, 665, 'MULTIPLY')
+        ridges = s.noise(along.outputs[0], 19., 3., -840, 1350)
+        plate = s.node("MapRange", -596, 1350, "Dry ridges above damp grooves")
+        plate.interpolation_type = 'SMOOTHSTEP'
+        s.put(plate.inputs["Value"], ridges)
+        plate.inputs["From Min"].default_value = .398
+        plate.inputs["From Max"].default_value = .558
+        exposed = plate.outputs["Result"]
+        dark = s.mix(exposed, (.31, .26, .21, 1.), (1., .98, .93, 1.), -351, 1370)
+        colour = s.mix(.81, colour, dark, -227, 602, 'MULTIPLY')
+        # The same centimetre-scale plates vary colour, moisture and shadow
+        # at a distance where the fine pores on the scan are barely resolved.
+        relief = s.bump(exposed, .0031, .41, 237, -151, relief)
+        dryness = s.mix(exposed, (.48, .48, .48, 1.), (.89, .89, .89, 1.), -401, 243)
+        finish = s.mix(.29, finish, dryness, 4, 272)
         xyz = coord.outputs["Object"]
         bloom = s.noise(xyz, 3.65, 5., -1080, 875)
-        patch = s.node("MapRange", -445, 955, "Lichens on older wood")
+        patch = s.node("MapRange", -566, 942, "Lichens on older wood")
         patch.interpolation_type = 'SMOOTHSTEP'
         s.put(patch.inputs["Value"], bloom)
-        for label, value in (("From Min", .38), ("From Max", .67),
-                             ("To Min", .036), ("To Max", .59)):
+        for label, value in (("From Min", .452), ("From Max", .628),
+                             ("To Min", .022), ("To Max", .73)):
             patch.inputs[label].default_value = value
-        age = s.node("ObjectInfo", -720, 1550).outputs["Random"]
-        ash = s.mix(age, (.126, .12, .085, 1.), (.284, .306, .253, 1.), -232, 1480)
-        scurf = s.mix(ridges, (.044, .034, .018, 1.), ash, -12, 1180)
-        colour = s.mix(patch.outputs["Result"], colour, scurf, 232, 768, 'SCREEN')
+        age = s.node("ObjectInfo", -565, 1650).outputs["Random"]
+        ash = s.mix(age, (.183, .175, .136, 1.), (.343, .361, .32, 1.), -351, 1660)
+        scurf = s.mix(exposed, (.041, .032, .021, 1.), ash, -47, 1054)
+        colour = s.mix(patch.outputs["Result"], colour, scurf, 232, 751, 'SCREEN')
     s.put(s.inputs["Base Color"], colour)
-    s.put(s.inputs["Roughness"], s.texture(rough, uv, -700, 270))
-    pores = s.normal(s.texture(normal, uv, -700, -60), .68, -350, -60)
-    fissures = s.texture(height, uv, -700, -390)
-    s.put(s.inputs["Normal"], s.bump(fissures, .005, .42, 0, -160, pores))
+    s.put(s.inputs["Roughness"], finish)
+    s.put(s.inputs["Normal"], relief)
     return s.mat
 
 

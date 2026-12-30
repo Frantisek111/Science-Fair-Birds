@@ -183,6 +183,19 @@ def _shoot(wood, buds, seams, root, delta, radius, rng):
     return path, widths
 
 
+def _lower_limb(p, start):
+    """Roll the approach over a round shoulder, then continue on its tangent."""
+    run = p.y-start.y
+    if run <= 0.:
+        return p
+    radius = .038
+    angle = min(1.09, run/radius)
+    straight = run-radius*angle
+    offset = radius+p.z-start.z
+    return Vector((p.x, start.y+offset*sin(angle)+straight*cos(angle),
+                   start.z-radius+offset*cos(angle)-straight*sin(angle)))
+
+
 def build(g):
     """Hold the entire swept contact patch straight through the launch."""
     rng = Random(2471)
@@ -193,18 +206,6 @@ def build(g):
     base = origin + Vector((-.46, .71, 0))
     base.z = g.height(base.x, base.y) - .105
     fork = origin + Vector((-.417, .618, -.38))
-    elbow = origin + Vector((-.116, .237, -.027))
-    main = [base, base+Vector((.058, -.036, .44)), fork+Vector((-.058, .08, -.36)),
-            fork, origin+Vector((-.286, .523, -.138)), origin+Vector((-.202, .392, -.068)),
-            elbow, origin+Vector((-.090, .183, -.017))]
-    trunk.tube(*smooth_path(main, [.142, .095, .081, .068, .045, .023, .013, .010], 6),
-               28, grain=1, offset=(.62, .17))
-    crown = [fork, fork+Vector((-.145, .034, .33)), fork+Vector((-.245, -.084, .73)),
-             fork+Vector((-.34, -.03, 1.37)), fork+Vector((-.59, .08, 2.09))]
-    trunk.tube(*smooth_path(crown, [.057, .044, .031, .021, .009], 6),
-               22, grain=1, offset=(.32, .25))
-    g.willow = crown
-    trunk.emit(group, "Willow  •  Fluted trunk and low fork", g.bark)
     local = [(-.112, .23, -.026), (-.089, .183, -.017), (-.053, .13, -.008),
              (-.012, .083, -.003), (0, .051, 0), (0, .04, 0), (0, .03, 0),
              (0, -.03, 0), (0, -.04, 0), (0, -.051, 0), (-.009, -.078, -.005),
@@ -212,6 +213,21 @@ def build(g):
     arm = [origin + Vector(co) for co in local]
     widths = [.010, .0106, .0083, .0071] + [RAIL_RADIUS]*6 + [.0056, .0045, .0036, .0022]
     seat, radii = smooth_path(arm, widths, 5)
+    # Seen from the feeder, bring the limb up from below the shoulder.
+    # Overlap the first ring and taper into the young wood.
+    elbow = origin + Vector((-.151, .184, -.266))
+    main = [base, base+Vector((.058, -.036, .44)), fork+Vector((-.058, .08, -.36)),
+            fork, origin+Vector((-.309, .458, -.413)), origin+Vector((-.214, .282, -.364)),
+            elbow, _lower_limb(arm[0], arm[4]), _lower_limb(seat[1], arm[4])]
+    trunk.tube(*smooth_path(main, [.142, .095, .081, .068, .044, .024, .015, .011, .009], 6),
+               28, grain=1, offset=(.62, .17))
+    crown = [fork, fork+Vector((-.145, .034, .33)), fork+Vector((-.245, -.084, .73)),
+             fork+Vector((-.34, -.03, 1.37)), fork+Vector((-.59, .08, 2.09))]
+    g.willow_radii = [.057, .044, .031, .021, .009]
+    trunk.tube(*smooth_path(crown, g.willow_radii, 6),
+               22, grain=1, offset=(.32, .25))
+    g.willow = crown
+    trunk.emit(group, "Willow  •  Fluted trunk and low fork", g.bark)
     grip.tube(seat, radii, 36)
     # Keep bark pores and bud scars off the exact pad and claw surface.
     for i in (0, 1, 2, 3, 10, 11, 12):
@@ -231,6 +247,10 @@ def build(g):
     for i in (0, 1, 2, 10, 11):
         deposit(snow, arm[i]+UP*widths[i], arm[i+1]+UP*widths[i+1],
                 widths[i]*.93, widths[i]*.59, rng, grains)
+    # Bend the finished surfaces together past the +51 mm knot. This keeps
+    # the 60 mm seat vertices, pore sampling and free-tip random stream exact.
+    for batch in (grip, snow, grains, buds, seams):
+        batch.verts = [_lower_limb(p, arm[4]) for p in batch.verts]
     grip.emit(group, "Willow  •  Bare 12 mm seat and adventitious shoots", g.shoot)
     buds.emit(group, "Willow  •  Russet bud scales", g.bud)
     seams.emit(group, "Willow  •  Lenticels and leaf scars", g.scar)

@@ -28,10 +28,13 @@ def _rime(snow, path, radii, rng, *, breadth=None, grains=None):
         axis = (path[min(len(path)-1, i+1)]-path[max(0, i-1)]).normalized()
         lateral = UP.cross(axis).normalized()
         above = axis.cross(lateral)
-        width = breadth if breadth is not None else min(.071, 1.07*r)
-        depth = min(.029, width*.82)
-        envelope = (.12+.88*sin(pi*t)**.4)*rng.uniform(.84, 1.09)
-        lift = max(.83*r, min(width*.18, depth*.38))
+        width = breadth if breadth is not None else min(.049, .91*r)
+        if grains is not None:
+            width = min(width, 2.1*r+.001, .0085)
+        depth = min(.0036 if grains is not None else .018, width*.53)
+        envelope = (.06+.94*sin(pi*t)**.61)*rng.uniform(.74, 1.09)
+        envelope *= .83+.17*cos(phase+12*t)
+        lift = max(.91*r, min(width*.12, depth*.21))
         pivot = p + above*lift + lateral*width*.16*cos(6*t+phase)*envelope
         row = len(snow.verts)
         for j in range(sides):
@@ -41,7 +44,7 @@ def _rime(snow, path, radii, rng, *, breadth=None, grains=None):
             point = pivot + (lateral*(width*cos(a)) + above*(depth*z*(1 if z > 0 else .6)))*k
             snow.verts.append(point)
             if grains is not None and 0 < i < len(path)-1 and z > .04:
-                size = min(.0011, width*.17)*rng.uniform(.22, 1.)
+                size = min(.00062, width*.12)*rng.uniform(.22, 1.)
                 grains.oval(point, (size, size*.67, size*.79), above, 6, 2, rough=.22)
         if i:
             for j in range(sides):
@@ -92,21 +95,24 @@ def _near_fir(g, group):
     """A silver fir enters high on the left of the 35 mm opening."""
     rng = Random(48539)
     trunk, wood, needles, powder, grains = Batch(uv=True), Batch(), Batch(), Batch(), Batch()
-    # Keep the trunk out from between the legs in the reverse 13 mm view.
-    base = _foot(g, -2.80, .89)
-    fork = Vector((-2.765, .82, .41))
+    # Reach in from the camera side of the opening. The complete spray
+    # then stays to the left of the crown in the reverse 13 mm view.
+    base = _foot(g, -3.32, -1.87)
+    fork = Vector((-3.394, -1.76, .64))
     line = [base-UP*.23, base, base+Vector((.037, -.041, .54)), fork,
             fork+Vector((-.058, .026, .81)), fork+Vector((-.081, .14, 2.7))]
     trunk.tube(*smooth_path(line, [.175, .124, .086, .071, .052, .023], 4),
                20, grain=.97, offset=(.06, .42))
     _drift(g, powder, base, .112, rng)
-    for level, end in ((0., (-2.012, -.269, .222)), (.21, (-2.32, .27, .45)),
-                       (.39, (-3.26, .041, .68)), (.57, (-2.43, -.562, .842))):
-        root = fork + UP*level
+    for level, end in ((0., (-2.112, -.353, .207)), (.23, (-4.2, -1.17, .789)),
+                       (.51, (-2.58, -2.11, 1.015))):
+        root = fork.lerp(line[-2], level/.81)
         tip = Vector(end)
-        path, widths = smooth_path([root, root.lerp(tip, .36)-UP*.062,
-                                    root.lerp(tip, .78)-UP*.044, tip],
-                                   [.023, .013, .0057, .0015], 5)
+        if level == 0.:
+            arm = [root, Vector((-2.957, -.841, .509)), Vector((-2.452, -.426, .324)), tip]
+        else:
+            arm = [root, root.lerp(tip, .36)-UP*.062, root.lerp(tip, .78)-UP*.044, tip]
+        path, widths = smooth_path(arm, [.025, .014, .0057, .0015], 5)
         wood.tube(path, widths, 13, grain=.53)
         _rime(powder, path[3:11], widths[3:11], rng, grains=grains)
         for k in range(3, len(path)):
@@ -120,9 +126,10 @@ def _near_fir(g, group):
                                            [.0037, .00195, .00052], 3)
                 wood.tube(shoot, radii, 7)
                 _needles(needles, shoot, rng)
-                if rng.random() < .33:
+                if rng.random() < .22:
                     _rime(powder, shoot[1:6], radii[1:6], rng,
-                          breadth=rng.uniform(.009, .017), grains=grains)
+                          breadth=rng.uniform(.0028, .0062), grains=grains)
+        _needles(needles, path[-3:], rng)
     trunk.emit(group, "Silver fir  •  Near trunk", g.tree_bark)
     wood.emit(group, "Silver fir  •  Springwood", g.shoot)
     needles.emit(group, "Silver fir  •  Two-ranked sprays", g.needles)
@@ -228,17 +235,51 @@ def _retained(leaves, p, heading, rng):
             leaves.faces.extend(((a-3, a, a+1, a-2), (a-2, a+1, a+2, a-1)))
 
 
+def _collar(points, widths, parent, radius):
+    """Flare the child just where it emerges through its parent's bark."""
+    origin = points[0]
+    walk = parent.normalized()
+    # Measure distance out from the parent axis. A steep crotch emerges
+    # farther along the child than one growing horizontally.
+    stations = iter((radius*.72, radius*.98, radius*1.28, radius*1.65))
+    mark = next(stations)
+    line, sizes = [origin], [widths[0]]
+    previous = 0.
+    for j in range(1, len(points)):
+        distance = (points[j]-origin).cross(walk).length
+        while mark is not None and previous < mark <= distance:
+            t = (mark-previous)/(distance-previous)
+            if .08 < t < .92:
+                line.append(points[j-1].lerp(points[j], t))
+                sizes.append(widths[j-1]*(1.-t)+widths[j]*t)
+            mark = next(stations, None)
+        line.append(points[j])
+        sizes.append(widths[j])
+        previous = distance
+        if mark is None:
+            line.extend(points[j+1:])
+            sizes.extend(widths[j+1:])
+            break
+    for i, p in enumerate(line):
+        x = (p-origin).cross(walk).length/radius
+        if x > 1.68:
+            break
+        sizes[i] *= 1.+.39*max(0., 1.-abs(x-.98)/.7)**1.39
+    return line, sizes
+
+
 def _laterals(tips, snow, base, vector, radius, rng, near, leaves=None):
     """Turn a shoot back toward the light, then fork at staggered nodes."""
     length = vector.length
     cross = UP.cross(vector).normalized()
-    kink = cross*rng.uniform(-.13, .14)*length
-    bow = UP*rng.uniform(-.19, .053)*length
-    controls = [base, base+vector*.29+kink+bow, base+vector*.70-kink*.52+bow,
-                base+vector]
-    points, widths = smooth_path(controls, [radius, radius*.77, radius*.41, radius*.08],
+    kink = cross*rng.uniform(-.076, .087)*length
+    bow = UP*rng.uniform(-.122, .036)*length
+    upturn = UP*(.133*length-.094*vector.z)
+    controls = [base, base+vector*.29+kink+bow*.62, base+vector*.70-kink*.22+bow,
+                base+vector+upturn]
+    points, widths = smooth_path(controls, [radius*1.19, radius*.72, radius*.39, radius*.068],
                                  3 if near else 2)
-    tips.tube(points, widths, 7 if near else 5)
+    tips.tube(points, widths, 7 if near and radius > .009 else 5)
     if near and radius > .007 and rng.random() < .38:
         _rime(snow, points[1:6], widths[1:6], rng)
     sign = rng.choice((-1, 1))
@@ -251,22 +292,28 @@ def _laterals(tips, snow, base, vector, radius, rng, near, leaves=None):
         delta = (lead*.75 + cross*sign*rng.uniform(.31, .87)
                  + _radial(rng.random()*tau)*.36 + UP*rng.uniform(.06, .69))
         delta *= length*rng.uniform(.14, .43)
-        arc = _radial(rng.random()*tau)*(.092*delta.length)
-        r = min(widths[j]*.68, .0067)
-        sprig = [joint, joint+delta*.32+arc, joint+delta*.71+arc*.59, joint+delta]
-        tips.tube(sprig, [r, r*.73, r*.46, r*.13], 6 if near else 5)
+        arc = _radial(rng.random()*tau)*(.069*delta.length)
+        r = min(widths[j]*.73, .0076)
+        sprig = [joint, joint+delta*.32+arc, joint+delta*.71+arc*.59,
+                 joint+delta+UP*delta.length*.11]
+        tips.tube(sprig, [r*1.12, r*.75, r*.45, r*.092], 5)
         if retained and delta.length > .068 and rng.random() < .76:
             for k in range(rng.randint(2, 5)):
                 a = rng.choice((1, 2))
                 p = sprig[a].lerp(sprig[a+1], rng.random())
                 _retained(leaves, p, heading+k*2.39, rng)
         if near and rng.random() < .71:
-            spur = delta*.34 + (lead+UP)*delta.length*.21
+            spur = (lead*.34+UP*.59-cross*sign*.31)*delta.length
             tips.tube([sprig[2], sprig[2]+spur*.51+arc, sprig[2]+spur],
-                      [r*.37, r*.21, r*.074], 5)
+                      [r*.42, r*.24, r*.062], 5)
+        if j % 3 == 2 and delta.length > .14:
+            # A second, more upright season's growth on an older side bud.
+            whip = (UP*.54-lead*.22+cross*sign*.18)*delta.length
+            tips.tube([sprig[1], sprig[1]+whip*.49-arc, sprig[1]+whip],
+                      [r*.57, r*.35, r*.088], 5)
 
 
-def _fork(wood, tips, snow, start, heading, reach, width, rng, near):
+def _fork(wood, tips, snow, start, heading, reach, width, rng, near, parent, parent_radius):
     """Heavy bent scaffold, then unequal limbs on the actual centre line."""
     out = _radial(heading)
     aside = UP.cross(out)
@@ -281,9 +328,14 @@ def _fork(wood, tips, snow, start, heading, reach, width, rng, near):
         sideways = bend*sin(3.13*t)+turn*t*t
         lift = .115*(1.-(1.-t)**6)+rise*t**1.67+sag*sin(pi*t)**2
         knots.append(start+(out*t+aside*sideways+UP*lift)*reach)
+    heavy = width > .032
     points, radii = smooth_path(knots, [width*k for k in (1., .83, .67, .42, .18, .023)],
-                                3 if near else 2)
-    wood.tube(points, radii, 14 if near else 8, grain=.77, offset=(rng.random(), rng.random()))
+                                3 if near or heavy else 2)
+    if heavy or (near and width > .008):
+        line, sizes = _collar(points, radii, parent, parent_radius)
+    else:
+        line, sizes = points, radii
+    wood.tube(line, sizes, 14 if near else 8, grain=.93, offset=(rng.random(), rng.random()))
     if near and width > .014:
         j = rng.randrange(1, 5)
         n = j + rng.randint(4, 9)
@@ -307,7 +359,7 @@ def _drift(g, snow, base, radius, rng, *, distant=False):
     wide = rng.uniform(.26, .52)+radius*1.63
     height = rng.uniform(.061, .128)+radius*.68
     sides = 12 if distant else 26
-    steps = (0., .25, .6, 1.) if distant else (0., .12, .29, .45, .68, .84, 1.)
+    steps = (0., .25, .6, 1.) if distant else (0., .09, .18, .27, .38, .53, .68, .84, 1.)
     centre = len(snow.verts)
     snow.verts.append(base+UP*height*.61)
     for t in steps:
@@ -320,6 +372,11 @@ def _drift(g, snow, base, radius, rng, *, distant=False):
             # Sink into the uphill side and ride higher against the bark.
             mound = height*(lee+.13*sin(7*a-3*t))*((1.-t)**1.39)
             mound += height*.29*sin(pi*t)*(.69+.31*sin(4*a+2*t+roll))
+            if not distant:
+                # A shallow, scalloped lip where the trunk shields the drift.
+                shoulder = .26+.084*cos(3*a+roll)+.043*sin(6*a)
+                crust = max(0., 1.-abs(t-shoulder)/.16)
+                mound += height*crust*(.12+.071*cos(a-phase)+.063*sin(5*a))
             p.z = g.plant_height(p.x, p.y) + mound - .115*t**5
             snow.verts.append(p)
         for i in range(sides):
@@ -366,21 +423,44 @@ def _tree(wood, tips, snow, base, height, radius, rng, near, habit="open"):
                   fork+side*off+UP*height*(lift*.72)+across*off*.09,
                   fork+side*off*.91+UP*height*lift+across*off*.27]
         widths = [radius*x for x in (.574, .461, .319, .182, .032)]
-        wood.tube(*smooth_path(second, widths, 4 if near else 3), 16 if near else 10,
-                  grain=1.38, offset=(rng.random(), rng.random()))
+        line, sizes = smooth_path(second, widths, 4 if near else 3)
+        if near or widths[0] > .032:
+            line, sizes = _collar(line, sizes, nodes[5]-nodes[3], radii[4])
+        wood.tube(line, sizes, 16 if near else 10, grain=1.38, offset=(rng.random(), rng.random()))
         for j in (1, 2, 3):
             _fork(wood, tips, snow, second[j], heading+2.17*j, height*rng.uniform(.18, .32),
-                  widths[j]*.64, rng, near)
+                  widths[j]*.64, rng, near, second[j+1]-second[j-1], widths[j])
     phase = rng.random()*tau
     spread = 1.23 if habit == "orchard" else rng.uniform(.77, 1.15)
     first = 6 if habit == "clear" else rng.choice((4, 4, 5))
     for index in range(first, len(nodes)):
         phase += rng.uniform(1.23, 3.33)
         reach = height*rng.uniform(.18, .4)*(1.37-.091*index)*spread
-        _fork(wood, tips, snow, nodes[index], phase, reach, radii[index]*.61, rng, near)
+        axis = nodes[min(index+1, len(nodes)-1)]-nodes[index-1]
+        _fork(wood, tips, snow, nodes[index], phase, reach, radii[index]*.61, rng, near,
+              axis, radii[index])
         if rng.random() < .19:
             _fork(wood, tips, snow, nodes[index], phase-1.42, reach*.71, radii[index]*.36,
-                  rng, near)
+                  rng, near, axis, radii[index])
+    if habit in ("orchard", "clear"):
+        # A low wound and sparse regrowth below the main crown. Keep the
+        # new shoots on the outer side of each tree, away from the lid.
+        joint = nodes[4]
+        out = _radial(-.74 if habit == "clear" else 1.04)
+        tangent = nodes[5]-nodes[3]
+        scar = joint+out*radius*1.41+UP*.058
+        wound = [joint, joint.lerp(scar, .81), scar]
+        widths = [radius*.36, radius*.27, radius*.214]
+        wood.tube(*_collar(wound, widths, tangent, radii[4]), 13, grain=.86)
+        for _ in range(2 if habit == "clear" else 4):
+            step = out*.32 + UP*rng.uniform(.21, .87)+UP.cross(out)*rng.uniform(-.34, .18)
+            _laterals(tips, snow, wound[1], step, rng.uniform(.006, .013), rng, True)
+    elif not near and radius > .074:
+        # Side buds on the older bank trees interrupt the long bare section
+        # where the main scaffold is above the upper edge of the frame.
+        for j in (3, 4):
+            step = _radial(heading+2.39*j)*rng.uniform(.37, .82)+UP*rng.uniform(.43, 1.13)
+            _laterals(tips, snow, nodes[j], step, radii[j]*.17, rng, False)
 
 
 def _briar(wood, stems, snow, leaves, root, heading, height, radius, rng, near):
@@ -389,10 +469,11 @@ def _briar(wood, stems, snow, leaves, root, heading, height, radius, rng, near):
     side = UP.cross(out)*rng.uniform(-.32, .36)
     run = rng.uniform(.47, 1.24)
     tip = rng.uniform(.31, 1.18)
+    knee = .23+.093*sin(heading*3.1+height)
     joints = [root,
-              root+(out*run*.13+side*.36+UP*.28)*height,
-              root+(out*run*.38+side+UP*.51)*height,
-              root+(out*run*.74+side*.75+UP*(.54+.27*tip))*height,
+              root+(out*run*knee*.46+side*.27+UP*knee)*height,
+              root+(out*run*.38+side+UP*(.19+knee+.08*tip))*height,
+              root+(out*run*.74+side*.75+UP*(.24+knee*.63+.36*tip))*height,
               root+(out*run+side*.64+UP*tip)*height]
     widths = [radius*s for s in (1., .78, .54, .31, .052)]
     path, w = smooth_path(joints, widths, 3 if near else 2)
@@ -412,6 +493,32 @@ def _briar(wood, stems, snow, leaves, root, heading, height, radius, rng, near):
         _laterals(stems, snow, path[j], direction*length, w[j]*.66, rng, near, leaves)
         sign *= -1
     return path, w
+
+
+def _coppice(wood, twigs, snow, leaves, foot, heading, span, rng):
+    """Old cut stool, a leaning leader and short shoots of different ages."""
+    wind = _radial(heading)
+    joint = foot+UP*span*.11+wind*.067
+    r = .023*span
+    wood.tube([foot-UP*.39, foot, joint, joint+UP*.056],
+              [r*1.78, r*1.31, r, r*.73], 9, grain=1.5)
+    for i in range(5):
+        direction = _radial(heading+i*2.39+rng.uniform(-.42, .32))
+        height = span*(1.-.154*i)*rng.uniform(.83, 1.09)
+        stride = wind*.29+direction*rng.uniform(.17, .76)
+        start = foot.lerp(joint, rng.uniform(.21, .94))
+        bow = UP.cross(direction)*rng.uniform(-.17, .14)
+        tip = start+(UP+stride)*height
+        path, radii = smooth_path([start, start+(stride*.21+UP*.32+bow*.53)*height,
+                                    tip-(UP*.31+stride*.26+bow)*height, tip],
+                                   [r*.47, r*.34, r*.189, .0011], 3)
+        wood.tube(path, radii, 7, grain=.68, offset=(rng.random(), rng.random()))
+        for j in sorted(rng.sample(range(2, 9), 4)):
+            fan = _radial(heading+2.39*j+i)
+            reach = height*rng.uniform(.21, .49)
+            delta = (fan*.78+UP*rng.uniform(.17, .91)+wind*.39)*reach
+            _laterals(twigs, snow, path[j], delta, radii[j]*.71, rng, False,
+                      leaves if i == 2 else None)
 
 
 def _thickets(g, group):
@@ -444,6 +551,16 @@ def _thickets(g, group):
                     axis = (path[j]-path[j-1]).normalized()
                     p = path[j] + run*widths[j]*(-1 if j % 2 else 1)
                     buds.oval(p, (.0018, .0016, .0045), axis, 7, 3, tip=.39)
+    # Loose groups behind the hedge. Stagger crowns in depth and lean
+    # across the bank, leaving an opening above the lid in both views.
+    for i, (x, y, angle, reach) in enumerate((
+            (14.63, -2.63, .73, 1.89), (12.07, -5.72, -1.31, 2.14),
+            (24.29, 17.82, 2.17, 3.08), (20.36, 10.27, .88, 2.61),
+            (26.38, 11.55, -1.54, 2.04))):
+        base = _foot(g, x, y)
+        rng = Random(10578+i)
+        _drift(g, snow, base, .023*reach, rng, distant=True)
+        _coppice(wood, stems, snow, leaves, base-UP*.066, angle, reach, rng)
     wood.emit(group, "Hedge  •  Old bent stems", g.tree_bark)
     stems.emit(group, "Hedge  •  Tangled winter growth", g.shoot)
     buds.emit(group, "Hedge  •  Overwintering buds", g.bud)
@@ -462,9 +579,10 @@ def _grove(g, group):
              (4.14, 5.32, 4.91, .139), (6.52, 8.29, 7.52, .134),
              (7.48, -5.84, 6.18, .147)]
     wood, tips, snow, straw = Batch(uv=True), Batch(), Batch(), Batch()
-    for j, angle, reach, width in ((1, 2.71, .59, .024), (2, 1.53, .85, .018),
+    for j, angle, reach, width in ((1, 2.49, .49, .024), (2, 1.53, .85, .018),
                                    (3, 3.37, .82, .014), (4, 2.15, .41, .008)):
-        _fork(wood, tips, snow, g.willow[j], angle, reach, width, Random(772+j), True)
+        _fork(wood, tips, snow, g.willow[j], angle, reach, width, Random(772+j), True,
+              g.willow[j]-g.willow[j-1], g.willow_radii[j])
     for i, (x, y, height, radius) in enumerate(trees):
         base = _foot(g, x, y)
         habit = {1: "split", 5: "clear", 6: "orchard"}.get(i, "open")
@@ -484,15 +602,15 @@ def _spray(wood, blades, base, vector, rng):
     bend = UP*vector.length*rng.uniform(-.37, -.11)
     line = [base+vector*t+bend*(4*t*(1.-t)) for t in (0., .25, .5, .75, 1.)]
     wood.tube(line, [.006, .0042, .0031, .0019, .00073], 5)
-    for i in range(9):
-        t = (i+.2)/9.
+    for i in range(8):
+        t = (i+rng.uniform(.09, .77))/8.
         index = int(t*4)
         joint = line[index].lerp(line[index+1], t*4-index)
         for side in (-1, 1):
-            lean = lateral*side + UP*rng.uniform(-.34, .52)
-            reach = (1.-.49*t)*min(rng.uniform(.113, .218), .046+.46*vector.length)
+            lean = lateral*side*rng.uniform(.46, 1.1) + UP*rng.uniform(-.34, .52)
+            reach = (1.-.46*t)*min(rng.uniform(.136, .276), .055+.47*vector.length)
             axis = (vector.normalized()+lean)*reach
-            edge = UP.cross(axis).normalized()*min(rng.uniform(.014, .03), .23*reach)
+            edge = UP.cross(axis).normalized()*min(rng.uniform(.018, .041), .26*reach)
             knee = joint + axis*.51 - UP*min(.016, .21*reach)
             j = len(blades.verts)
             blades.verts.extend((joint, knee-edge, knee+UP*(edge.length*.67), knee+edge,
@@ -501,8 +619,27 @@ def _spray(wood, blades, base, vector, rng):
                                  (j+1, j+4, j+2), (j+2, j+4, j+5, j+3)))
 
 
+def _whorls(variant, rng):
+    """Successive years leave unequal fans, partly stripped on the windy side."""
+    tiers = (9, 10, 12)[variant]
+    skirt = (.075, .14, .23)[variant]
+    phase = rng.random()*tau
+    wind = rng.random()*tau
+    for level in range(tiers):
+        phase += rng.uniform(.53, 1.47)
+        rise = level+rng.uniform(.13, .72)
+        count = rng.randint(4, 6) if variant == 0 else rng.randint(3, 5)
+        for i in range(count):
+            angle = phase+tau*(i+rng.uniform(-.24, .24))/count
+            t = skirt+(1.-skirt)*(rise+rng.uniform(-.11, .16))/tiers
+            shelter = .88+.21*cos(angle-wind)+.12*sin(2*angle+level)
+            if level < 3 and shelter < .7 and i % 2:
+                continue
+            yield t, angle, shelter
+
+
 def _fir(wood, green, snow, variant, rng):
-    """Broken tiers of downward bows and raised tips along a bending leader."""
+    """A low broad skirt, a rising crown and a taller, storm-bared leader."""
     height = (4.38, 6.37, 8.92)[variant]
     radius = height*rng.uniform(.014, .019)
     tilt = _radial(rng.random()*tau)*rng.uniform(.031, .118)
@@ -513,29 +650,27 @@ def _fir(wood, green, snow, variant, rng):
         spine.append(((UP+tilt)*t+bend*sin(pi*t))*height)
         widths.append(radius*(.042+(1.-t)**.82+.42*(1.-t)**23))
     wood.tube([-UP*.38, *spine], [radius*1.72, *widths], 14, grain=1.32)
-    phase = rng.random()*tau
-    spread = (.284, .234, .192)[variant]
-    for i in range(44):
-        t = .083+(i+rng.random())*.917/44.
-        phase += rng.uniform(1.36, 2.91)
+    spread = (.363, .283, .213)[variant]
+    for t, phase, shelter in _whorls(variant, rng):
         out = _radial(phase)
         side = UP.cross(out)
         j = min(23, int(24*t))
         root = spine[j].lerp(spine[j+1], 24*t-j)
-        extent = (.087+spread*height*(1-t)**.83)*rng.uniform(.69, 1.18)
-        tip = root + (out+UP*(t*.43-rng.uniform(.18, .34)))*extent
-        bow = root.lerp(tip, .54)+(side*rng.uniform(-.18, .15)-UP*rng.uniform(.08, .21))*extent
+        extent = (.106+spread*height*(1.-t)**.72)*shelter*rng.uniform(.79, 1.24)
+        pitch = (.11, .26, -.04)[variant]+.33*t-rng.uniform(.11, .29)
+        tip = root + (out+UP*pitch)*extent
+        bow = root.lerp(tip, .54)+(side*rng.uniform(-.18, .15)-UP*rng.uniform(.06, .18))*extent
         path, radii = smooth_path([root, bow, tip], [.036*(1-t)+.003, .017*(1-t)+.002,
                                                     .0016], 3)
         wood.tube(path, radii, 7, grain=.42)
-        for j in range(1, 7):
+        for j in range(2, 7):
             axis = (path[j]-path[j-1]).normalized()
-            delta = side*(-1 if j % 2 else 1)+axis*rng.uniform(.32, 1.26)
-            delta -= UP*rng.uniform(.05, .49)
-            vector = delta*extent*(1.11-.12*j)*rng.uniform(.28, .54)
+            delta = side*(-1 if j % 2 else 1)+axis*rng.uniform(.34, 1.21)
+            delta -= UP*rng.uniform(-.06, .44)
+            vector = delta*extent*(1.14-.125*j)*rng.uniform(.36, .64)
             _spray(wood, green, path[j], vector, rng)
-        if rng.random() < .56 and extent > .42:
-            _rime(snow, path[1:6], radii[1:6], rng, breadth=rng.uniform(.062, .119))
+        if rng.random() < .46 and extent > .42:
+            _rime(snow, path[1:6], radii[1:6], rng, breadth=rng.uniform(.028, .077))
     return radius
 
 
@@ -543,12 +678,33 @@ def _understorey(wood, twigs, snow, leaves, variant, rng):
     """Staggered bases, a prevailing lean and overlapping low sprays."""
     span = (.91, 1.65, 1.24, 2.38, 1.86)[variant]
     wind = rng.random()*tau
+    if variant == 3:
+        _coppice(wood, twigs, snow, leaves, Vector((0, 0, 0)), wind, span, rng)
+        return .023*span
     for _ in range((5, 3, 6, 4, 5)[variant]):
         foot = _radial(rng.random()*tau)*rng.uniform(.033, .31)
         remnant = leaves if variant in (0, 2, 4) and rng.random() < .83 else None
         _briar(wood, twigs, snow, remnant, foot, wind+rng.uniform(-1.93, 2.35),
                span*rng.uniform(.53, 1.11), rng.uniform(.014, .032), rng, False)
     return .071
+
+
+def _habit(p, kind, variant):
+    """Vary the visible banks without drawing new locations for the set."""
+    if p.x < 0:
+        if abs(p.y) < .24*(.104-p.x)+.31:
+            return "Scrub", variant % 3
+    else:
+        bearing = (p.y+.87)/(p.x+2.62)
+        if .416 < bearing < .505 and kind != "Scrub":
+            # A thin leader stood alone on the lip of the rise at 100.
+            return "Scrub", 3 if p.x > 15. else 4
+        if kind == "Fir" and -.062 < bearing < .33:
+            # Put the broad, low fan between two taller, thinner crowns.
+            if bearing < .10:
+                return "Fir", 2
+            return "Fir", 0 if bearing < .227 else 1
+    return kind, variant
 
 
 def _form(g, group, kind, variant):
@@ -617,7 +773,7 @@ def _woodland(g, group):
                     kind, number = "Fir", 3
                 else:
                     kind, number = "Deciduous", 6
-                key = (kind, rng.randrange(number))
+                key = _habit(p, kind, rng.randrange(number))
                 new = key not in forms
                 if new:
                     forms[key] = _form(g, group, *key)
@@ -636,7 +792,7 @@ def _woodland(g, group):
                     if not new:
                         group.objects.link(tree)
                     tree.matrix_world = matrix
-                _drift(g, banks, base, radius*w, drifts, distant=True)
+                _drift(g, banks, base, radius*w, drifts, distant=band > 0 or radius*w < .08)
                 if band == 0 and kind != "Scrub" and drifts.random() < .72:
                     _lee(g, straw, base, radius*w, drifts)
                 planted += 1
