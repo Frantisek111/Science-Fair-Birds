@@ -179,12 +179,13 @@ def deposit(snow, start, end, width, depth, rng, grains=None):
                   sides=8, rings=3, rough=.14)
 
 
-def _shoot(wood, buds, seams, root, delta, radius, rng, *, split=False):
+def _shoot(wood, buds, seams, root, delta, radius, rng, *, split=False, stem=True):
     """Young red stems with alternate nodes and overlapping bud scales."""
     bend = Vector((rng.uniform(-1, 1), rng.uniform(-1, 1), .6))*delta.length*.085
     path, widths = smooth_path([root, root+delta*.42+bend, root+delta*.72+bend, root+delta],
                                [radius, radius*.77, radius*.57, radius*.30], 4)
-    wood.tube(path, widths, sides=10)
+    if stem:
+        wood.tube(path, widths, sides=10)
     for j, k in enumerate((3, 6, 9, 12)):
         axis = (path[k]-path[k-1]).normalized()
         side = axis.cross(Vector((.4, .9, .1))).normalized() * (-1 if j % 2 else 1)
@@ -209,10 +210,10 @@ def _shoot(wood, buds, seams, root, delta, radius, rng, *, split=False):
 def _tip_profile(arm, widths):
     """Sample the fixed wood from the last straight knot to the spring hinge."""
     # In Day the last two spans differ markedly in foreshortening.
-    # Lead out along -Y, ease through the lateral shoots, then turn into the
-    # hanging end. The knots themselves locate live shoots and must stay put.
+    # Continue the low arch beyond the dry grip through the lateral shoots,
+    # then turn into the hanging end. The knots locate the live shoots.
     directions = [Vector(v).normalized() for v in (
-        (0, -1, 0), (-.48, -1, -.42), (-.55, -1, -.30),
+        (-.105, -1, -.157), (-.48, -1, -.42), (-.55, -1, -.30),
         (-.43, -1, -.34), (-1.55, -1, -.55))]
 
     def sample(i, t):
@@ -245,10 +246,6 @@ def _bud_fork(grip, buds, seams, snow, grains, profile, side):
     root, _, _ = profile(12, .36)
     _shoot(grip, buds, seams, root, Vector((-.006, -.023, .008)),
            .00186, rng, split=True)
-    # Seat the moving root inside a fixed collar. The two cylinder caps
-    # otherwise meet at an angle and open a small wedge during recoil.
-    hinge, r, axis = profile(12, 1.)
-    grip.oval(hinge, (1.06*r, 1.08*r, 1.46*r), axis, 16, 6, tip=.055, rough=.022)
 
 
 def _lower_limb(p, start):
@@ -267,13 +264,17 @@ def _lower_limb(p, start):
 def _side_growth(grip, buds, seams, snow, grains, root, node):
     """Two winters of regrowth below the grip. Keep the release seed separate."""
     rng = Random(4866)
-    # A broken bud spur on the camera side of the bend, already outside
-    # the straight seat. Its exposed wood occupies the middle of the cut.
-    run = Vector((-.011, -.004, .003))
-    end = node+run
-    grip.tube([node, node+run*.59, end], [.0031, .0037, .0026], 12, grain=.68)
-    seams.oval(end, (.0021, .0019, .00038), run, 10, 3, rough=.12)
-    snow.oval(node+run*.79+UP*.0028, (.0029, .0021, .0036), run, 9, 4, rough=.28)
+    # A short overwintering bud below the approach. Let its scales enclose
+    # the end of the taper instead of presenting a blunt cut to Day.
+    end = node+Vector((-.010, .003, -.006))
+    path, w = smooth_path([node, node+Vector((-.006, .001, -.003)), end],
+                          [.0031, .0022, .00079], 3)
+    grip.tube(path, w, 12, grain=.47)
+    axis = (end-path[-2]).normalized()
+    top = (UP-axis*axis.z).normalized()
+    seams.oval(end, (.0012, .0011, .0006), axis, 10, 3, rough=.09)
+    buds.oval(end+axis*.0013, (.0011, .00095, .00215), axis, 10, 5, tip=.38)
+    snow.oval(path[4]+top*(.81*w[4]), (.0018, .0014, .0026), axis, 9, 4, rough=.22)
     for delta, spur, radius in (((.087, -.026, .044), (.037, .008, -.019), .0045),
                                 ((-.065, .018, .035), (-.028, -.019, .042), .0032)):
         branch, widths = _shoot(grip, buds, seams, root, Vector(delta), radius, rng)
@@ -287,8 +288,129 @@ def _side_growth(grip, buds, seams, snow, grains, root, node):
                 radius*1.41, radius*1.12, rng, grains)
 
 
+def _young_bark(g):
+    """Keep the one-metre willow scan, with shallower fissures on the young wood."""
+    mat = g.bark.copy()
+    mat.name = "Willow  •  Cinnamon over green-grey bark"
+    tree = mat.node_tree
+    old = {node.bl_idname: node for node in tree.nodes}
+    old["ShaderNodeNormalMap"].inputs["Strength"].default_value = .18
+    old["ShaderNodeBump"].inputs["Distance"].default_value = .00038
+    bsdf = old["ShaderNodeBsdfPrincipled"]
+    bsdf.location = (1000, 300)
+    old["ShaderNodeOutputMaterial"].location = (1320, 300)
+
+    def node(kind, x, y):
+        n = tree.nodes.new("ShaderNode"+kind)
+        n.location = (x, y)
+        return n
+
+    # Axial UVs stay on the bark through recoil. The older willow is
+    # visible in patches between fine, long cinnamon-coloured ridges.
+    stretch = node("VectorMath", -1110, 1020)
+    stretch.operation = 'MULTIPLY'
+    tree.links.new(old["ShaderNodeTexCoord"].outputs["UV"], stretch.inputs[0])
+    stretch.inputs[1].default_value = (1., .23, 1.)
+    grain = node("TexNoise", -810, 1050)
+    tree.links.new(stretch.outputs[0], grain.inputs["Vector"])
+    grain.inputs["Scale"].default_value = 720.
+    grain.inputs["Detail"].default_value = 3.
+    bark = node("ValToRGB", -420, 1050)
+    tree.links.new(grain.outputs["Fac"], bark.inputs[0])
+    dark, light = bark.color_ramp.elements
+    dark.position, dark.color = .29, (.042, .018, .012, 1.)
+    light.position, light.color = .72, (.286, .156, .077, 1.)
+    bark.color_ramp.elements.new(.53).color = (.124, .055, .029, 1.)
+    mix = node("MixRGB", 400, 710)
+    mix.inputs[0].default_value = .31
+    tree.links.new(bark.outputs[0], mix.inputs[1])
+    tree.links.new(bsdf.inputs["Base Color"].links[0].from_socket, mix.inputs[2])
+    tree.links.new(mix.outputs[0], bsdf.inputs["Base Color"])
+    skin = node("Bump", 475, -110)
+    skin.inputs["Distance"].default_value = .00019
+    skin.inputs["Strength"].default_value = .46
+    tree.links.new(grain.outputs["Fac"], skin.inputs["Height"])
+    tree.links.new(old["ShaderNodeBump"].outputs[0], skin.inputs["Normal"])
+    tree.links.new(skin.outputs[0], bsdf.inputs["Normal"])
+    return mat
+
+
+def _approach(seat, radii):
+    """Run one tangent from the last shoot into the first dry ring."""
+    # Five samples per interval between arm knots 3 and 6. Preserve
+    # their Y stations, both ends and every point in the contact zone.
+    a, b = seat[15], seat[30]
+    slope = seat[20]-seat[10]
+    rise = slope*((a.y-b.y)/(-slope.y))
+    exit_tangent = Vector((0., b.y-a.y, 0.))
+    for j in range(16, 30):
+        t = (a.y-seat[j].y)/(a.y-b.y)
+        blend = t*t*(3.-2*t)
+        seat[j] = a.lerp(b, blend)+(rise*(1.-t)-exit_tangent*t)*(t*(1.-t))
+        radii[j] = radii[15]*(1.-blend)+radii[30]*blend
+    # On the far edge of the seat a small swelling eases into knot 9.
+    # Its outgoing slope matches the first direction in _tip_profile.
+    for j in range(36, 45):
+        t = (seat[35].y-seat[j].y)/(seat[35].y-seat[45].y)
+        seat[j] += Vector((.0022, 0., .0033))*(t*t*(1.-t))
+        radii[j] += .00019*(4.*t*(1.-t))**2
+
+
+def _stem(g, group, grip, seat, radii, free, widths, dry, bend):
+    """One closed, metre-unwrapped sweep through the moving spring joint."""
+    # Blend the last fixed tangent into the live one either side of the
+    # hinge. Retain all original free knots and the snow release point.
+    blend, taper = smooth_path(seat[-3:]+free[1:3], radii[-3:]+widths[1:3], 2)
+    line = seat[:-1]+blend[3:6]+free[1:]
+    sizes = radii[:-1]+taper[3:6]+widths[1:]
+    sizes[-1] *= .33  # tuck the closed end into the terminal bud scale
+    hinge = len(seat)
+    wood = Batch(uv=True)
+    wood.tube(line, sizes, 36, offset=(.317, .41))
+    run = 0.
+    for i, (centre, radius) in enumerate(zip(line, sizes, strict=True)):
+        if i:
+            run += (centre-line[i-1]).length
+        if 30 <= i <= 35:
+            continue
+        # Low, meandering ribs break up the grazing highlight. Ease them
+        # out before reaching the cylindrical grip or the terminal bud.
+        edge = min(1., max(0., (abs(centre.y-TAKEOFF[1])-.030)/.019))
+        relief = min(.00022, radius*.036)*edge
+        for j in range(36):
+            angle = tau*j/36
+            ridge = .47*sin(3*angle+29*run) + .28*cos(6*angle-15*run)
+            ridge += .23*sin(9*angle+2.6*sin(45*run)) + .16*cos(171*run-2*angle)
+            step = max(-.00009, relief*ridge)
+            k = i*36+j
+            p = centre + (wood.verts[k]-centre)*(1.+step/radius)
+            wood.verts[k] = _lower_limb(p, bend)
+    # The change of tangent upstream would otherwise rotate the dry
+    # polygon rings slightly about Y, despite an identical centre line.
+    wood.verts[30*36:36*36] = dry
+    weights = []
+    for i in range(len(line)):
+        weight = (0., .12, .5, .88, 1.)[max(0, min(4, i-hinge+2))]
+        weights.extend([weight]*36)
+
+    # Retain the same object and collection order. The younger side growth
+    # keeps its own cinnamon material and does not inherit the spring hook.
+    first, count = len(wood.verts), len(wood.faces)
+    wood.verts.extend(grip.verts)
+    wood.faces.extend(tuple(first+k for k in face) for face in grip.faces)
+    wood.uv.extend(array("f", [0.])*sum(2*len(face) for face in grip.faces))
+    weights.extend([0.]*len(grip.verts))
+    obj = wood.emit(group, "Willow  •  Bare 12 mm seat and adventitious shoots", g.shoot)
+    obj.data.materials.append(_young_bark(g))
+    obj.data.polygons.foreach_set("material_index", [1]*count+[0]*len(grip.faces))
+    obj.data.update()
+    return obj, weights
+
+
 def build(g):
     """Hold the entire swept contact patch straight through the launch."""
+    from .anatomy import hook
+
     rng = Random(2471)
     origin = Vector(TAKEOFF) - UP*RAIL_RADIUS
     group = g.group("01  •  Launch willow")
@@ -330,7 +452,12 @@ def build(g):
     g.willow_arm = smooth_path(low, sizes, 6)
     trunk.tube(*g.willow_arm, 18, grain=.84, offset=(.32, .25))
     trunk.emit(group, "Willow  •  Fluted trunk and low fork", g.bark)
-    grip.tube(seat, radii, 36)
+    # Preserve the six loaded rings from the original sweep before easing
+    # its approach. No temporary reference geometry enters the scene.
+    reference = Batch()
+    reference.tube(seat[:37], radii[:37], 36)
+    dry = reference.verts[30*36:36*36]
+    _approach(seat, radii)
     # Keep bark pores and bud scars off the exact pad and claw surface.
     for i in (0, 1, 2, 3, 10, 11, 12):
         for _ in range(16):
@@ -347,11 +474,11 @@ def build(g):
             normal = side.cross(axis)
             centre = p + (normal*cos(a) + side*sin(a))*radius*.99
             seams.oval(centre, (.00014, .00013, rng.uniform(.00025, .00074)), axis, 6, 2)
-    # The upper side shoot turns out with the longer bend. Keep its tip
-    # below the bill against the snow in the reverse view.
+    # The upper shoot now continues out along -Y. Its former +Y return
+    # made a tight hook when projected into the 66 mm inspection camera.
     for i, delta in ((1, (-.098, .024, .021)), (2, (-.077, -.044, .032)),
                      (3, (.048, .032, -.025)), (10, (-.062, -.022, -.014)),
-                     (11, (.015, -.051, -.077)), (12, (-.072, .011, .016))):
+                     (11, (.015, -.051, -.077)), (12, (-.037, -.031, .017))):
         shoot = _shoot(grip, buds, seams, arm[i], Vector(delta),
                        rng.uniform(.0015, .0025), rng, split=i >= 10)
         if i == 10:
@@ -366,20 +493,32 @@ def build(g):
     for batch in (grip, snow, grains, buds, seams):
         batch.verts = [_lower_limb(p, arm[4]) for p in batch.verts]
     _side_growth(grip, buds, seams, snow, grains, joint, _lower_limb(seat[18], arm[4]))
-    grip.emit(group, "Willow  •  Bare 12 mm seat and adventitious shoots", g.shoot)
+    tip = arm[-1]
+    axis = Vector((-.067, -.026, -.018))
+    loose = [Batch() for _ in range(5)]
+    path, free = _shoot(*loose[:3], tip, axis, .0021, rng, stem=False)
+    ledge = path[3] + UP*free[3]
+
+    def ledge_support(t):
+        i = min(4, 1+int(4*t))
+        u = 4*t+1-i
+        point = path[i].lerp(path[i+1], u)
+        a = (path[i+1]-path[i-1]).normalized()
+        b = (path[i+2]-path[i]).normalized()
+        return point, free[i]*(1.-u)+free[i+1]*u, a.lerp(b, u).normalized()
+
+    start = path[1]+UP*free[1]
+    _lip(loose[3], loose[4], start, path[5]+UP*free[5]-start,
+         .0023, .0018, rng, support=ledge_support)
+    wood, weights = _stem(g, group, grip, seat, radii, path, free, dry, arm[4])
     buds.emit(group, "Willow  •  Russet bud scales", g.bud)
     seams.emit(group, "Willow  •  Lenticels and leaf scars", g.scar)
     snow.emit(group, "Willow  •  Broken crust", g.snow)
     grains.emit(group, "Willow  •  Hoarfrost at the lip", g.ice)
-    tip = arm[-1]
-    axis = Vector((-.067, -.026, -.018))
-    loose = [Batch() for _ in range(5)]
-    path, radii = _shoot(*loose[:3], tip, axis, .0021, rng)
-    ledge = path[3] + UP*radii[3]
-    deposit(loose[3], path[1]+UP*radii[1], path[5]+UP*radii[5],
-            .0023, .0018, rng, loose[4])
     for batch, mat in zip(loose, (g.shoot, g.bud, g.scar, g.snow, g.ice)):
         obj = batch.emit(group, "Willow  •  Spring tip", mat, pivot=tip)
+        if batch is loose[0]:
+            hook(wood, obj, tip, weights, "Willow  •  Spring flexion")
         for frame in range(LAUNCH, LAUNCH+265):
             t = g.seconds(frame)
             obj.rotation_euler.x = -.089*exp(-11*t)*sin(41*t) if t < .55 else 0.
