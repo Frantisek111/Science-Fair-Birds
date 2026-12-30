@@ -164,7 +164,7 @@ def _end_grain(tree, uv):
     xy = _node(tree, "SeparateXYZ", -1580, -1137)
     tree.links.new(uv, xy.inputs[0])
     cuts = _combine(tree, 'MULTIPLY', xy.outputs[0], 2/.0036, -1340, -1120)
-    distance = _combine(tree, 'PING_PONG', cuts, 1., -1140, -1120)
+    distance = _combine(tree, 'PINGPONG', cuts, 1., -1140, -1120)
     seam = _range(tree, distance, (.006, .054), (.32, 1.), -947, -1080)
     return _combine(tree, 'MULTIPLY', field, seam, -714, -715)
 
