@@ -26,6 +26,7 @@ CLOCK = "069eaec998af055800aa009fdccdf756a9bd85e87686df45e08ac009b47fa3d3"
 WINDOWS = {
     "tap": (1211, 1214, 1216), "enter": (1381, 1382, 1384),
     "relax": (1395, 1396, 1397), "cut": (1255, 1256, 1257),
+    "approach": (1105, 1120, 1137),
     "pickup": (1137, 1142, 1150), "lift": (1150, 1158, 1170),
     "hold": (1170, 1184, 1188), "reach": (1188, 1206, 1211),
     "withdraw": (1216, 1231, 1243), "park": (1243, 1250, 1255),
@@ -112,7 +113,8 @@ def _expected(rig, state):
     wrist, root, rotations, pressure = (human_pose._left if rig.left else human_pose._right)(rig, state)
     turns = {f"{digit} {i}": tuple(q) for digit, chain in rotations.items()
              for i, q in enumerate(chain, 1)}
-    return tuple(wrist), tuple(root), turns, pressure
+    shapes = {k.name: v for k, v in human_pose._web_keys(rig, state)} if rig.left else {}
+    return tuple(wrist), tuple(root), turns, pressure, shapes
 
 
 def _angle(a, b):
@@ -126,7 +128,7 @@ def _mm(point):
 
 
 def _motion(rig, graph, expected, previous, review, errors):
-    target, root, turns, pressure = expected
+    target, root, turns, pressure, shapes = expected
     world = rig.root.evaluated_get(graph).matrix_world.copy()
     bones = rig.arm.evaluated_get(graph).pose.bones
     wrist = world.translation
@@ -139,8 +141,10 @@ def _motion(rig, graph, expected, previous, review, errors):
         angular[name] = _angle(q, Quaternion(turn))
     values = {k: v.key.value for k, v in rig.pads.items()}
     compression = max(abs(values[name]-v) for name, v in pressure.items())
+    web = {name: rig.body.data.shape_keys.key_blocks[name].value for name in shapes}
+    web_error = max((abs(web[name]-v) for name, v in shapes.items()), default=0.)
     drift = (wrist - Vector(target)).length*1000
-    if drift > .003 or max(angular.values()) > .02 or compression > .0001:
+    if drift > .003 or max(angular.values()) > .02 or compression > .0001 or web_error > .0001:
         errors.append(rig.side+" controls")
     last, angles = previous.get(rig.side, (wrist, actual))
     step = (wrist-last).length*1000
@@ -148,7 +152,8 @@ def _motion(rig, graph, expected, previous, review, errors):
     if step > 15 or jump > 25:
         review.append(rig.side+" step")
     previous[rig.side] = wrist.copy(), actual
-    return dict(wrist_mm=_mm(wrist), compression=values, step_mm=round(step, 4),
+    return dict(wrist_mm=_mm(wrist), compression=values, web_keys=web, web_error=web_error,
+                step_mm=round(step, 4),
                 step_deg=round(jump, 4), joint=joint, wrist_error_mm=round(drift, 6),
                 angle_error_deg=round(max(angular.values()), 6), compression_error=compression)
 
@@ -289,20 +294,27 @@ def _targets(frame, state, saved, review):
             review.append(side+" web "+web)
     return dict(phone_mm=_mm(state.phone.location), rotation_rad=state.phone.rotation,
                 low_edge_mm=round(height*1000, 4), pinch=state.left.pinch,
-                support=state.left.support, approach=state.right.approach,
+                support=state.left.support, left_approach=state.left.approach,
+                approach=state.right.approach,
                 pressure=state.right.pressure, key=state.key, press=state.press)
 
 
 def _samples(ctx, checks, states):
     if len(ctx.frames) <= 8:
         return set(ctx.frames)
-    frames = {ctx.first, ctx.frame, ctx.last, 1255, 1256}.intersection(ctx.frames)
+    # Keep the W01 opening and W04 support witnesses even if the warning
+    # peaks move. Sample the free fingers on both sides of each half reach.
+    frames = {ctx.first, ctx.frame, ctx.last, 1113, 1128, *range(1136, 1143),
+              1255, 1256, 1264, 1265, *range(1281, 1291),
+              1292, 1293, 1300, 1308}.intersection(ctx.frames)
     for f in ctx.frames[1:]:
         for name in ("pinch", "support"):
             if (getattr(states[f-1].left, name) == 1.) != (getattr(states[f].left, name) == 1.):
                 frames.update((f-1, f))
     frames.add(max(ctx.frames, key=lambda f: sum(checks[f]["crossings"][k] for k in COUNTS)))
     frames.add(max(ctx.frames, key=lambda f: len(checks[f]["review"])))
+    frames.add(max(ctx.frames, key=lambda f: checks[f]["Left"]["first_web"]["edge_max"]))
+    frames.add(min(ctx.frames, key=lambda f: checks[f]["Left"]["first_web"]["edge_min"]))
     return frames
 
 
