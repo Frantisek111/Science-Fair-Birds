@@ -22,32 +22,49 @@ SIZES = {
 }
 
 
+def _stripe_delta(angle, phase, stripe, t):
+    """Angle from the centre of one of the shell's original broad markings."""
+    return angle-phase-stripe*2.35-.083*sin(5*t+stripe)
+
+
 def _coat(kind, variant, n, phase, chipped, t, radius, angle):
     """Signed distance across the fold, its local strength and the worn end."""
     wave = sin(phase+3.7*t)
+    span = radius
+    heel = (.19+.09*cos(phase))*max(0., (-t-.79)/.21)
     if kind == "shell":
-        # A fine neighbour beside the broad stripe. Leave black oil hulls plain.
-        fold = angle-phase-.29-.052*wave
-        strength = .49*max(0., cos(fold)) if variant % 4 else 0.
+        fold = strength = 0.
+        if variant % 4 and radius:
+            # Pick the nearest stripe around the ring. Reverse the other
+            # shoulders so the sign agrees across the narrow wrap past zero.
+            bands = ((_stripe_delta(angle, phase, i, t), i) for i in range(variant % 4))
+            delta, stripe = max(bands, key=lambda pair: cos(pair[0]))
+            fold = (delta if stripe == 0 else -delta) + .018*wave
+            # Taper the group with the hull and fade before the next centre
+            # can take over. Oil-black variants have no group at all.
+            span = (.76+.24*radius)*(.98+.14*cos(phase+stripe+2.7*t))
+            strength = min(1., max(0., (cos(delta)-.83)*8.))
+            strength *= .84+.15*sin(phase+stripe+4.3*t)
         wear = .31*max(0., (t-.82)/.18)
     elif kind == "groat":
         # Meet the actual depressed meridian (sample 1) on the upper face.
         # The return on the other face is shallower and sometimes interrupted.
-        fold = angle-tau/n-.039*wave
-        strength = (.72+.18*cos(angle))*(1.-.72*max(0., sin(phase+5*t))**2)
+        fold = angle-tau/n-.026*wave-.016*sin(3*phase+9.4*t)
+        strength = (.72+.24*cos(angle))*(1.-.58*max(0., sin(phase+5*t))**2)
+        # A broad cut heel with a broken margin, separate from the point.
+        heel = (.59+.16*sin(phase+3*angle)+.12*cos(7*angle-phase))*max(0., (-t-.61)/.39)
         if chipped:
             # The last ring is cut on a slant. Catch the pale exposed interior
             # at different heights around it, leaving the cut face unpolished.
             wear = min(.93, max(0., (t-.565)*7.4+.16*sin(5*angle+phase)))
         else:
-            wear = .68*max(0., (t-.69)/.31)
+            wear = .78*max(0., (t-.65)/.35)
     else:
         # A single curling overlap of the two glossy millet bracts.
         fold = angle-phase-.17*wave
         strength = .56+.34*cos(fold)
         wear = .61*max(0., (t-.68)/.32)
-    heel = (.19+.09*cos(phase))*max(0., (-t-.79)/.21)
-    return radius*sin(fold), strength*min(1., 2.4*radius), max(heel, wear)
+    return span*sin(fold), strength*min(1., 2.4*radius), max(heel, wear)
 
 
 @lru_cache(maxsize=160)
@@ -107,7 +124,7 @@ def _grain(kind, variation, close, deep=False):
                 depth *= .955+.035*sin(phase+2*angle)
                 stain = 0.
                 for stripe in range(variation % 4):
-                    delta = angle-phase-stripe*2.35-.083*sin(5*t+stripe)
+                    delta = _stripe_delta(angle, phase, stripe, t)
                     line = max(0., cos(delta))**(32+11*((variation+stripe) % 7))
                     fade = .72+.24*sin(5*t+phase+stripe)-.24*t*t
                     stain = max(stain, line*fade)
