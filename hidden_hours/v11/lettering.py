@@ -99,6 +99,15 @@ _LAYOUTS = {
     "reach": Placement((.067, .459, .428, .815), .016, -4., "LEFT", 1, "semi", False, 2.48),
     "grasp": Placement((.065, .541, .415, .811), .012, -5., "LEFT", 1, "semi", False, 2.48),
     "fold": Placement((.067, .564, .471, .898), .080, 4., "LEFT", 1, "regular", True, 2.76),
+    # Follow the beak down the right side of the tray and lift the
+    # next phrase above the gap from the bird's eye to the fixed optic.
+    "perch": Placement((.684, .512, .927, .848), .018, -5., "LEFT", 1, "regular", True),
+    "dip": Placement((.699, .437, .937, .833), .011, 4., "RIGHT", -1, "semi", True,
+                     2.48, register=801),
+    "seed": Placement((.648, .518, .925, .881), .009, 4., "LEFT", 1, "semi", True, 2.38),
+    "turn": Placement((.486, .715, .807, .909), .016, -3., "LEFT", 1, "regular", False,
+                      2.54, register=880),
+    "look": Placement((.346, .692, .682, .908), .027, 3., "RIGHT", -1, "semi"),
     # The observer's hand defines a negative space beside the phone.
     "pick": Placement((.069, .523, .405, .819), .112, -5., "LEFT", 1, "regular", True, 1.94),
     "tap": Placement((.077, .609, .450, .901), .121, 3., "RIGHT", -1, "semi", True, 2.02),
@@ -128,6 +137,7 @@ _SHOTS = {
     "portrait": ("nape", "crown", "back"),
     "flight": ("wing", "ahead", "rise", "brake"),
     "feet": ("ice", "lip", "grip"),
+    "feeding": ("perch", "dip", "seed", "turn", "look"),
     "phone": ("pick", "tap", "rail"),
     "desk": ("keys", "row", "edge"),
 }
@@ -139,6 +149,7 @@ _MARKS = {
     "portrait": {4: ("crown", "back"), 5: ("nape", "crown"), 6: ("back", "nape")},
     "flight": {6: ("ahead", "wing"), 7: ("ahead", "rise"), 8: ("wing", "brake")},
     "feet": {8: ("lip", "ice"), 9: ("ice", "grip", "lip")},
+    "feeding": {9: ("perch", "perch", "perch"), 10: ("dip", "seed"), 11: ("turn", "look")},
     "phone": {13: ("rail",), 14: ("pick", "tap"), 17: ("rail", "pick")},
     "desk": {15: ("edge", "keys"), 16: ("keys", "row"), 17: ("row", "edge"),
              23: ("lid", "column"), 24: ("tick", "stack", "still"), 25: ("count", "away")},
@@ -335,7 +346,7 @@ _ENTRIES = {
     "garden": (.004, -.028, 8., .81), "product": (.019, .003, 5., .63),
     "portrait": (.004, -.009, 7., .74), "flight": (.026, -.006, 4., .49),
     "feet": (.003, -.004, 3., .43), "phone": (.014, -.016, 5., .58),
-    "desk": (.009, .004, 4., .54),
+    "desk": (.009, .004, 4., .54), "feeding": (.012, -.006, 4., .55),
 }
 
 
