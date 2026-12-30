@@ -112,10 +112,13 @@ def _right(rig, state):
     normal = V(r.normal)
     direction = V(r.pad) - V(r.wrist)
     direction -= normal*direction.dot(normal)
-    root = Quaternion(normal, -.18) @ _frame(direction, normal)
+    phone = ease(1 - normal.z, .02, .32)
+    # Pivot about the tapping pad. At an estimated radius of 100 mm the
+    # free thumb sweeps about 24 mm out of the support thumb's path.
+    # Solve the wrist from the rotated contact below. A level key gets no turn.
+    root = Quaternion(normal, -.18 + .24*phone) @ _frame(direction, normal)
     press = r.pressure
     gather = .46*r.approach + .44*(1 - normal.z) + .21*press
-    phone = ease(1 - normal.z, .02, .32)
     release = r.approach*(1-press)
     slack = release*(1-phone)
     rotations = {}
@@ -204,14 +207,14 @@ def _blend(a, b, weight):
 
 
 def _outer(digit, support):
-    # Stay beside the case while it rests on the desk. On lift the ring
-    # leads and the little finger trails it on a shorter, wider arc.
+    # The outer knuckles follow the middle finger with less abduction at
+    # the shared webs. Finish curling in the two free links farther out.
     if digit.name == "Ring":
         flat = _arc(digit, -.26, (.04, .23, .42))
-        folded = _arc(digit, -.56, (.78, 1.63, 2.43))
+        folded = _arc(digit, -.345, (.64, 1.535, 2.37))
         return _blend(flat, folded, ease(support, .16, .94))
     flat = _arc(digit, -.40, (.02, .17, .34))
-    folded = _arc(digit, -.78, (.62, 1.54, 2.32))
+    folded = _arc(digit, -.59, (.56, 1.43, 2.18))
     return _blend(flat, folded, ease(support, .26, 1.))
 
 
@@ -233,8 +236,12 @@ def _left(rig, state):
     wrist = V(grip.wrist) + case @ V((.037 + .006*support, .001, -.014*support))
     targets = {"Thumb": grip.thumb, "Index": grip.index, "Middle": grip.middle}
     pressure = {"Thumb": grip.pinch, "Index": grip.pinch, "Middle": ease(support, .81, 1.)}
-    poles = {"Thumb": V((.86, -.15, .41)), "Index": V((-.69, .20, .74)),
-             "Middle": V((-1., .15, .30))}
+    # The old thumb pole drove the proximal joint out toward the other
+    # hand and pulled the web across the index. Prefer the resting saddle
+    # direction with a lift above the near corner in the case frame.
+    thumb = next(d for d in rig.digits if d.name == "Thumb")
+    poles = {"Thumb": (palm @ thumb.axes[0]) + .65*Z,
+             "Index": V((-.69, .20, .74)), "Middle": V((-1., .15, .30))}
     rotations, constraints = {}, []
     for d in rig.digits:
         if d.name not in targets:
