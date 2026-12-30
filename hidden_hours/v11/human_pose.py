@@ -228,7 +228,7 @@ def pose(rig, state, frame):
 
     # Aim the forearm back to the operator. Keep the sleeve over the wrist
     # section when the palm tips toward the observer.
-    across = -.35 if rig.left else .48 + .72*(1 - state.right.normal.z)
+    across = -.35 if rig.left else .48 + .72*(1 - state.right.normal[2])
     back = V((across, -1., max(-.43, (.063 - wrist.z)/.33))).normalized()
     axis = root.inverted() @ back
     forearm = rig.arm.pose.bones["Forearm"]
