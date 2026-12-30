@@ -107,6 +107,14 @@ The ends of the feathered arm and palm now overlap about the existing wrist hing
 
 Inspect the two 574 cameras in [VIEWS.md](VIEWS.md). Follow the leading line past the thumb and compare the quills on both sides at full size. Check for an oversized wrist, a scalloped edge through the white wing bar and visible skin caps. Inspect 701 and 719 for pale tips appearing below the closed wing and check the same clearances as [CLEARANCE.md](CLEARANCE.md). The wing versus tail measurement concerns the long feathers only. Hold these surfaces for Windows validation.
 
+## Laying the shoulder along the back
+
+The [W06 profile](review/bird-w06-profile.jpg) has coarse, tangled olive tips above the blue shoulder and the [overhead view](review/bird-w06-back411.jpg) shows light and dark seams across their direction. In [Franklin's low pose](https://commons.wikimedia.org/wiki/File:Parus_major_poised.jpg) the short filaments follow the line of the back almost to the white wing bar. The [upright male](https://commons.wikimedia.org/wiki/File:Great_tit_(Parus_major),_North_Rhine-Westphalia.jpg) shows how the olive shades into slate. The short pale edge breaks into separate feathers.
+
+The [shoulder groom](mantle.py) now measures the change in height along the length of each clump. The upper course follows this slope. Small neighbouring groups comb across it together. Five fine tips fan out in order over a broader, lower central web in the close model. The less saturated colour still follows the moving geometry. The change costs no extra feather rows or bones. The white bar, the long flight feathers, the tail and the key that draws the mantle into the body on extension remain independent.
+
+Repeat the [Windows views](VIEWS.md) at 411, 574, 701 and 719. On the profile and from above, look for fine individual tips, continuous coverage up to the neck and slight changes of direction without wiry tangles. Reject a return to a smooth unbroken patch. Watch the triangle above the blue coverts at 701 and check both sides from behind at 719. Look at the same tract in [W04 daylight](review/garden-w04-head.jpg) and the thin-cloud 411 portrait before evaluating any change in lighting direction.
+
 ## Alternatives if the groom falls short
 
 No paid asset has been bought or downloaded. [Triduza's animated rig](https://www.turbosquid.com/3d-models/great-tit-animated-1385915) lists FBX and Maya versions. If considering it, ask the artist for a Cycles close-up showing the eye, toes and unfolding wing and confirm the licence permits the intended project handoff. [Yuriy Dulich's groom](https://www.artstation.com/marketplace/p/63qK/great-tit) specifies Maya, Yeti and Arnold. A Blender production would need an artist-supplied export of the groom with its animation and new shaders. These are possible references for a buying decision. Neither listing establishes a working replacement for this production.
