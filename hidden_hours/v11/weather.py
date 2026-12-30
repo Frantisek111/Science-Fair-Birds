@@ -4,10 +4,11 @@ from random import Random
 
 import bpy
 import numpy as np
+from bpy_extras.anim_utils import action_get_channelbag_for_slot
 from mathutils import Vector
 
 from .branch import Batch, UP
-from .contract import GROUND
+from .contract import GROUND, PROOF
 
 
 def _measure(image):
@@ -90,6 +91,26 @@ def _particle(group, mesh, name, radius, phase):
     return obj
 
 
+def _linear_air(obj):
+    # Auto handles can depend on keys beyond a still's shutter handles.
+    anim = obj.animation_data
+    bag = action_get_channelbag_for_slot(anim.action, anim.action_slot)
+    for curve in bag.fcurves:
+        for key in curve.keyframe_points:
+            key.interpolation = 'LINEAR'
+
+
+def _air_interval(g, samples):
+    """Keep the same passes even above the frame in every landing study."""
+    start, stop = samples[0][1], samples[-1][1]
+    if g.ctx.first <= PROOF[1] and g.ctx.last >= PROOF[0]:
+        # Enclose one picture of camera handles, two of shutter protection
+        # and the surrounding absolute eight-picture sampling intervals.
+        start = min(start, g.seconds((PROOF[0]-3)//8*8))
+        stop = max(stop, g.seconds((PROOF[1]+3+7)//8*8))
+    return start, stop
+
+
 def _showers(g, group, shapes, rng, samples):
     # One world-space population for all cameras. Leave room at the feeder,
     # through the flight corridor and in front of the moving front lens.
@@ -97,6 +118,7 @@ def _showers(g, group, shapes, rng, samples):
                (191, -8.8, 9.4, -5.3, 10.2))
     low, high = GROUND-.48, 4.7
     span = high-low
+    start, stop = _air_interval(g, samples)
     for band, (count, left, right, near, far) in enumerate(regions):
         for i in range(count):
             x, y = rng.uniform(left, right), rng.uniform(near, far)
@@ -109,8 +131,8 @@ def _showers(g, group, shapes, rng, samples):
             speed = rng.uniform(.31, .75)
             # Each crossing has a separate object. No single-frame wrap
             # across the camera or long motion vector during the shutter.
-            first = floor((low-z+speed*samples[0][1])/span)+1
-            last = floor((high-z+speed*samples[-1][1])/span)
+            first = floor((low-z+speed*start)/span)+1
+            last = floor((high-z+speed*stop)/span)
             for cycle in range(first, last+1):
                 obj = _particle(group, shapes[i % len(shapes)], f"Snow  •  Drift {band+1}", r, phase)
                 for frame, t in samples:
@@ -120,6 +142,112 @@ def _showers(g, group, shapes, rng, samples):
                     obj.rotation_euler.x = phase + 2.9*t + .39*sin(2.1*t+phase)
                     obj.keyframe_insert("location", frame=frame)
                     obj.keyframe_insert("rotation_euler", index=0, frame=frame)
+                _linear_air(obj)
+
+
+def _air_samples(g):
+    """Split whole eight-picture intervals on the global clock before cropping."""
+    first, last = g.ctx.first-2, g.ctx.last+2
+    knots = {}
+
+    def split(a, b):
+        ta, tb = g.seconds(a), g.seconds(b)
+        m = (a+b)//2
+        # Refine for flutter at speed and for curvature in the time ramps.
+        if b-a > 1 and (tb-ta > .125 or abs(g.seconds(m)-.5*(ta+tb)) > .0002):
+            split(a, m)
+            split(m, b)
+        elif b > first and a < last:
+            knots[a], knots[b] = ta, tb
+
+    for frame in range(first//8*8, last, 8):
+        split(frame, frame+8)
+    return sorted(knots.items())
+
+
+def _snow_mesh(material, seed, large):
+    """One broken aggregate or six fine plates sharing a small pocket of air."""
+    rng = Random(seed)
+    mesh = Batch()
+    if large:
+        # Overlap the three lobes, exposing different, chipped rims.
+        plates = [(Vector((0., 0., 0.)), .00195)]
+        for sign in (-1, 1):
+            p = Vector((sign*.00165, rng.uniform(-.0009, .0009), sign*.00035))
+            plates.append((p, rng.uniform(.00108, .00148)))
+    else:
+        plates = []
+        for _ in range(6):
+            angle, r = rng.random()*tau, .17*rng.random()**.5
+            p = Vector((r*cos(angle), r*sin(angle), rng.uniform(-.41, .41)))
+            plates.append((p, rng.uniform(.00108, .00152)))
+    for p, r in plates:
+        axis = Vector((rng.uniform(-.79, .79), rng.uniform(-.79, .79), 1.))
+        mesh.oval(p, (r, .84*r, rng.uniform(.34, .62)*r), axis,
+                  sides=6, rings=2, rough=.26)
+    data = bpy.data.meshes.new("Snow  •  Loose aggregate" if large else "Snow  •  Fine plates")
+    data.from_pydata(mesh.verts, [], mesh.faces)
+    data.materials.append(material)
+    return data
+
+
+def _crossing(group, shapes, seed, large, bank, scale, z, speed, samples):
+    """A distinct pass from above the canopy to below the ground."""
+    rng = Random(seed)
+    u = rng.uniform(-1., 1.)
+    v = rng.triangular(-1., 1.)*(.72+.28*cos(5.*u))
+    # Allow for 0.21 m of rotated mesh and the entire gust. The first
+    # band stays at Y > .72 m and X > -.55 m, the second at X > .82 m.
+    if bank:
+        x, y = .38+.53*u+.09*v, 1.40-.26*u+.13*v
+    else:
+        x, y = 1.52-.26*u-.14*v, -.31+.92*u+.11*v
+    phase = rng.random()*tau
+    spin = rng.choice((-1., 1.))*rng.uniform(.86, 2.45)
+    obj = _particle(group, rng.choice(shapes), "Snow  •  "+seed, scale, 0.)
+    for frame, t in samples:
+        wind = 1.03*t+.7*x-.46*y
+        drift = .067*sin(wind)+.021*cos(2.4*t+phase)
+        slip = .056*sin(.9*wind-.48)+.018*sin(3.2*t+phase)
+        obj.location = (x+drift, y+slip, z-speed*t)
+        obj.keyframe_insert("location", frame=frame)
+        if large:
+            obj.rotation_euler.x = .44*sin(4.1*t+phase)+.17*cos(wind)
+            obj.rotation_euler.z = phase+spin*t
+            obj.keyframe_insert("rotation_euler", index=0, frame=frame)
+        else:
+            obj.rotation_euler.z = phase+.16*sin(1.7*t+phase)
+        obj.keyframe_insert("rotation_euler", index=2, frame=frame)
+    _linear_air(obj)
+
+
+def _flurries(g):
+    group = g.group("06b  •  Passing snow")
+    samples = _air_samples(g)
+    start, stop = _air_interval(g, samples)
+    low, high = GROUND-.80, 5.1
+    span = high-low
+    channels = 0
+    for large, label, variants, rate, count in (
+            (False, "Plates", 9, .54, (48, 40)),
+            (True, "Cluster", 5, .92, (26, 20))):
+        shapes = [_snow_mesh(g.ice, f"{label} {i}", large) for i in range(variants)]
+        for side, n in zip(("Bank", "Fir"), count, strict=True):
+            for i in range(n):
+                name = f"{side} {label} {i+1:02d}"
+                rng = Random(name)
+                scale = rng.uniform(.86, 1.17)
+                speed = rate*scale + rng.uniform(-.09, .11)
+                z = rng.uniform(low, high)
+                first = floor((low-z+speed*start)/span)+1
+                last = floor((high-z+speed*stop)/span)
+                for cycle in range(first, last+1):
+                    _crossing(group, shapes, f"{name} {cycle:+d}", large, side == "Bank",
+                              scale, z+cycle*span, speed, samples)
+                    channels += 5 if large else 4
+    group["Air samples per pass"] = len(samples)
+    group["Passes"] = len(group.objects)
+    group["Scalar keys"] = channels*len(samples)
 
 
 def flakes(g):
@@ -144,3 +272,5 @@ def flakes(g):
             response = drag*(1-exp(-t/drag))
             obj.location = position + (velocity+UP*terminal)*response - UP*(terminal*t)
             obj.keyframe_insert("location", frame=frame)
+
+    _flurries(g)
