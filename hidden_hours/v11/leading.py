@@ -1,4 +1,5 @@
-"""Close plumage carried on each of the three articulated leading edges."""
+"""Close plumage and the feathered skin tensioned across the elbow."""
+from array import array
 from math import cos, sin, tau
 from random import Random
 
@@ -85,3 +86,118 @@ def build(bird, parent, index, label, side, material, brush, detailed):
     parts.strip(rows, caps=True)
     bird.mesh(label+" | Skin", parts, material, parent)
     return _coat(bird, parent, index, label, side, brush, detailed)
+
+
+# Local dimensions of the unfolded template, in mm. X climbs from the
+# shoulder to the wrist. The bend of the elbow lies on its positive Y side.
+_SPAN, _BEND, _DEPTH = 30., 13.2, 9.1
+
+
+def _edge(t, a, side):
+    """Short, rounded nose and a cambered return over both arm segments."""
+    f = min(.9998, max(.0002, t))
+    arch = sin(tau*.5*f)**.46
+    elbow = min(f*_SPAN/_BEND, (1.-f)*_SPAN/(_SPAN-_BEND))
+    root = -1.32*arch
+    back = _DEPTH*elbow+1.64*arch
+    u = .5+.5*cos(a)
+    h = (1.42+.49*(1.-u))*arch
+    z = h*sin(a)+side*(.35-.31*u)*arch
+    p = V((t*_SPAN, root+(back-root)*u, z))
+    n = V((-.12*cos(.5*tau*f), h*cos(a), .5*(back-root)*sin(a))).normalized()
+    return p, n
+
+
+def _margin(t, a, side):
+    # The upper row passes from the olive back to the grey wrist. A narrow
+    # warm lining lies on the underside of the armpit in the braking pose.
+    outer = groom.smooth(.05, .65, t)
+    upper = vane.MOSS.lerp(vane.SLATE, .19+.75*outer)
+    lower = vane.ASH.lerp(vane.SILVER, .28+.27*t)
+    lower = lower.lerp(vane.MOSS, .49*(1.-outer))
+    return upper.lerp(lower, groom.smooth(.33, -.44, side*sin(a)))
+
+
+def _small_coverts(bird, parent, label, side, brush, detailed):
+    field = groom.Fibres()
+    rng = Random(83913+side)
+    count = 1420 if detailed else 428
+    for i in range(count):
+        t = .015+.97*(i+rng.random())/count
+        face = 1. if i%2 else -1.
+        a = face*rng.uniform(.49, 3.43)
+        step = rng.uniform(.033, .097)*(.66-t)+rng.uniform(-.027, .059)
+        step = min(1.014-t, max(-.014-t, step))
+        arc = min(abs(a)-.045, rng.uniform(.41, .93))
+        b, nb = _edge(t, a, side)
+        m, nm = _edge(t+.48*step, a-.46*face*arc, side)
+        p, tip_normal = _edge(t+step, a-face*arc, side)
+        tangent = (p-b).cross(nm).normalized()
+        if tangent.length_squared < .98:
+            continue
+        colour = _margin(t, a, side)*rng.uniform(.74, 1.15)
+        extent = rng.uniform(.14, .29)
+        for k in range(4 if detailed else 2):
+            h = rng.uniform(.19, .45)
+            v = tangent*(rng.uniform(-extent, extent) if k else 0.)
+            tip = p+(p-m)*rng.uniform(-.24, .38)+h*tip_normal+v
+            field.tuft((b-.073*nb+.19*v)*.001, (m+.92*h*nm+.69*v)*.001,
+                       tip*.001, nm, tangent, (.67*extent if not k else rng.uniform(.019, .042))*.001,
+                       colour, rng.uniform(.50, .72), (0., 0., 0.), rng.uniform(.86, 1.11))
+    return field.publish(bird, label+" | Leading coverts", brush, joint=parent)
+
+
+def _anchors(obj):
+    """Two endpoint displacements and one elbow shear, common to shell and plumage."""
+    obj.shape_key_add(name="Basis", from_mix=False)
+    coords = array("f", [0.])*(3*len(obj.data.vertices))
+    obj.data.vertices.foreach_get("co", coords)
+    # Stored positions are metres. Multiplying the following weights
+    # (barycentric coordinates scaled by .001) by 25 mm gives metres.
+    elbow = [y/_DEPTH for y in coords[1::3]]
+    wrist = [(x-h*_BEND)/_SPAN for x, h in zip(coords[::3], elbow)]
+    keys = []
+    for label, offset, weights in (("Wrist reach", 0, wrist), ("Elbow station", 0, elbow),
+                                   ("Trailing edge", 1, elbow)):
+        shape = obj.shape_key_add(name=label, from_mix=False)
+        shape.slider_min, shape.slider_max = -1., 1.
+        target = coords[:]
+        target[offset::3] = array("f", (p+25.*w for p, w in zip(coords[offset::3], weights)))
+        shape.data.foreach_set("co", target)
+        keys.append(shape)
+    return keys
+
+
+class Propatagium:
+    """Continuous feathered fold around the shoulder, elbow and wrist triangle."""
+
+    def __init__(self, bird, parent, side, label, material, brush, detailed):
+        self.parent = bird.empty(label+" | Propatagium", parent)
+        self.parent.rotation_mode = "QUATERNION"
+        shell = Shell()
+        rows = []
+        for i in range(58):
+            t = i/57.
+            row = []
+            for j in range(40):
+                a = tau*j/40.
+                p, n = _edge(t, a, side)
+                row.append(((p-.034*n)*.001, _margin(t, a, side)))
+            rows.append(row)
+        shell.strip(rows, caps=True)
+        core = bird.mesh(label+" | Leading fold", shell, material, self.parent)
+        fringe = _small_coverts(bird, self.parent, label, side, brush, detailed)
+        self.keys = [_anchors(o) for o in (core, fringe)]
+
+    def pose(self, frame, wrist, elbow):
+        axis = wrist.normalized()
+        span = wrist.length
+        station = elbow.dot(axis)
+        depth = (elbow-station*axis).length
+        values = ((span-_SPAN)/25., (station-_BEND)/25., (depth-_DEPTH)/25.)
+        if min(depth, span) < .3 or max(map(abs, values)) > 1.:
+            raise ValueError(f"Check leading fold at {frame}")
+        for keys in self.keys:
+            for shape, weight in zip(keys, values):
+                shape.value = weight
+                shape.keyframe_insert(data_path="value", frame=frame)

@@ -63,8 +63,11 @@ class Saddle:
         edge *= smooth(-19.42, -13.1, x)
         # A soft return into the marginal coverts removes the thick dark
         # lip which stood proud of the leading edge in the 411 profile.
-        layer = 2.94+.12*slate+.087*cos(1.69*z+.39*x)
-        layer -= 1.53*smooth(1.81, -.93, z-_wrist(x))
+        layer = 2.68+.043*slate+.087*cos(1.69*z+.39*x)
+        layer -= 1.63*smooth(2.98, -.93, z-_wrist(x))
+        # The short blue coverts sweep into the wing bar like a thin roof,
+        # losing height where the shorter olive ends disappear under them.
+        layer -= .63*slate*smooth(-9.8, -16.3, x)
         layer += .059*sin(2.32*z-.81*x)+.079*cos(1.39*z+.56*x)
         return inner+.12 + max(0., self.flank(x, z)+layer-inner)*edge
 
@@ -100,7 +103,7 @@ def _tufts(bird, fibres, flat, guide, x, z, rng, detail):
     diagonal = 3.03-.311*x+.36*sin(x*.85+z)+.19*cos(.72*z-1.26*x)
     slate = smooth(diagonal+1.55, diagonal-1.46, z+rng.uniform(-.69, .69))
     olive = _MEADOW.lerp(_SEDGE, .31+.15*cos(z+x*.83)+.12*sin(x*3.1+z*.87))
-    steel = _STEEL.lerp(vane.SLATE, .26+.19*sin(z*1.25+x*.34)+.18*edge)
+    steel = _STEEL.lerp(vane.SLATE, .33+.16*sin(z*1.25+x*.34)+.18*edge)
     tone = olive.lerp(steel, slate)
     hue = tone*rng.uniform(.67, 1.25)
     run = rng.uniform(1.49, 3.29)+.29*slate+.49*edge
@@ -113,8 +116,8 @@ def _tufts(bird, fibres, flat, guide, x, z, rng, detail):
     tangent = (tip-root).cross(n1).normalized()
     if tangent.length_squared < .98:
         return
-    radius = rng.uniform(.153, .335)
-    h = rng.uniform(.175, .566)
+    radius = rng.uniform(.127, .29)
+    h = rng.uniform(.126, .445)
     # A thin overlap catches the light on the steel margin without making
     # a continuous ridge which would read as a hard leading edge in profile.
     for j in range(6 if detail else 4):

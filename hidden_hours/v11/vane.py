@@ -108,7 +108,7 @@ def _tone(kind, i, t, u, noise):
     elif kind == "S":
         top = INK.lerp(SLATE, .232+.089*t+.075*sin(1.48*i+.6))
         wear = .021*sin(2.05*i+4.3*t)+.014*noise
-        trim = smooth(-.842+wear, -.962+wear, u)*smooth(.14, .41, t)
+        trim = smooth(-.861+wear, -.982+wear, u)*smooth(.14, .41, t)
         # A long pale outer line breaks up before curling around each
         # terminal. A full-width stripe at the bend reads as a staircase.
         last = .845+.034*sin(1.84*i)
@@ -119,7 +119,7 @@ def _tone(kind, i, t, u, noise):
             worn = smooth(.922, .998, u)*(.19+.067*noise)
             top = top.lerp(CHALK, .90*max(trim, worn, .094*smooth(.986, .999, t)))
         else:
-            top = top.lerp(SILVER, .043*edge+.86*trim)
+            top = top.lerp(SILVER, .037*edge+(.61+.073*cos(i*2.7))*trim)
         underside = SLATE.lerp(SILVER, .39+.19*t)
     elif kind == "R":
         top = INK.lerp(SLATE, .62 if i < 4 else .27)
@@ -141,7 +141,7 @@ def _tone(kind, i, t, u, noise):
         top = INK.lerp(ASH, .19+.68*edge)
         underside = SLATE
     elif kind == "Scapular":
-        top = MOSS.lerp(SLATE, .107+.26*t*t+.084*noise+.053*sin(2.75*i))
+        top = MOSS.lerp(SLATE, .107+.38*t*t+.084*noise+.053*sin(2.75*i))
         top *= .914+.095*abs(u)+.085*sin(2.41*i+4.11*t)
         underside = SLATE
     else:
@@ -219,7 +219,9 @@ class Vane:
         y = line+delta
         z = self.length*(.043*sin(pi*t)-.020*t*t) if self.long else .69*sin(pi*t)
         z += (.16+.042*outer)*delta*(.2*t+.45*sin(self.phase))
-        z -= self.width*(.082 if self.long else .127)*u*u*tip
+        # A narrow quill has almost no web camber. A full trough at t=0
+        # puts two opposing spurs on every covert root.
+        z -= self.width*(.082 if self.long else .111)*u*u*tip*(1. if kind == "R" else shoulder)
         return x, y, z
 
     def form(self):
@@ -233,12 +235,21 @@ class Vane:
         values = [(i/stations, 0., 0.) for i in range(stations+1)]
         if self.detailed:
             values.extend((q, 0., 0.) for q in (.984, .995, .999))
-        if self.long and self.detailed:
+        if self.kind == "R" and self.detailed:
             for k in range(3):
                 t = .38+.24*k+self.rng.uniform(-.041, .04)
                 cut = self.rng.uniform(.072, .209)
                 values.extend(((t-.004, 0., 0.), (t, cut, 1. if k else -1.),
                                (t+.005, 0., 0.)))
+        elif self.long and self.detailed:
+            # A few damaged edges at independent stations. Avoid cutting
+            # successive pale rims at the same place across a closed wing.
+            gaps = self.rng.sample(range(14, 43), self.rng.choice((0, 1, 1, 2, 3)))
+            for gap in gaps:
+                t = (gap+self.rng.uniform(.32, .68))/stations
+                cut = self.rng.uniform(.037, .127)
+                edge = -1. if self.rng.random() < .32 else 1.
+                values.extend(((t-.004, 0., 0.), (t, cut, edge), (t+.005, 0., 0.)))
         width = len(cols)
         for row, (t, cut, which) in enumerate(sorted(values)):
             noise = .45*sin(self.phase+17.*t)+.26*sin(56.*t)+.23*cos(self.phase)
@@ -335,7 +346,18 @@ class Vane:
 
     def create(self, bird, parent, name, mat):
         mesh = bpy.data.meshes.new(name)
-        mesh.from_pydata(self.xyz, [], self.faces)
+        # A deployed covert leaves the forearm at skin level and rises
+        # over the remiges. Keep its folded coordinates independent.
+        lift = {"Greater": 1.68, "Median": 2.31, "Lesser": 2.63, "Under": -.81,
+                "Axillary": -.59, "Scapular": .93}.get(self.kind)
+        points = self.xyz
+        if lift:
+            points = []
+            for x, y, z in self.xyz:
+                t = min(1., max(0., x*1000./self.length))
+                bend = smooth(0., .31, t)*(.86+.14*sin(pi*t))
+                points.append((x, y, z+.001*lift*bend))
+        mesh.from_pydata(points, [], self.faces)
         mesh.update()
         mesh.polygons.foreach_set("use_smooth", [True]*len(mesh.polygons))
         for label, colour in (("Upper vane", self.dorsal), ("Lining", self.lining)):

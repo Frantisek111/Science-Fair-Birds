@@ -209,7 +209,7 @@ def _air(kind, index, u, f):
         angle = radians(theta)
         direction = -cos(angle)*X + sin(angle)*f.sweep + rise*normal
     elif kind == "Scapular":
-        base = f.shoulder.lerp(f.elbow, .88*u)+f.cover*(2.42-1.2*u)
+        base = f.shoulder.lerp(f.elbow, .053+.83*u)+f.cover*(1.12-.69*u)
         normal = f.cover
         direction = -X + f.span*(.029+.56*u)-.062*normal
     elif kind == "Axillary":
@@ -217,7 +217,7 @@ def _air(kind, index, u, f):
         # elbow. The inner shafts lie against the body and the outer ones
         # spread onto the bases of the secondaries as the humerus lifts.
         normal = f.cover
-        base = f.shoulder.lerp(f.elbow, .065+.89*u)-normal*(.59+1.12*sin(pi*u))
+        base = f.shoulder.lerp(f.elbow, .055+.89*u)-normal*(.23+.72*sin(pi*u))
         along = (f.elbow-f.shoulder).normalized()
         span = (along-X*along.x).normalized()
         direction = -X+span*(.114+.36*u)-normal*(.163-.083*u)
@@ -228,11 +228,15 @@ def _air(kind, index, u, f):
             angle = radians((14., 10.1, 7.3, 4.6, 2.1, -.4, -2.9, -6.3, -9.7)[index-1])
             rise = .019+.015*u
         else:
-            d, h = {"Greater": (1.4, 1.52), "Median": (2.31, 2.47),
-                    "Lesser": (3.53, 2.58), "Under": (.68, -1.58)}[kind]
-            base += X*d + h*normal
+            # Bury the shafts in the forearm. The old roots stood in
+            # front of its leading edge or crossed underneath it.
+            base = f.wrist.lerp(f.elbow, .053+.884*u)
+            d, h = {"Greater": (.02, .38), "Median": (.55, .63),
+                    "Lesser": (1.02, .92), "Under": (.31, -.61)}[kind]
+            depth = .34+.66*sin(pi*(.053+.884*u))**.61
+            base += (X*d + h*normal)*depth
             angle = radians(16.-26.*u)
-            rise = .045 if kind == "Under" else -.031
+            rise = -.051 if kind == "Under" else .024
         direction = -cos(angle)*X + sin(angle)*f.span + rise*normal
     return base, direction.normalized(), normal
 
@@ -303,6 +307,10 @@ def _seated(obj, blade, root, aim, u, inverse, guide):
             # further up, especially along the outer secondaries.
             tuck = smooth(.839+.018*cos(blade.phase), .993, s)
             y1 -= tuck*(.14+.67*smooth(.55, 1., u))
+        if kind == "Scapular":
+            # Fold the inner tip behind the blue tracts at the bar.
+            # The olive terminal was exposed in front of the white tips.
+            y1 -= 2.43*smooth(.46, .84, t)*smooth(8.7, 4.29, z1)
         if kind in {"Scapular", "Lesser", "Median"} and z1 > 5.89:
             y1, z1 = guide.roll(x1, y1, z1, relief)
         local = _mirror(V((x1, y1, z1))-root, blade.side)
@@ -328,6 +336,8 @@ class Wing:
             leading.build(bird, obj, j, self.label+" | "+name, side,
                           lining_mat, brush, detailed)
             base = obj
+        self.fold = leading.Propatagium(bird, self.parts[0], side, self.label,
+                                       lining_mat, brush, detailed)
         f = joints(SimpleNamespace(spread=0., phase=0., brake=0.), side, self.hinge)
         closed = ((f.shoulder, f.elbow, f.cover), (f.elbow, f.wrist, f.fore),
                   (f.wrist, f.knuckle, f.hand))
@@ -372,6 +382,15 @@ class Wing:
             _key(obj, frame, inv@((pos-last_p)*.001), inv@rot)
             last_p, last_q = pos, rot
             pivots.append((pos, rot.inverted()))
+        # The fold is a child of the shoulder like the other flight
+        # surfaces. Its two hinge displacements follow the real joints.
+        upper = _mirror(f.elbow-f.shoulder, sign)
+        reach = _mirror(f.wrist-f.shoulder, sign)
+        axes = _rotation(reach, reach.cross(upper))
+        inverse = pivots[0][1]
+        tucked = V((0., -sign*.0022, 0.))*(1.-smooth(.055, .58, f.spread))
+        _key(self.fold.parent, frame, inverse@tucked, inverse@axes)
+        self.fold.pose(frame, reach, upper)
         for obj, tract, i, u, root, rest, seat in self.shafts:
             start, axis, normal = _air(tract.kind, i, u, f)
             pos, inverse = pivots[tract.joint]
