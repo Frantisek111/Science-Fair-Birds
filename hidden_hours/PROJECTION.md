@@ -6,7 +6,7 @@ The picture comes from the finished ProRes master with its shutter blur, colour 
 
 ## Rebuild on Windows
 
-First complete [assembly](ASSEMBLY.md) and [compare the two native files with the preview](COMPARE.md). Use the same Windows Python 3.11, FFmpeg and ffprobe. Use a fresh private destination. Set `$root` to the chosen film version and `$map` to the MapV2 edit file as in [the rendering guide](RENDERING.md).
+First complete [assembly](ASSEMBLY.md) and [compare the two native files with the preview](COMPARE.md). Use the same Windows Python 3.11, FFmpeg and ffprobe. Choose a new folder under the existing private **Delivery** directory, on a fixed drive without links or redirects. Set `$root` to the absolute path of the chosen film version and `$map` to the MapV2 edit file as in [the rendering guide](RENDERING.md).
 
 ```powershell
 $projection = Join-Path $root 'Delivery\Projector'
@@ -15,6 +15,8 @@ if ($LASTEXITCODE) {throw 'Inspect the projection checks and prior destination'}
 Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $projection 'The Hidden Hours - 1920.mp4')
 ```
 
-Compare the hash with **projection.json** in the same folder. The script checks the source camera receipts, 2,880 presentation times, the four sound positions, ordered AAC packet hashes, decoded stereo samples and embedded robin credit. It compares all 2,880 frames against the master at 320 × 134, including both sides of each cut. The report lists picture numbers from zero. Add one for the [Blender edit](TIMELINE.md). Inspect the largest differences in `against_master.measures`, any flagged transitions, any near-black pictures or repeats and all 30 line changes at normal speed. Check actual playback with audio enabled on the intended display.
+Compare the hash with **projection.json** in the same folder. Check both `source_movies` digests against the native movie checksums. The script checks the camera receipts, 2,880 presentation times, four sound positions, each AAC packet's time, duration and payload, the decoded stereo samples and the embedded robin credit.
+
+The script compares all 2,880 frames against the master at 320 × 134, including both sides of each cut. The report lists picture numbers from zero. Add one for the [Blender edit](TIMELINE.md). Inspect the largest differences in `against_master.measures`, any flagged transitions, any near-black pictures or repeats and all 30 line changes at normal speed. Check actual playback with audio enabled on the intended display.
 
 The script stages its new files beside the chosen destination. An existing folder, an output inside either native delivery or a conflicting camera receipt must stop the run. Preserve the originals, including both audit files and the viewing mix. The projection copy has its own report and never serves as a source of native pictures.
