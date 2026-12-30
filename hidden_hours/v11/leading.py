@@ -22,8 +22,17 @@ def _position(index, t, a):
     profile = (.13+.87*arch)*(1.-.19*f)
     b = breadth*profile
     h = depth*profile
+    along = -.77+(length+1.54)*t
+    if index in (1, 2):
+        # A tapered elbow and a tapered palm met end to end at the carpus.
+        # Overlap the fleshy part on both sides of that pivot. The trailing
+        # side carries more depth where the thumb and primaries diverge.
+        d = length-along if index == 1 else along
+        shoulder = groom.smooth(-.76, -.18, d)*groom.smooth(6.7, .36, d)
+        b += shoulder*max(0., 2.43-.13*sin(a)-b)
+        h += shoulder*max(0., 1.24-.087*sin(a)-h)
     normal = V((-.2*cos(f*tau*.5), h*cos(a), b*sin(a))).normalized()
-    p = V((-.77+(length+1.54)*t, b*cos(a), h*sin(a)*(.95+.05*cos(2*a))))
+    p = V((along, b*cos(a), h*sin(a)*(.95+.05*cos(2*a))))
     return p, normal
 
 
@@ -41,7 +50,9 @@ def _coat(bird, parent, index, label, side, brush, detailed):
     # The arm and the hand point towards the rump when folded. The forearm
     # returns toward the face, so its contour tips must point in reverse.
     direction = -1. if index == 1 else 1.
-    for i in range(attempts if detailed else int(.47*attempts)):
+    if not detailed:
+        attempts = int(.47*attempts)
+    for i in range(attempts):
         t = (i+rng.random())/attempts
         a = rng.uniform(-tau*.5, tau*.5)
         step = direction*rng.uniform(.069, .172)*(1.-.16*index)
@@ -68,7 +79,7 @@ def _coat(bird, parent, index, label, side, brush, detailed):
             weight = width*.64 if not j else rng.uniform(.019, .042)
             field.tuft(root*.001, crest*.001, last*.001, nm, tangent, weight*.001,
                        tint*rng.uniform(.92, 1.11), rng.uniform(.51, .67),
-                       (0., 0., 0.), rng.uniform(.92, 1.15))
+                       (0., 0., 0.), rng.uniform(.92, 1.15), root_width=.42)
     return field.publish(bird, label+" | Marginals", brush, joint=parent)
 
 

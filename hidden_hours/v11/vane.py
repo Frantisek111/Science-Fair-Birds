@@ -17,6 +17,7 @@ CHALK = rgb("deded5")
 SILVER = rgb("bfc3c4")
 SHAFT = rgb("685d4c")
 LONG = {"P", "S", "R"}
+LINING = {"Under", "Axillary", "Palm lining"}
 
 
 def material():
@@ -136,10 +137,12 @@ def _tone(kind, i, t, u, noise):
         top = SLATE.lerp(ASH, .34+.108*noise)
         underside = ASH.lerp(CHALK, .64+.081*noise-.14*abs(u))
         underside = underside.lerp(MOSS, .17*(1.-t))
-    elif kind == "Under":
+    elif kind in {"Under", "Palm lining"}:
         # A soft grey lining between wing and shoulder, with subdued tips.
         top = ASH.lerp(SILVER, .28+.107*noise)
         underside = top.lerp(SILVER, .39+.11*sin(1.69*i)-.24*end+.12*noise)
+        if kind == "Palm lining":
+            underside = underside.lerp(ASH, .21+.31*t+.09*sin(i*1.41))
     elif kind == "Alula":
         top = INK.lerp(ASH, .19+.68*edge)
         underside = SLATE
@@ -181,7 +184,7 @@ class Vane:
         self.form()
         self.stem()
         self.strays()
-        if self.detailed and self.kind in {"Greater", "Scapular", "Lesser", "Median", "Under"}:
+        if self.detailed and (kind in LINING or kind in {"Greater", "Scapular", "Lesser", "Median"}):
             self.fringe()
 
     def point(self, x, y, z, t, u, top, under, bleed):
@@ -194,6 +197,13 @@ class Vane:
 
     def face(self, *vertices):
         self.faces.append(vertices if self.side > 0 else vertices[::-1])
+
+    def camber(self, t):
+        if self.long:
+            return self.length*(.043*sin(pi*t)-.020*t*t)
+        # A lining feather cups away from the wing. Copying the dorsal
+        # curve here exposed twelve deep, regularly spaced troughs.
+        return (-.24 if self.kind in LINING else .69)*sin(pi*t)
 
     def sample(self, t, u, cut=0.):
         """u < 0 is the narrow outer web, u > 0 the sheltered inner web."""
@@ -220,11 +230,13 @@ class Vane:
         x = self.length*t + abs(delta)*reach*smooth(1., .77 if self.long else .57, t)
         line = self.curve*self.length*t*t*(1.-.49*outer*t*t)
         y = line+delta
-        z = self.length*(.043*sin(pi*t)-.020*t*t) if self.long else .69*sin(pi*t)
-        z += (.16+.042*outer)*delta*(.2*t+.45*sin(self.phase))
+        z = self.camber(t)
+        roll = .056 if kind in LINING else .16+.042*outer
+        z += roll*delta*(.2*t+.45*sin(self.phase))
         # A narrow quill has almost no web camber. A full trough at t=0
         # puts two opposing spurs on every covert root.
-        z -= self.width*(.082 if self.long else .111)*u*u*tip*(1. if kind == "R" else shoulder)
+        rim = -.034 if kind in LINING else (.082 if self.long else .111)
+        z -= self.width*rim*u*u*tip*(1. if kind == "R" else shoulder)
         return x, y, z
 
     def form(self):
@@ -302,8 +314,9 @@ class Vane:
                 x, y, z = self.sample(t, u)
                 w = (.022 if self.long else .028)*(1.-.90*v)
                 top, down = _tone(self.kind, self.i, t, u, -.12)
+                height = (.019+.029*v*v)*(-1 if self.kind in LINING else 1)
                 for dx in (-w, w):
-                    self.point(x+dx, y, z+.019+.029*v*v, t, u, top*tint, down, .21)
+                    self.point(x+dx, y, z+height, t, u, top*tint, down, .21)
                 if j:
                     i = start+2*j
                     face = (i-2, i-1, i+1, i)
@@ -321,7 +334,7 @@ class Vane:
             height = self.rng.uniform(.044, .193)
             curl = self.rng.uniform(-.090, .14)
             width = self.rng.uniform(.018, .046)
-            fringe = self.kind in {"Greater", "Under"} and k%3 == 2
+            fringe = (self.kind == "Greater" or self.kind in LINING) and k%3 == 2
             if fringe:
                 # Extend a broken fringe from the distal web, not just
                 # the sides of the vane. Reuse the same number of strips.
@@ -341,8 +354,9 @@ class Vane:
                 breadth = width*(1.-.94*w*w)
                 lift = height*(.18+1.23*w-.27*w*w)
                 for d in (-breadth, breadth):
-                    self.point(x+d, y-sign*.61*d, z-lift if self.kind == "Under" else z+lift,
-                               t, u, a*tint, b, .18)
+                    under = self.kind in LINING
+                    self.point(x+d, y-sign*.61*d, z-lift if under else z+lift,
+                               t, u, a*tint, b*tint if under else b, .18)
                 if step:
                     i = len(self.xyz)-2
                     verts = (i-2, i-1, i+1, i)
@@ -352,8 +366,8 @@ class Vane:
         mesh = bpy.data.meshes.new(name)
         # A deployed covert leaves the forearm at skin level and rises
         # over the remiges. Keep its folded coordinates independent.
-        lift = {"Greater": 1.68, "Median": 2.31, "Lesser": 2.63, "Under": -.81,
-                "Axillary": -.59, "Scapular": .93}.get(self.kind)
+        lift = {"Greater": 1.68, "Median": 2.31, "Lesser": 2.63, "Under": -.43,
+                "Axillary": -.41, "Scapular": .93, "Palm lining": -.54}.get(self.kind)
         points = self.xyz
         if lift:
             points = []
