@@ -33,3 +33,21 @@ At 640 the group should be empty. Check that the reveal resumes at 668 and the f
 In the collection **Voice | In the scene** each object is a native Blender font curve with an external Segoe UI face. Its name contains the line and part numbers. In `lettering.py`, use `_MARKS` to choose a different treatment for the current page. Edit `_LAYOUTS` to change the left, bottom, right and top of the composition measured in fractions of the image. Offset is in metres behind focus. Change the camera or the available opening before increasing the light output. Segment timing, letter spacing, location, orientation, size and the shader reveal are editable keys. The reveal measures local outline position, so it travels in the plane of the letters through a lens move. A world anchor at the midpoint supplies parallax, held within a fraction of the frame.
 
 The reopened `study.json` reports the layout, projected bounds and the number of 72 cap samples hidden by geometry. Samples follow cap triangle area and exclude the interiors of counters. They see geometry before material transparency, the travelling reveal, refraction and defocus. A low coverage count alone cannot guarantee a readable word. Inspect the full picture for actual contrast, body outlines, half-formed letters and focus, then play the nearby pictures on the PC. Never share a vocal study as a clean camera capture.
+
+## Read the same photograph twice
+
+Follow [the paired exposure procedure](PLATES.md) with a new study. Each of the 72 existing ray tests now records its position on the film gate in the private assembly receipt. After inspecting both renders, use the existing Windows Python, NumPy and FFmpeg on the PC.
+
+```powershell
+python hidden_hours/v11/plate_read.py --home $homeFilm --lettered "$v/Lettered" --clean "$v/Clean"
+if ($LASTEXITCODE) {throw 'Inspect the pair before judging the words'}
+```
+
+The reader checks the saved assembly and edit, the lettered and clean receipts, their folders and the two photographs. It reads both RGB16 images unchanged. At each location it measures the signed median difference across a 3 × 3 pixel patch. Positive values mean the stroke is brighter than the underlying scene. Values are display codes on a scale of 0 to 255. They use the weights in [PLATES.md](PLATES.md). There is no physical luminance calibration.
+
+* **visible** and **hidden** separate the unobstructed sites from geometric crossings. **clipped** counts points too near the frame edge to measure. These three counts should total 72.
+* **thirds** runs from left to right across the projected outline. Compare **n** visible patches to **all** sites in that third. A small end stroke can disappear behind a twig even if the whole phrase reads brightly.
+* **clean_background** measures the surfaces under the visible strokes. Compare **p10** and the lowest visible difference to **off_letter_abs_p90**, a rough estimate of change outside the outline. Outlying values can include reflections or a moving shadow as well as render noise.
+* **age** counts pictures since the page began. **remaining** includes the current picture. A partially revealed phrase at the opening will have a smaller difference than a held one.
+
+Review the two actual plates at projection size. If white strokes fade against a bright opening, move the phrase onto a darker part of the landscape or shift the branch in the shot. Preserve the subject's silhouette and the vocal time. Diagnose the result again on matched renders. No aggregate measurement certifies a readable line.

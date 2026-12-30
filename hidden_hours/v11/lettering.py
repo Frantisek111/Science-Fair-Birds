@@ -380,7 +380,7 @@ def _survey(scene, obj, count=72):
         weights = list(accumulate(face.area for face in caps))
         vertices = [curve.matrix_world @ v.co for v in mesh.vertices]
         xs, ys = zip(*(project(v) for v in vertices))
-        covered = 0
+        covered, sites = 0, []
         for i in range(count):
             face = caps[bisect_left(weights, weights[-1]*(i+.5)/count)]
             a, b, c = (vertices[j] for j in face.vertices)
@@ -388,13 +388,18 @@ def _survey(scene, obj, count=72):
             u, v = (.5+.61803399*i) % 1., (.5+.41421356*i) % 1.
             if u+v > 1.:
                 u, v = 1.-u, 1.-v
-            ray = a + u*(b-a) + v*(c-a) - position
+            point = a + u*(b-a) + v*(c-a)
+            ray = point - position
             hit, _, _, _, obstacle, _ = scene.ray_cast(
                 graph, position, ray.normalized(), distance=ray.length)
-            if hit and obstacle.original != obj.original:
-                covered += 1
+            blocked = bool(hit and obstacle.original != obj.original)
+            covered += int(blocked)
+            # Keep the same probes for physical, paired PNG measurements.
+            # Coordinates start at the lower left of the film gate.
+            px, py = project(point)
+            sites.append((round(px, 5), round(py, 5), blocked))
         bounds = [round(x, 5) for x in (min(xs), min(ys), max(xs), max(ys))]
-        return dict(bounds=bounds, covered=covered, rays=count)
+        return dict(bounds=bounds, covered=covered, rays=count, sites=sites)
     finally:
         curve.to_mesh_clear()
 
