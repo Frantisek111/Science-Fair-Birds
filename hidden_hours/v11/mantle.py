@@ -1,7 +1,7 @@
 """Short contour feathers where the upper wing tucks into the neck and mantle."""
 from array import array
 from functools import lru_cache
-from math import cos, pi, sin, sqrt
+from math import cos, floor, pi, sin, sqrt
 from random import Random
 
 from mathutils import Vector as V
@@ -38,8 +38,13 @@ class Saddle:
             return top, keel, radius
         self.section = section
 
+    def station(self, x):
+        i = floor(10.*x)
+        t = 10.*x-i
+        return tuple(a+(b-a)*t for a, b in zip(self.section(i), self.section(i+1)))
+
     def profile(self, x, z):
-        top, bottom, radius = self.section(round(10.*x))
+        top, bottom, radius = self.station(x)
         s = min(.999, max(-.999, (2.*z-top-bottom)/(top-bottom)))
         return radius*sqrt(1.-s*s)*(1.-.048*s)
 
@@ -50,7 +55,11 @@ class Saddle:
 
     def shape(self, x, z, slate):
         inner = self.profile(x, z)
-        edge = self.hood(x, z)*smooth(14.55, 10.1, z)
+        # The back falls away towards the tail. A fixed world height left
+        # a flat olive blade showing through the upper shoulder at 411.
+        upper = self.station(x)[0]
+        edge = self.hood(x, z)*smooth(14.88, 10.65, z)
+        edge *= smooth(upper+.41, upper-3.14, z)
         edge *= smooth(-19.42, -13.1, x)
         # A soft return into the marginal coverts removes the thick dark
         # lip which stood proud of the leading edge in the 411 profile.
@@ -59,7 +68,24 @@ class Saddle:
         layer += .059*sin(2.32*z-.81*x)+.079*cos(1.39*z+.56*x)
         return inner+.12 + max(0., self.flank(x, z)+layer-inner)*edge
 
+    def roll(self, x, y, z, relief):
+        """Tuck the upper webs under this same shoulder arc during a fold."""
+        high = self.station(x)[0]
+        limit = high-.075
+        # Smooth minimum keeps the shaft continuous across the bend.
+        dz = z-limit
+        height = z-.5*(dz+sqrt(dz*dz+.14))
+        target = self.shape(x, height, 0.)-.19+.23*relief
+        dy = y-max(.35, target)
+        tucked = y-.5*(dy+sqrt(dy*dy+.059))
+        blend = smooth(5.89, 8.84, z)
+        return y+blend*(tucked-y), z+blend*(height-z)
+
     def guide(self, x, z, slate):
+        # A tuft which begins on the shoulder can end several millimetres
+        # farther down the curve of the rump. Follow that curve to its tip.
+        above = z-self.station(x)[0]+.112
+        z -= .5*(above+sqrt(above*above+.131))
         y = self.shape(x, z, slate)
         nx = self.shape(x-.225, z, slate) - self.shape(x+.225, z, slate)
         nz = self.shape(x, z-.225, slate) - self.shape(x, z+.225, slate)
@@ -114,26 +140,32 @@ def _tufts(bird, fibres, flat, guide, x, z, rng, detail):
             z = fibres.xyz[k+2]*1000.
             # At the rump even a short feather can reach past the steep
             # contour. Fold its height as well as its width at full spread.
-            cap = guide.section(round(10.*x))[0]-.22-.69*slate
+            cap = guide.station(x)[0]-.22-.69*slate
             seat = min(z, cap)
             reach = max(.16, guide.profile(x, seat)+rise-1.19*slate)
             flat.extend((.001*guide.side*min(y, reach), .001*seat))
 
 
-def grow(bird, side, flank, brush, detailed, label):
+def grow(bird, guide, brush, detailed, label):
     """Build the moving contact fringe in body coordinates with baked shape keys."""
-    guide = Saddle(bird, flank, side)
-    rng = Random(11218+side)
+    rng = Random(11218+guide.side)
     field = groom.Fibres()
     flat = array('f')
-    count = 3920 if detailed else 1630
+    count = 4080 if detailed else 1670
     for i in range(count):
-        x = -14.69+25.51*(i+rng.random())/count
-        top = min(14.38, guide.section(round(10.*x))[0]-.23)
+        x = -16.57+27.39*(i+rng.random())/count
+        top = min(14.38, guide.station(x)[0]-.23)
         floor = _wrist(x)+rng.uniform(-.41, .64)
         z = rng.uniform(floor, top)
         if guide.hood(x, z) < .02 or z > 14.15:
             continue
+        _tufts(bird, field, flat, guide, x, z, rng, detailed)
+    # A short overlapping fan follows the dorsal ridge, especially where
+    # the long olive scapulars curve into the far side of the silhouette.
+    for _ in range(310 if detailed else 113):
+        x = rng.uniform(-14.55, 5.85)
+        top = min(14.21, guide.station(x)[0])
+        z = top-rng.uniform(.31, 2.69)
         _tufts(bird, field, flat, guide, x, z, rng, detailed)
     obj = field.publish(bird, label+" | Mantle over scapula", brush)
     obj.shape_key_add(name="Basis", from_mix=False)
