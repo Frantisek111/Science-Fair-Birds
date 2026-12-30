@@ -505,8 +505,59 @@ def sun_in(scene):
     return record
 
 
+_WINDOW_OFFSET = .08025
+
+
+def _window_direction():
+    # Match the elevation measured in the garden plate. In room coordinates
+    # the long shadow of the mullion falls just to the side of the handset.
+    height = radians(17.58)
+    return V((-1., .686, 0.)).normalized()*cos(height)+V((0., 0., sin(height)))
+
+
+def _sash(ctx):
+    """Keep the original pane visible to camera and glossy surfaces."""
+    from .desk import WINDOW
+    pane = ctx.room.window
+    pane.visible_shadow = False
+    # Stand the diffuse source behind both timber rails but just inside the
+    # glass. Its 1.21 × 1.81 m aperture fits the 1.33 × 1.93 m opening.
+    sky = _area(ctx, "Winter window", WINDOW, (-_WINDOW_OFFSET, 0., 0.),
+                (1.21, 1.81), 48., (.826, .928, 1.))
+    key = bpy.data.lights.new("Low sun through sash", 'SUN')
+    key.normalize = True
+    key.energy, key.angle, key.color = 6.35, radians(1.09), (1., .879, .778)
+    sun = bpy.data.objects.new(key.name, key)
+    ctx.scene.collection.objects.link(sun)
+    sun.location = sky.location
+    sun.rotation_euler = (-_window_direction()).to_track_quat('-Z', 'Y').to_euler()
+
+
+def sash_in(scene):
+    from .desk import WINDOW
+    sky = scene.objects["Winter window"]
+    sun = scene.objects["Low sun through sash"]
+    toward = (sun.matrix_world.to_3x3() @ V((0., 0., 1.))).normalized()
+    front = (sky.matrix_world.to_3x3() @ V((0., 0., -1.))).normalized()
+    if (scene.objects["Overcast glazing"].visible_shadow
+            or (toward-_window_direction()).length > 1.e-5
+            or (front-V((1., 0., 0.))).length > 1.e-5
+            or (sky.location-V(WINDOW)+V((_WINDOW_OFFSET, 0., 0.))).length > 1.e-6
+            or sky.hide_render or sun.hide_render or sun.data.type != 'SUN'
+            or sky.data.shape != 'RECTANGLE' or not sun.data.normalize
+            or not isclose(sky.data.size, 1.21, abs_tol=1.e-6)
+            or not isclose(sky.data.size_y, 1.81, abs_tol=1.e-6)
+            or not isclose(sky.data.energy, 48., abs_tol=1.e-5)
+            or not isclose(sun.data.energy, 6.35, abs_tol=1.e-5)
+            or not isclose(sun.data.angle, radians(1.09), abs_tol=1.e-6)):
+        raise ValueError("Check the placement and energy of the two sources behind the sash")
+    return dict(direction=list(toward), angle_rad=sun.data.angle, sun_w_m2=sun.data.energy,
+                sun_rgb=list(sun.data.color), sky_w=sky.data.energy, sky_rgb=list(sky.data.color),
+                sky_m=list(sky.location), size_m=[sky.data.size, sky.data.size_y])
+
+
 def light(ctx, look, mist=.014, bounce=1., openings=1., drop=BOUNCE_DROP, low_fill=1.,
-          room_return="corner", weather="cloud"):
+          room_return="corner", weather="cloud", room_window="soft"):
     """The winter key must agree with the bright area of the actual HDRI."""
     if ctx.kind in OUTDOOR:
         if ctx.kind == "portrait":
@@ -525,8 +576,11 @@ def light(ctx, look, mist=.014, bounce=1., openings=1., drop=BOUNCE_DROP, low_fi
         return
     if ctx.kind not in OUTDOOR:
         _surround(ctx, .043)
-        _area(ctx, "Winter window", centre, (-1.05, .33, .9),
-              (1.23, 1.85), 68., (.89, .946, 1.))
+        if room_window == "sash":
+            _sash(ctx)
+        else:
+            _area(ctx, "Winter window", centre, (-1.05, .33, .9),
+                  (1.23, 1.85), 68., (.89, .946, 1.))
         _area(ctx, "Lamp through linen", centre, (.63, .28, .34),
               (.36, .34), 5., (1., .733, .492))
         if room_return == "wide":

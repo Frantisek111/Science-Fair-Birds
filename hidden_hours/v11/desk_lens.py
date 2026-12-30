@@ -171,8 +171,56 @@ def _label(scene, graph, layer, glass):
     return dict(in_frame=on_gate, covered=covered, **projection)
 
 
+def _down(scene, graph, phone):
+    """Trace the suspected lid streak from the same pinhole as Down 1281."""
+    from mathutils.bvhtree import BVHTree
+    camera = scene.camera
+    glass, = (child for child in phone.children if child.name.startswith("Bonded cover glass"))
+    eye = camera.matrix_world.translation
+    axes = camera.matrix_world.to_3x3()
+    normal = phone.matrix_world.to_3x3().col[2].normalized()
+    step = camera.data.sensor_width/(1920*camera.data.lens)
+    if (camera.data.sensor_fit != 'HORIZONTAL' or camera.data.shift_x or camera.data.shift_y
+            or abs(scene.render.resolution_y/scene.render.resolution_x-804/1920) > .002):
+        raise ValueError("Check the original horizontal desk gate")
+    # A Bevel modifier can introduce a face with no original polygon ID.
+    # Recast against the lid's actual evaluated polygons to resolve the finish.
+    lid = scene.objects["Display lid"].evaluated_get(graph)
+    mesh = lid.data
+    tree = BVHTree.FromPolygons([v.co.copy() for v in mesh.vertices],
+                               [tuple(p.vertices) for p in mesh.polygons])
+    inv = lid.matrix_world.inverted()
+    rows = []
+    for y in (462, 480, 501, 522, 532, 552, 578):
+        # Top left pixel indices in the 1920-wide W02 print. Probe across
+        # the narrow diagonal and the broader highlight near the right edge.
+        for x in (*range(741, 763), *range(787, 813, 2), 800):
+            ray = (axes @ V(((x-959.5)*step, (401.5-y)*step, -1.))).normalized()
+            hit, spot, n, _, first, _ = scene.ray_cast(graph, eye, ray)
+            row = dict(pixel=[x, y], first=first.name if hit else None)
+            rows.append(row)
+            if not hit or first.name != glass.name or abs(n.dot(normal)) < .9999:
+                continue
+            out = ray.reflect(normal)
+            origin = spot+.00001*normal
+            ok, point, _, _, obj, _ = scene.ray_cast(graph, origin, out)
+            row["reflected"] = obj.name if ok else None
+            if not ok:
+                continue
+            row["distance_mm"] = round(1000.*(point-spot).length, 4)
+            if obj.name != lid.name:
+                continue
+            local, _, face, _ = tree.ray_cast(inv @ origin, (inv.to_3x3() @ out).normalized())
+            if local is None or ((lid.matrix_world @ local)-point).length > .00001:
+                row["unresolved"] = True
+                continue
+            row["lid_mm"] = [round(1000.*v, 4) for v in local]
+            row["lid_material"] = mesh.materials[mesh.polygons[face].material_index].name
+    return rows
+
+
 def inspect(scene):
-    """Measure the primary device at the reopened picture. No screen data is read."""
+    """Measure both disclosures and the primary device without reading any text."""
     phone = scene["Study"] == "phone"
     glass = scene.objects["Phone | Outer glass" if phone else "Laptop | Outer glass"]
     names = (("Phone time", "App", "Arrival", "Alert title", "Thumbnail", "Detection",
@@ -193,6 +241,14 @@ def inspect(scene):
             key = layer.name.removeprefix(prefix) if name in fields else name
             fields[key] = _label(scene, graph, layer, glass)
     result = dict(glare=_glints(scene, glass, glass["active_m"]), labels=fields)
+    result["example_labels"] = {}
+    for device in ("Phone", "Notebook"):
+        layer = scene.objects.get(device+" | Disclosure")
+        if layer and not layer.hide_render and layer.visible_camera:
+            result["example_labels"][device] = _label(scene, graph, layer, layer.parent)
+    if (scene["Study"] == "desk" and scene.frame_current == 1281
+            and abs(scene.camera.data.lens-56.) < .001 and "Word motion" not in scene):
+        result["reflection_paths"] = _down(scene, graph, scene.objects["Phone | Outer glass"])
     if chart:
         result["chart_area"] = _projection(scene, glass.matrix_world, (-.139, -.052, .139, .052))
     return result

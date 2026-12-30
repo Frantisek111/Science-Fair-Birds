@@ -50,6 +50,8 @@ def arguments():
                         help="Soft snow bounce up through the wire tray, 0 to 2")
     parser.add_argument("--room-return", choices=("corner", "wide", "none"), default="corner",
                         help="Return light on the observer's desk. Compare wide against W01")
+    parser.add_argument("--room-window", choices=("soft", "sash"), default="soft",
+                        help="Match W02 or admit a low winter key through the actual window")
     parser.add_argument("--openings", type=float, default=1.,
                         help="Multiplier for the fixed outdoor branch and eave highlights")
     parser.add_argument("--camera", type=float, nargs=11,
@@ -86,8 +88,9 @@ def arguments():
         parser.error("Use opening, reflector and weather controls only for exterior daylight studies")
     if args.camera and (not all(map(isfinite, args.camera)) or min(args.camera[-2:]) < .1):
         parser.error("Check the physical camera values")
-    if args.room_return != "corner" and (args.kind in OUTDOOR or args.light != "day"):
-        parser.error("Use a return light control only on the indoor day set")
+    if ((args.room_return != "corner" or args.room_window != "soft")
+            and (args.kind in OUTDOOR or args.light != "day")):
+        parser.error("Use return and window controls only on the indoor day set")
     if args.angle:
         if args.camera or args.component == "land":
             parser.error("Use a landing angle only with a bird and no camera override")
@@ -296,7 +299,7 @@ def populate(ctx, a):
         v = a.camera
         camera_override = cinema.fixed(v[:3], v[3:6], v[6:9], v[9], v[10])
     cinema.light(ctx, a.light, a.mist, a.bounce, a.openings, a.bounce_drop, a.low_fill,
-                 a.room_return, a.weather)
+                 a.room_return, a.weather, a.room_window)
     if a.tray_return:
         cinema.tray_return(ctx, a.tray_return)
     if a.sun_bearing is not None:
@@ -474,6 +477,9 @@ def run():
     if args.kind not in OUTDOOR and args.component in ("all", "desk"):
         from v11 import desk_lens
         recipe["room_return"] = args.room_return if args.light == "day" else None
+        recipe["room_window"] = args.room_window if args.light == "day" else None
+        if args.room_window == "sash":
+            recipe["sash"] = cinema.sash_in(scene)
         recipe["display_survey"] = desk_lens.inspect(scene)
     if args.words:
         from v11 import lettering
