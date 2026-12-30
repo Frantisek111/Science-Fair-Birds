@@ -32,7 +32,32 @@ I compared the [head at 411](review/bird-w01-head.jpg), [profile at 411](review/
 
 Use the [stage controls](STAGE.md) at 411 with the 148 mm portrait, 1920 pixels across and 20 samples. Compare the bare body and dressed bird under neutral light. Check both eyelids at 393 and 447 for corneal breakthrough. Compare the dressed head against the integrated winter sky and day at the same camera. Inspect the gleam, dark iris, lower rim, nasal openings and overlaid cheek filaments at full image size. Use the [wider profile](PLUMAGE.md) to include both feet. Check the hock roots at 574 from above, then at 682–689 through the 100 mm grip view and again with the real [frost](IMPACT.md).
 
-The [first native measurements](MOTION-W01.md) cover the previous anatomy at `2e53b1a`. They establish a baseline of 358 whole poses and 228 quarter-picture samples with zero measured locked drift. Repeat the [reopened checks](BIRD-CHECK.md) on the integrated revision. The visual comparison must also cover the feather joins, bill at pickup and both toe shadows on the real dowel. The revised appearance and numerical checks await Windows verification.
+The [first native measurements](MOTION-W01.md) cover the previous anatomy at `2e53b1a`. They establish a baseline of 358 whole poses and 228 quarter-picture samples with zero measured locked drift.
+
+## What the first grip close-ups changed
+
+I inspected the [six W02 views](BIRD-W02.md) from Windows checkout `6d77ca0` at their published sizes. The wider [411 profile](review/bird-w02-profile.jpg) now includes the claws, but the shanks overlap almost exactly. A pale fringe stands out in a clump at the thigh. The near shank emerges behind the belly at [574](review/bird-w02-flight.jpg). Only the far claw tips project below it. Both shanks reappear in the [701 fold](review/bird-w02-fold.jpg). Check the hidden hock from below before moving either leg. The new fringe is shorter and sweeps back against the leg.
+
+At [683](review/bird-w02-683.jpg) the near pad has a fine contact shadow and the other foot appears higher. At [689](review/bird-w02-689.jpg) the hallux curls down against the dowel. Both show evenly spaced transverse bands, a round central pad and a straight line where the dark claw begins. Defocus and the dowel hide the far toe surfaces. The pictures cannot measure the far gap.
+
+In [Franklin's view](https://commons.wikimedia.org/wiki/File:Parus_major_poised.jpg) a long, bright shield breaks into shorter plates above the toes. Small irregular scales continue around the sides of the rear toe and the dark tip grows out of a paler curved root. [Sharp's view](https://commons.wikimedia.org/wiki/File:Great_tit_(Parus_major)_male.jpg) separates the three forward toes. The paired [feeder views](https://commons.wikimedia.org/wiki/File:Great_tit_(Parus_major)_on_bird_feeder_09.jpg) in the [survey](refs/WILDLIFE.md) show the short feather line but lack enough foot detail for a scale count. The [foot diagrams](https://santacruzbirdclub.org/wp-content/uploads/2019/09/External_Anatomy.pdf#page=5) help distinguish large shields from small side scales. Spacing, relief and tissue response are artistic estimates.
+
+* Each existing digit carries 40 samples around a section. Unequal rows turn back under the free edge of a shield. Smaller offset scales continue into the sides. The lower pad spreads into two lobes. Paired creases relax as the four existing unroll keys straighten the toe.
+* The outer shield, softer nail bed and curved horn share one mesh and one material. The **Keratin** point vector carries roughness, subsurface weight and specular level. A sloping transition replaces the old material boundary at row 104. The living base scatters more light than the hard tip.
+* The [411 head](review/bird-w02-head.jpg) retains the improved dark eye, cheek and bright rectangular lamp reflection. The upper bill had a broad blue stripe. [Hobbyfotowiki's higher view](https://commons.wikimedia.org/wiki/File:Great_tit_(Parus_major),_North_Rhine-Westphalia.jpg) shows much quieter charcoal horn than Franklin's brighter angle. The new bill uses a darker base, variable roughness, a low central ridge and short strands over the rear nostril edge. The jaw hinge, mouth target and tip stay fixed.
+
+### W03 checks on Windows
+
+Use the [W02 setup](BIRD-W02.md) in fresh output folders. Keep neutral light, zero shutter, 1920 pixels across, 20 samples and the same exposure for the matched close-ups. The proposed offsets below are in metres with a 36 mm horizontal gate. Use the sharp passes to inspect geometry.
+
+| Study | Settings and question |
+|---|---|
+| Loaded foot | Repeat `--kind feet --component grip` at 683 and 689 with the W02 camera. Check the near heel shadow, lifting scales, ankle crease and transition into the dark point. Seek from 689 back through 684, 683 and 682 after reopening. |
+| Front claws | At 689 use `--kind feet --component grip --sharp --camera .057 -.184 .100 .001 -.003 .0015 .005 -.011 -.002 100 19`. Look over the lip for all three forward digits, the cuticle and the gap beside each chip of [frost](IMPACT.md). Inspect the same grip under rake and integrated daylight. |
+| Hocks | At 574 use `--kind flight --component bird --sharp --camera -.490 -.212 .028 -.391 .016 .138 -.391 .005 .134 100 19` to look up at the tucked feet. At 411 use `--kind portrait --component bird --camera -1.35 -.575 .149 -1.546 .12 .112 -1.52 .105 .124 105 16` to separate the shanks. Check loose roots and the cuff at 701. |
+| Bill | Repeat the W02 411 head under neutral light, then compare the winter reflections. Inspect the nostril edge, worn mouth line and tip at 834–836 as the original kernel moves. |
+
+Repeat the [reopened motion checks](BIRD-CHECK.md) on the actual revision. Keep both pads at Y ±10 mm with at least 7 mm of bare rail on either side. The underside retains the 4 µm analytic floor. A fold adds 63 µm times its profile and can relax by at most 42 µm times that profile. Interpolated triangles can cut across a curved support. Check the 683 pad pair at 0 and 0.925 mm, both seated at 684, all eight digit gaps, forward lip clearance and the reversed release. Compare the denoised image with a sharp crop if short edges disappear. W03 awaits Windows evaluation.
 
 ## Action time
 
