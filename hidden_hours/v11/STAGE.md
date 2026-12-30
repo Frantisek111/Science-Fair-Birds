@@ -20,7 +20,55 @@ Look at the generated 000243.png, then change just the light to `rake` in a fres
 
 ## Building the six studies
 
-When checking a complete outdoor camera under Tests, add **--bank-needles** for the [individual silver fir shoots](FIR-BANK.md). Without it, the old silhouette can still be reproduced there for a comparison. Outdoor garden projects under Stills and all five landing takes always include the new shoots. For two cameras on the same set, compare the reopened fir_bank layout and counts as well as the winter sky and side lighting. A matching layout alone does not establish a successful photograph.
+Use [the viewing notes](CONTRACT.md#six-photographs-to-review-together) alongside the new prints. Start with the garden. The [Ridge sky](RIDGE-W01.md) at 86° and the [individual fir shoots](FIR-BANK-W01.md) have been seen together at 100. Check the revised wood and snow there before carrying that light to the other cameras. Those combinations still need Windows inspection. Reuse an existing print when its source, assets and settings already match.
+
+Keep the Windows memory guard active for both processes. Check the isolated checkout and revision, private Library, Blender 5.1.2, OptiX, disk and available memory. Run one process at a time. Start with at least 4096 MiB each of available RAM and free commit and at most 5500 MiB GPU memory in use. Stop below 1024 MiB free in either pool or above 8100 MiB GPU use. These commands supply the Blender arguments. The external guard is separate.
+
+Set the four variables under **First use**. Skip its neutral test if it has already been checked. For the first clean comparisons use the same zero shutter, AgX −0.36 EV, hero detail and noise threshold 0.023. The 1920 × 804 prints at 20 samples and a 2048 map limit are for judging composition and deciding what to repair.
+
+```powershell
+$series = 'Tests/Selection01'
+$study = @('--component','all','--light','day','--width','1920','--samples','20','--build-only')
+$outdoor = @('--weather','ridge','--sun-bearing','86','--mist','0.006','--bank-needles')
+$picture = Join-Path $homeFilm "Film/V11/$series/Sensor2048/001068.png"
+$indoor = @('--room-return','corner','--room-window','soft','--capture',$picture)
+```
+
+| Study folder | Add to `@base @study` | Reopened lens and stop |
+|---|---|---|
+| Garden | `@outdoor --kind garden --frame 100` | 35 mm f/6.3 |
+| Product | `@outdoor --kind product --frame 243 --opening-route dawn` | 76 mm f/16 |
+| Portrait | `@outdoor --kind portrait --frame 411 --opening-route dawn` | 159 mm f/18 |
+| Feet | `@outdoor --kind feet --frame 683 --angle grasp` | 100 mm f/22 |
+| Sensor | `@outdoor --kind capture --frame 1068` | 13 mm f/9.5 |
+| Phone | `@indoor --kind phone --frame 1212` | 75 mm f/12.5 |
+| Desk | `@indoor --kind desk --frame 1396` | 56 mm f/14 |
+
+For example, build the sensor only after checking the exterior. Use its own pair of fresh folders. Change the name and the arguments from the table together for another study.
+
+```powershell
+$name = 'Sensor'
+& $blender @base @study @outdoor --kind capture --frame 1068 --out "$series/${name}Build"
+if ($LASTEXITCODE) {throw 'Inspect the saved project and memory log'}
+```
+
+Inspect the reopened `study.json` and memory samples. When ready, use the same source in a fresh process.
+
+```powershell
+$develop = @('--background','--factory-startup','--disable-autoexec',
+             '--python-exit-code','1','-t','3','--python','hidden_hours/v11/develop.py',
+             '--','--home',$homeFilm,'--input',"$series/${name}Build")
+& $blender @develop --out "$series/${name}2048" --maps 2048
+if ($LASTEXITCODE) {throw 'Inspect the private log and original build receipt'}
+```
+
+Check the RGB16 image and the build and print receipts together. Verify the camera, clock, project, source and picture digests. Across the exteriors compare `winter_sky`, `daylight`, `fir_bank.layout_sha256` and shoot counts. Under Tests, omitting `--bank-needles` selects the older silhouette. Outdoor presentations with a garden and all five landing takes require the new shoots.
+
+Before either interior, verify the clean 1068 image shows the bird on the rail and contains no words. Keep its receipt beside the PNG. Give both interiors this same file. Wherever the photograph is actually linked, match `display_capture.picture` and `display_capture.layout_sha256` to the sensor's `picture` and `fir_bank.layout_sha256`. Omit `--room-route` for both stills. In the [gesture sequence](GESTURE.md), 1396 is a 100 mm key close-up and the saved row gets its own view at 1431.
+
+For the separate [private words and clean comparison](PLATES.md) at 683, retain the chosen exterior light and use the same 0.22 shutter for both prints from that build. Compare the clean photograph with its lettered partner. Reserve fresh Stills folders for selected photographs.
+
+### Isolated comparisons
 
 | Kind | Component | Required work |
 |---|---|---|
@@ -30,22 +78,7 @@ When checking a complete outdoor camera under Tests, add **--bank-needles** for 
 | phone, desk | all | New clean capture, devices, room and anatomical hands. Select desk to isolate the room without hands. |
 | phone, desk | hands | Only the anatomical hands, sleeves, camera and inspection lights. Omit the capture. Choose neutral or rake. |
 
-With full assets, start with the actual HDRI using `--light sky`. Compare the same camera at `--light day`, which aligns a broad directional source with the sky break and adds a soft snow reflection. Inspect the base of the feeder, cheek and eyelid response to directional light. The indoor day setup uses a soft window and a lower warm practical. Use `--sharp` for the diagnostic pass only. Verify contacts on the undenoised image at the same camera and resolution using `--no-denoise`. Test shadow alignment under a second key. Do not use any of the diagnostic views as a presentation image.
-
-```powershell
-& $blender @base --kind portrait --out Tests/Portrait01 --width 1920 --samples 24 --light day
-if ($LASTEXITCODE) {throw 'Inspect the character and asset log'}
-& $blender @base --kind feet --out Tests/Feet01 --width 1920 --samples 24 --light day
-if ($LASTEXITCODE) {throw 'Check the perch and toe surfaces'}
-```
-
-For an interior with the room or devices, produce `--kind capture` at picture 1068 in the actual set. Verify that the great tit is on the rail and that there are no words in the sensor view. Pass the approved V11 photograph to both cameras.
-
-```powershell
-$picture = Join-Path $homeFilm 'Film\V11\Tests\Capture01\001068.png'
-& $blender @base --kind phone --capture $picture --out Tests/Phone01 --width 1920 --samples 24
-if ($LASTEXITCODE) {throw 'Check the hand and notification'}
-```
+For a separate sky comparison, start with the default HDRI using `--light sky` and `--bank-needles` on the complete exterior. Omit the daylight overrides in `@outdoor`. Compare the same camera and sky at `--light day`, which aligns a broad directional source with the sky break and adds a soft snow reflection. Inspect the base of the feeder, cheek and eyelid response to directional light. The indoor day setup uses a soft window and a lower warm practical. Use `--sharp` for the diagnostic pass only. Verify contacts on the undenoised image at the same camera and resolution using `--no-denoise`. Test shadow alignment under a second key. Do not use any of the diagnostic views as a presentation image.
 
 ## Inspecting the hands alone
 
