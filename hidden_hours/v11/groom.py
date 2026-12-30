@@ -98,7 +98,7 @@ class Fibres:
         self.ids.extend((v, v+1, v+4, v+3, v+1, v+2, v+5, v+4,
                          v+3, v+4, v+6, v+4, v+5, v+6))
 
-    def publish(self, bird, name, mat):
+    def publish(self, bird, name, mat, *, joint=None):
         mesh = bpy.data.meshes.new(name)
         mesh.vertices.add(len(self.weights))
         mesh.vertices.foreach_set("co", self.xyz)
@@ -113,16 +113,19 @@ class Fibres:
         mesh.materials.append(mat)
         obj = bpy.data.objects.new(name, mesh)
         bird.collection.objects.link(obj)
-        obj.parent = bird.body
-        bird.bind(obj, self.weights)
+        obj.parent = joint if joint is not None else bird.body
+        if joint is None:
+            bird.bind(obj, self.weights)
         obj["Tapered vanes"] = len(self.weights)//7
         return obj
 
 
-def _orbit_clear(samples, eye):
-    # This is the visible lid opening projected on each side of the skull.
-    # Limit the *entire* tuft, including both sides at a diagonal near the rim.
-    return all((p.x-eye.x)**2 + (p.z-eye.z)**2 > .00307**2 for p in samples)
+def _orbit_clear(samples, eye, extra=.00015):
+    # The cornea points slightly forward. Its projection is displaced half
+    # a millimetre towards the bill. Protect the aperture, not a round hole
+    # centred over the globe, and break up the outer ring with short cover.
+    return all(((p.x-eye.x-.0005)/(.00226+extra))**2
+               + ((p.z-eye.z+.00002)/(.00202+extra))**2 > 1. for p in samples)
 
 
 def _cluster(patch, out, rng, x, a, definition):
@@ -147,10 +150,10 @@ def _cluster(patch, out, rng, x, a, definition):
     drift = lean*step/radius
     m, mn, mt, mid_colour, mw = patch.get(x-step*.53, a+.45*drift)
     e, en, et, _, ew = patch.get(x-step, a+drift)
-    if x > .016 and not _orbit_clear((p, m, e), patch.b.eyes[0]):
+    if x > .016 and not _orbit_clear((p, m, e), patch.b.eyes[0], .00024):
         return
-    height = rng.uniform(.00015, .00053)*(1.-.47*cap+.46*leg)
-    tuft_width = rng.uniform(.000215, .00059)*(1.-.50*cap)
+    height = rng.uniform(.00019, .00061)*(1.-.43*cap+.46*leg)
+    tuft_width = rng.uniform(.00018, .00047)*(1.-.47*cap)
     wave = .046*sin(1040.*x + 21.*a + .31*sin(24*a)) + .031*cos(8.*a-669.*x)
     shade = rng.uniform(.92, 1.10)+wave
     # A whole clump follows one marking. Pull the transition beneath the
@@ -162,13 +165,13 @@ def _cluster(patch, out, rng, x, a, definition):
     # Broad central cover almost flush, then separated tapering barbs.
     # Do not let any broad material read as identical scales in side light.
     out.tuft(p-.000105*normal, m+.43*height*mn, e+.64*height*en,
-             mn, mt, tuft_width*.71, base, rough, wt, .98)
+             mn, mt, tuft_width*.57, base, rough, wt, .98)
     count = rng.randint(4, 8) if definition else rng.randint(3, 5)
-    edge = rng.uniform(.012, .080)
+    edge = rng.uniform(.025, .108)
     for k in range(count):
         q = (k+rng.uniform(.09, .91))*2./count - 1.
         length = rng.uniform(.73, 1.15) - .069*q*q
-        scatter = rng.uniform(-.084, .087)
+        scatter = rng.uniform(-.124, .127)
         tint = rng.uniform(.84, 1.17)
         tip_lift = height*rng.uniform(.81, 1.21)
         if rng.random() < edge:
@@ -188,6 +191,53 @@ def _cluster(patch, out, rng, x, a, definition):
                  (neck, mw, tip_weight), rng.uniform(.97, 1.16))
 
 
+def _brow(patch, out, close):
+    """Conform individual brow filaments to both recessed orbital slopes."""
+    for sign, eye in zip((-1, 1), patch.b.eyes):
+        rng = Random(15817+sign)
+
+        def find(a, extra):
+            x = eye.x+.0005+(.00226+extra)*cos(a)
+            z = eye.z-.00002+(.00202+extra)*sin(a)
+            lo, hi = 0., tau*.5
+            for _ in range(12):
+                mid = .5*(lo+hi)
+                if patch.b.surface(x, mid).z > z:
+                    lo = mid
+                else:
+                    hi = mid
+            p, n, tangent, color, _ = patch.get(x, -sign*.5*(lo+hi))
+            return p, n, color
+
+        for i in range(620 if close else 270):
+            a = rng.random()*tau
+            gap = rng.uniform(.00007, .00031) + .00008*sin(a*8.)
+            gap = max(.000045, gap)
+            start = gap+rng.uniform(.00037, .0011)
+            delta = (.165*sin(a+.45)+.083*sin(a*3.)) + rng.uniform(-.09, .09)
+            root, n0, color = find(a-delta, start)
+            mid, n, dye = find(a-delta*.53, .5*(gap+start))
+            tip, n1, _ = find(a, gap)
+            along = (tip-root).normalized()
+            tangent = along.cross(n).normalized()
+            if tangent.length_squared < .9:
+                continue
+            reach = rng.uniform(.00011, .00032)
+            lifted = mid+reach*n
+            end = tip+.77*reach*n1
+            if not _orbit_clear((lifted, end), eye, .000038):
+                continue
+            plume = color.lerp(dye, .61)*rng.uniform(.77, 1.15)
+            for k in range(4 if close else 2):
+                side = tangent*rng.uniform(-.000092, .000092)
+                q = end + .91*side
+                if not _orbit_clear((q,), eye, .000029):
+                    continue
+                out.tuft(root-.000074*n0+.35*side, lifted+side, q, n, tangent,
+                         rng.uniform(.000018, .000044), plume, .48, (1., 1., 1.),
+                         rng.uniform(.89, 1.12))
+
+
 def grow(ctx):
     """Field counts stay fixed within each camera through every shutter sample."""
     bird = ctx.bird
@@ -199,7 +249,7 @@ def grow(ctx):
     tracts = (
         ("Mantle and rump", -.034, .009, -1.60, 1.60, 5050, 1309),
         ("Flanks and breast", -.033, .010, 1.53, 4.75, 5880, 9241),
-        ("Crown and throat", .009, .03097, -.025, tau, 9190, 6149),
+        ("Crown and throat", .009, .03314, -.025, tau, 11560, 6149),
         ("Auriculars near", .012, .03097, .92, 2.45, 1540, 2371),
         ("Auriculars far", .012, .03097, 3.84, 5.36, 1540, 3581),
         ("Thigh and vent", -.024, .012, 2.17, 4.11, 2580, 3879),
@@ -214,5 +264,7 @@ def grow(ctx):
             x = lo+(hi-lo)*(i+rng.random())/count
             a = rng.uniform(start, end)
             _cluster(patch, fibres, rng, x, a, close)
+        if label == "Crown and throat":
+            _brow(patch, fibres, close)
         layers.append(fibres.publish(bird, label, mat))
     return layers
