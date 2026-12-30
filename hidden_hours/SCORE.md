@@ -38,6 +38,8 @@ The private `markers.csv` lists camera, event and phrase positions without words
 
 ## Inspect the moving text
 
-Make a fresh [set of cameras](CAMERAS.md). For each camera, include every section midpoint when calling `inspect_shot.py -- --type-rays 32 --frames …`. Render the same positions and inspect the actual silhouettes, especially the pale sky behind 04, the seed against 06, the phone glass, chart and closing card. The eight-picture shift at the wing is measured in [the earlier trial](WING-CHECK.md). The new file still needs a visual check across that transition.
+For a revised edit, make a fresh [set of cameras](CAMERAS.md). For each camera, include every section midpoint when calling `inspect_shot.py -- --type-rays 32 --frames …`. Render the same positions and inspect the actual silhouettes, especially the pale sky behind 04, the seed against 06, the phone glass, chart and closing card.
+
+The [early trial](WING-CHECK.md) moved a phrase by eight pictures. In [V8](ANIMATIC.md) the tip of the wing covered up to 3.59% of the projected letter strokes after weighting for feather opacity. The [native check](MASTER-FRAMES.md) found the wing tips inside the frame on picture 608, before the cut to the feet at 609. In the full edit, step through Blender frames 609–610 to check this transition. The phrase continues on two separate text objects listed under **L08.2** in the [vocal index](TIMELINE.md).
 
 Keep the screen photograph clean. Check the first grip at movie time 28.417 s and source sample 1,364,800. Leave the extended vocal break around the start of the chart free of type. At the end, give the voice the high part of the landscape and leave the three title lines clear below. Retain the previous proof, recording and input files unchanged.

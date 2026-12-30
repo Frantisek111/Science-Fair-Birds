@@ -2,7 +2,7 @@
 
 ## Physical stage
 
-Use the Windows installation of Blender 5.1.2. The builder starts a clean background process per project with automatic scripts disabled. Cycles uses the verified NVIDIA OptiX device. All shots have a 36 mm horizontal sensor, square pixels, a 3840 × 1608 gate, 24 fps and AgX tone mapping. Earlier performance numbers are only estimates. Measure a representative close-up and garden at the target size before choosing the final sample count.
+Use the Windows installation of Blender 5.1.2. The builder starts a clean background process per project with automatic scripts disabled. Cycles uses the verified NVIDIA RTX 4060 Laptop GPU through OptiX. All shots have a 36 mm horizontal sensor, square pixels, a 3840 × 1608 gate, 24 fps and AgX tone mapping. The [V8 rendering guide](RENDERING.md) gives the measured sample limits, storage and commands. Inspect representative images again if the cameras, lighting or hardware change.
 
 The Python search path contains `hidden_hours/` first and `film/` second. Use flat imports such as `import world as w`. A fresh process imports the original helpers into a single scene. Leave the earlier studies intact. The lead owns the camera. Keep native actions, NLA strips and editable keys so a saved file reopens without scripts or runtime callbacks. Keep deterministic seeds. Subsequent runs must not touch the previous camera files.
 
