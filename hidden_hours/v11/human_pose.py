@@ -201,15 +201,17 @@ def calibrate(rig, ctx):
                 for name, value in pressure.items():
                     rig.pads[name].key.value = value
                 rig.roll.key.value = _rock(state)
-                key = region.fit(label, case.inverted() @ root, support)
+                palm = case.inverted() @ root
                 if support:
-                    rig.cup = key
+                    rig.cup = region.fit(label, palm, support)
                     _, second, third = rotations["Middle"]
                     rig.support_joint = second.inverted() @ third
                 elif pinch:
-                    rig.flat = key
+                    rig.flat = region.fit(label, palm, support)
                 else:
-                    rig.open_web = key
+                    # The pads have separated but the knuckles still oppose
+                    # each other. Share the residual strain before retreat.
+                    rig.open_web = region.fit(label, palm, support, extra_sweeps=96)
         finally:
             rig.roll.key.value = 0.
             for bone in rig.arm.pose.bones:

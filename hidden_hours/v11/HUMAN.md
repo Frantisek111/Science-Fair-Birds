@@ -144,7 +144,22 @@ The following distances are guides in [interaction.py](interaction.py). The long
 | 1286–1314 | The guiding wrist gains 56 mm of vertical clearance by 1293, plus the travel arc. The lateral return begins above the case. Watch the stagger at the free tips and the cuff as the wrist turns. |
 | 1262–1304 | The right hand has 42 frame intervals to approach N. The cut stays parked. The first key still bottoms at 1316. All phone, glass, cap, display and edit paths stay on the original clock. |
 
-Use the [W05 Windows comparisons](HAND-CHECKS.md#opening-the-grip-in-w05) before judging the motion. In the [W02 Lift](review/room-w02-lift.jpg) the index hooks tightly around the case. [Photo](review/room-w02-photo.jpg) shows a smooth arc of skin below the bezel. [Down](review/room-w02-down.jpg) hides part of the species and the disclosure, with a bright line across the glass. Check these silhouettes under the same corner lighting, then inspect the opening from 1282 through 1290. W02 supplies a measurement at 1282 and no photograph of the open grip. Check the right hand entering the desk view, the cuff and physical key return too. The new poses await Windows replay and matched pictures.
+Use the [W05 Windows comparisons](HAND-CHECKS.md#opening-the-grip-in-w05) before judging the motion. In the [W02 Lift](review/room-w02-lift.jpg) the index hooks tightly around the case. [Photo](review/room-w02-photo.jpg) shows a smooth arc of skin below the bezel. [Down](review/room-w02-down.jpg) hides part of the species and the disclosure, with a bright line across the glass. Check these silhouettes under the same corner lighting, then inspect the opening from 1282 through 1290. W02 supplies a measurement at 1282 and no photograph of the open grip. Check the right hand entering the desk view, the cuff and physical key return too.
+
+## Residual stretch in Open pinch
+
+The Windows opening runs at `46d6830` found zero crossings through Approach, Pickup, Release and Type. Edge 6877–36625 still stretched in the left thumb web. At 1136 the case already cleared the hand by 11.691 mm. Nine long edges touched 5.50301 mm² of neutral tissue on approach at 1136 and on release at 1288. The two peaks differed by 0.000009. The loaded poses at 1142 and 1281 both measured 1.724370, down from 1.754257 with the earlier fit.
+
+At those two seated pictures the phone centre is (−208, −52, 5) mm in world space with zero pitch and 0.085 rad yaw. Its back rests at desk height. The table gives guide positions in **phone-local mm**. The first pressure value applies to both side pads and the second to the middle pad. Roll is 1 and support is 0 throughout these four controls.
+
+| Pictures | Thumb guide | Index guide | Side / middle pressure | Flat / Open pinch | Measured peak at `46d6830` |
+|---|---|---|---|---|---|
+| 1142 and 1281 | (37.5, −56, 2.7) | (−37.5, −31, 2.7) | 1 / 0 | 1 / 0 | 1.724370 |
+| 1139 and 1283 | (38.6, −56, 4.687654) | (−38.2, −31, 4.687654) | 0.5 / 0 | 0.5 / 0.5 | 1.781107 |
+
+The half-pressure guides have risen 161/81 mm from the seated height. Check those guides and weights again when comparing the new skin. The half-pressure peak can move because the free shape contributes half of the displacement there. The seated shape has zero free contribution.
+
+With pressure gone, the opposed fingers still span the case. The [calibration](human_pose.py) gives **Open pinch** alone 96 extra sweeps to spread the remaining strain along connected skin. The [solver](saddle.py) keeps full attraction to the initial hollow for steps 0–80, reduces it over 81–103 and reaches zero at 104. The two loaded fits still end at 111. Steps 112–207 continue the same edge, diagonal and area constraints in 48 alternating pairs with the contact pins unchanged. This costs one longer calibration per hand pair. It adds no per-frame solve or key. Use the [07 Windows comparison](HAND-CHECKS.md#unloaded-web-comparison-07) to measure the effect before accepting it.
 
 ## Skin at the bend and contact patch
 

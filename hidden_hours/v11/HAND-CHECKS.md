@@ -16,7 +16,7 @@ The example writes `Film/V11/Tests/HandsTap01/` under the private film root. Kee
 
 ## Choosing a window
 
-The names select inclusive absolute pictures at 24 fps. Use a fresh process and folder for each selection. For the revised grip start with [the W05 comparison](#opening-the-grip-in-w05).
+The names select inclusive absolute pictures at 24 fps. Use a fresh process and folder for each selection. For the extended Open pinch fit start with [the 07 comparison](#unloaded-web-comparison-07).
 
 | Action | Values for `--only` and pictures |
 |---|---|
@@ -37,6 +37,26 @@ The names select inclusive absolute pictures at 24 fps. Use a fresh process and 
 5. Inspect `deck_site`, `nail_case_mm`, `other_key` and `free_digit` over the active key. At the 1255–1256 cut expect unchanged device and grip controls and near-zero `cut_step_mm`, the maximum travel of corresponding skin and nail vertices per hand.
 
 These are whole-picture samples. The deck, rounded case and key footprints are analytical. A bevel can change a marginal result. The triangle check excludes attached cuticles, shared vertices, tangencies and coplanar touches. It can miss enclosure, sleeve contact and motion between pictures. Compare the actual W02 views and 100 mm profiles at 1214 and 1382 for web creases, nail edges, skin response, silhouette, contact shadows and cuff continuity before accepting a pose.
+
+## Unloaded web comparison 07
+
+Use the PowerShell setup above with the integrated checkout. Keep the Windows baseline at `46d6830` intact. The values below come from its individual window reports. Run one selection at a time as scheduled, using a fresh folder for each.
+
+```powershell
+& $blender @options --only release --out Tests/HandsOpenRelease07
+if ($LASTEXITCODE) {throw 'Inspect the release summary and private Blender log'}
+```
+
+| Selection and output | Baseline for the left thumb web |
+|---|---|
+| `release` `Tests/HandsOpenRelease07` | 1281–1298. Warnings at 1284–1292. At 1288 the peak was 1.828117 with nine long edges on 5.50301 mm². The minimum desk gap was +0.914 mm. Left and right wrist steps peaked at 10.713 and 11.5243 mm. |
+| `approach` `Tests/HandsOpenApproach07` | 1105–1137. Warnings at 1128–1137. At 1136 the peak was 1.828108 with the same count and area. Left wrist steps peaked at 10.7794 mm and the right remained fixed. |
+| `pickup` `Tests/HandsOpenPickup07` | 1137–1150. Match the shared 1137 with Approach. Peaks at 1137 and 1138 were 1.824784 and 1.808433 with seven and two long edges. The minimum desk gap was +0.910 mm. |
+| `type` `Tests/HandsOpenType07` | 1298–1314. Keep the warning-free transition and 9 mm gap over N at 1304. Left and right wrist steps peaked at 10.7794 and 7.6685 mm. |
+
+1. Compare edge 6877–36625 against the [calibration controls](HUMAN.md#residual-stretch-in-open-pinch). At 1142 and 1281 expect the same seated 1.724370 peak, full side pressure and no long edges. Compare half pressure at 1139 and 1283 with the former 1.781107. At 1136 and 1288 inspect full **Open pinch** with zero pad pressure. Report any change of longest edge.
+2. Record the worst ratio across all 1,739 first-web edges per hand, the affected neutral area, shortest edge and minimum face ratio. Require all edges in 0.5–1.8, no face below half area, positive desk clearance and zero self or between-hand crossings. Preserve the 15 mm wrist and 25° joint checks and all pad and replay tolerances above. Compare every build picture, both overlap boundaries and the fresh samples separately. Include elapsed time to assess the extra calibration.
+3. Keep the loaded controls for comparison. At 1214 the prior Tap peak was 1.754354 on 17306–35433 and all four contact gaps were within 0.0043 mm. Cut peaked at 1.754393 with zero corresponding travel at 1255–1256. Inspect the skin in matched room and gesture views separately from this numerical replay.
 
 ## Opening the grip in W05
 
