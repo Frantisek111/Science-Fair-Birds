@@ -35,7 +35,7 @@ def _terminal(digit, left):
     axis, dorsal, normal = {
         "Thumb": (V((-.17, .92, -.35)), X + .29*Z, X),
         "Index": (V((.28, .76, -.59)), -X + .26*Z, -X),
-        "Middle": (V((.88, .37, .25)), -Z, -Z),
+        "Middle": (V((.86, .36, .38)), -Z, -Z),
     }[digit.name]
     return _turn(digit, 2, axis, dorsal), normal
 
@@ -117,6 +117,7 @@ def _right(rig, state):
     gather = .46*r.approach + .44*(1 - normal.z) + .21*press
     phone = ease(1 - normal.z, .02, .32)
     release = r.approach*(1-press)
+    slack = release*(1-phone)
     rotations = {}
     for d in rig.digits:
         if d.name == "Index":
@@ -130,21 +131,27 @@ def _right(rig, state):
                        + q1 @ (d.joints[2] - d.joints[1]) + pad.terminal @ pad.offset(press))
             wrist = V(r.pad) - root @ contact
         elif d.name == "Thumb":
-            # W01 put the free distal thumb through the palm rest during Enter.
-            # Raise it from the saddle. On the tilted phone open the thumb
-            # farther round the near edge, away from the supporting thumbnail.
-            arc = ((-.74 - .30*phone, .038 - .075*phone),
-                   (-.46 - .40*phone, .196 + .038*gather - .095*phone),
-                   (-.10 - .50*phone, .31 - .09*phone))
+            # Keep the W02 saddle lift over the deck. For the phone, fold
+            # the tip out of the way without holding the entire thumb rigid.
+            arc = ((-.74 - .15*phone + .055*slack, .038 - .254*phone - .047*slack),
+                   (-.46 - .49*phone, .196 + .038*gather - .090*phone),
+                   (-.10 - .60*phone + .09*slack, .31 + .28*phone + .14*slack))
             rotations[d.name] = tuple(_turn(d, i, _ray(yaw, bend), V((-.90, .22, .45)))
                                       for i, (yaw, bend) in enumerate(arc))
         else:
             j = {"Middle": 0, "Ring": 1, "Little": 2}[d.name]
-            spread = .047 + (.075 + .033*release)*j
+            # Raise the knuckle before curling the two shorter joints.
+            # Vary the fan between the hover and tap, then let the outer
+            # fingers open independently as the key returns.
+            spread = (.048, .132, .244)[j] + (.012, .038, .074)[j]*slack
+            spread -= (.012, .022, .044)[j]*phone
             rotations[d.name] = _free(d, (
-                (spread, -.33 + .047*j - .07*gather + .056*phone - .032*j*release),
-                (spread, .47 + .09*j + .22*gather + .095*phone - .072*release),
-                (spread*.5, .99 + .075*j + .31*gather + .105*phone - .125*release)))
+                (spread, (-.33, -.29, -.23)[j] - .07*gather
+                 + (.010, -.068, -.046)[j]*phone + (.055, -.018, .035)[j]*slack),
+                (spread*.81, .47 + .09*j + .22*gather + (.154, .19, .23)[j]*phone
+                 - (.11, .13, .22)[j]*release),
+                (spread*.36, .99 + .075*j + .31*gather + (.23, .36, .40)[j]*phone
+                 - (.14, .21, .29)[j]*release)))
     return wrist, root, rotations, {"Index": press}
 
 
@@ -157,51 +164,92 @@ def _chain(digit, delta, pole, last):
     along = (a*a - b*b + distance*distance)/(2*distance)
     first = line*along + bend*sqrt(max(0., a*a - along*along))
     second = line*distance - first
-    up = V((.65, 0., .76)) if digit.name == "Thumb" else Z
-    proximal = _turn(digit, 0, first, up)
-    # Split axial twist over the chain. Forcing a fresh roll on a near-vertical
-    # phalanx flips the nail when the middle finger curls under the back.
-    mid = proximal.slerp(last, .54)
-    mid = (mid @ digit.axes[1]).rotation_difference(second.normalized()) @ mid
+    # Swing the knuckle from the individual rest ray. Projecting one global
+    # dorsal vector onto every link can twist the shared base of the fingers.
+    proximal = digit.axes[0].rotation_difference(first.normalized())
+    if digit.name == "Middle":
+        # The supporting pad faces nearly opposite the extended finger.
+        # Keep the second link oriented by the bend plane as it passes
+        # vertical, independent of the quaternion sign of the terminal.
+        mid = _turn(digit, 1, second, line.cross(bend).cross(second))
+    else:
+        mid = proximal.slerp(last, .54)
+        mid = (mid @ digit.axes[1]).rotation_difference(second.normalized()) @ mid
     return proximal, mid, last
+
+
+def _arc(digit, spread, angles):
+    """Keep the back of a curling finger on the outside, even past vertical."""
+    sweep = Quaternion(Z, -spread)
+    turns = []
+    for i, angle in enumerate(angles):
+        frame = sweep @ Quaternion(X, -angle)
+        turns.append(_turn(digit, i, frame @ Y, frame @ Z))
+    return tuple(turns)
+
+
+def _resting(digit):
+    # Preserve the measured splay, web spacing and thumb saddle of the open
+    # control. The outer fingers flex a little more when the grip releases.
+    curls = {"Thumb": (.045, .12, .17), "Index": (.035, .12, .20),
+             "Middle": (.05, .17, .24), "Ring": (.08, .22, .30),
+             "Little": (.11, .26, .36)}
+    return tuple(Quaternion(X, -a) for a in curls[digit.name])
+
+
+def _blend(a, b, weight):
+    if weight == 1.:
+        return b
+    return tuple(u.slerp(v, weight) for u, v in zip(a, b))
+
+
+def _outer(digit, support):
+    # Stay beside the case while it rests on the desk. On lift the ring
+    # leads and the little finger trails it on a shorter, wider arc.
+    if digit.name == "Ring":
+        flat = _arc(digit, -.26, (.04, .23, .42))
+        folded = _arc(digit, -.56, (.78, 1.63, 2.43))
+        return _blend(flat, folded, ease(support, .16, .94))
+    flat = _arc(digit, -.40, (.02, .17, .34))
+    folded = _arc(digit, -.78, (.62, 1.54, 2.32))
+    return _blend(flat, folded, ease(support, .26, 1.))
 
 
 def _left(rig, state):
     grip = state.left
     case = Euler(state.phone.rotation, 'XYZ').to_quaternion()
-    yaw = Quaternion(Z, .16 + .12*grip.support)
-    root = case @ yaw
-    wrist = V(grip.wrist)
+    reach = ease(grip.approach, .08, .96)
+    relaxed = {d.name: _resting(d) for d in rig.digits}
+    rest = case @ Quaternion(Z, .16)
+    if not reach:
+        return V(grip.wrist), rest, relaxed, {name: 0. for name in rig.pads}
+
+    # Bring the knuckle line diagonally across the near corner. Rolling the
+    # outer palm down on lift places the middle knuckle behind and below the
+    # index instead of making both proximal links cross to reach the wall.
+    support = grip.support
+    palm = Quaternion(Z, .77 + .05*support) @ Quaternion(Y, -.085 - .335*support)
+    root = case @ palm
+    wrist = V(grip.wrist) + case @ V((.037 + .006*support, .001, -.014*support))
     targets = {"Thumb": grip.thumb, "Index": grip.index, "Middle": grip.middle}
-    pressure = {"Thumb": grip.pinch, "Index": grip.pinch, "Middle": ease(grip.support, .81, 1.)}
-    # Lead the index bend out round the case, with space below for the
-    # supporting middle finger. Keep the two bend planes distinct.
-    poles = {"Thumb": V((.90, -.22, .39)),
-             "Index": yaw.inverted() @ V((-.77, .14, .59)),
-             "Middle": yaw.inverted() @ V((-1., .18, .33))}
+    pressure = {"Thumb": grip.pinch, "Index": grip.pinch, "Middle": ease(support, .81, 1.)}
+    poles = {"Thumb": V((.86, -.15, .41)), "Index": V((-.69, .20, .74)),
+             "Middle": V((-1., .15, .30))}
     rotations, constraints = {}, []
     for d in rig.digits:
         if d.name not in targets:
-            little = d.name == "Little"
-            open_pose = _free(d, (
-                (-.96 if not little else -1.02, -.12 + .04*little),
-                (-.81, .39), (-.18, 1.06 + .10*little)))
-            # Only fold underneath once the lifted case clears the desk.
-            # The shorter little finger trails the ring finger on the outside.
-            axes = (((-.65, -.53, -.55), (-.12, -.34, -.93), (.73, .09, -.68)) if little
-                    else ((-.47, -.125, -.875), (.46, -.11, -.88), (.94, .21, -.26)))
-            curl = ease(grip.support, .18 + .10*little, .98)
-            back = (V((-.38, .52, .55)), V((-.86, .35, -.28)), -Z)
-            turns = [_turn(d, i, yaw.inverted() @ V(axis), yaw.inverted() @ back[i])
-                     for i, axis in enumerate(axes)]
-            rotations[d.name] = tuple(a.slerp(b, curl) for a, b in zip(open_pose, turns))
+            rotations[d.name] = _outer(d, support)
             continue
         pad = rig.pads[d.name]
-        tip = pad.terminal
+        tip = palm.inverted() @ pad.terminal
         if d.name == "Middle":
-            side = _turn(d, 2, V((.10, .45, -.88)), V((-.96, .29, .20)))
-            tip = side.slerp(tip, ease(grip.support, .04, .83))
-        tip = yaw.inverted() @ tip
+            # Follow the outside of the index while the case is flat. The
+            # free finger cannot pull the planted thumb and index off target.
+            side = _arc(d, -.145, (.06, .27, .49))
+            down = _arc(d, -.18, (.43, 1.15, 1.74))
+            rotations[d.name] = _blend(side, down, ease(support, .04, .45))
+            if support <= .45:
+                continue
         target = root.inverted() @ (V(targets[d.name]) - wrist)
         hinge = target - tip @ pad.offset(pressure[d.name])
         constraints.append((d, hinge - d.joints[0], tip))
@@ -211,14 +259,23 @@ def _left(rig, state):
     shift = V()
     for _ in range(12):
         for digit, delta, _tip in constraints:
+            influence = ease(support, .73, .94) if digit.name == "Middle" else 1.
             a, b = digit.lengths[:2]
             vec = delta - shift
             distance = min(a+b-.00065, max(abs(a-b)+.00065, vec.length))
-            shift += vec - vec.normalized()*distance
+            shift += (vec - vec.normalized()*distance)*influence
     for digit, delta, tip in constraints:
         name = digit.name
-        rotations[name] = _chain(digit, delta - shift, poles[name], tip)
-    return wrist + root @ shift, root, rotations, pressure
+        turns = _chain(digit, delta - shift, palm.inverted() @ poles[name], tip)
+        if name == "Middle":
+            turns = _blend(rotations[name], turns, ease(support, .45, .97))
+        rotations[name] = turns
+    wrist += root @ shift
+    if reach < 1.:
+        rotations = {k: _blend(relaxed[k], turns, reach) for k, turns in rotations.items()}
+        wrist = V(grip.wrist).lerp(wrist, reach)
+        root = rest.slerp(root, reach)
+    return wrist, root, rotations, pressure
 
 
 def _rotate(obj, q, f):
@@ -246,7 +303,8 @@ def pose(rig, state, frame):
 
     # Aim the forearm back to the operator. Keep the sleeve over the wrist
     # section when the palm tips toward the observer.
-    across = -.35 if rig.left else .48 + .72*(1 - state.right.normal[2])
+    across = (-.35 + .9*state.left.approach if rig.left
+              else .48 + .72*(1 - state.right.normal[2]))
     back = V((across, -1., max(-.43, (.063 - wrist.z)/.33))).normalized()
     axis = root.inverted() @ back
     forearm = rig.arm.pose.bones["Forearm"]
