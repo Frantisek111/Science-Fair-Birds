@@ -33,10 +33,18 @@ GROUPS = {
 
 def _arguments():
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
-    parser.add_argument("--home", required=True, type=Path)
-    parser.add_argument("--out", required=True, type=Path)
     parser.add_argument("--only", required=True, choices=GROUPS)
     parser.add_argument("--frames", type=int, nargs="+")
+    args = _options(parser)
+    frames = sorted(set(args.frames or GROUPS[args.only]))
+    if not set(frames).issubset(GROUPS[args.only]):
+        parser.error("Select pictures from the chosen group only")
+    return (*_paths(parser, args), args.only, frames)
+
+
+def _options(parser):
+    parser.add_argument("--home", required=True, type=Path)
+    parser.add_argument("--out", required=True, type=Path)
     if "--" not in sys.argv:
         parser.error("Pass options after Blender's -- separator")
     sep = sys.argv.index("--")
@@ -46,9 +54,10 @@ def _arguments():
             or not bpy.app.background or not {"--factory-startup", "--disable-autoexec"} <= flags
             or flags & {"-y", "--enable-autoexec"}):
         parser.error("Use a fresh Windows Blender 5.1.2 background process with scripts disabled")
-    frames = sorted(set(args.frames or GROUPS[args.only]))
-    if not set(frames).issubset(GROUPS[args.only]):
-        parser.error("Select pictures from the chosen group only")
+    return args
+
+
+def _paths(parser, args):
     if not args.home.is_absolute() or args.home.drive.startswith("\\"):
         parser.error("Choose an absolute local film root")
     home = args.home.resolve(strict=True)
@@ -68,7 +77,7 @@ def _arguments():
     if dest.resolve() != dest or os.path.lexists(dest):
         parser.error("Choose a fresh direct child of Film/V11/Tests")
     dest.mkdir(parents=True, exist_ok=False)
-    return library, mapping, dest, args.only, frames
+    return library, mapping, dest
 
 
 def _maps(library):
@@ -116,7 +125,7 @@ def _roster(ctx):
                 bill=["Culmen", "Mandible | Gape"])
 
 
-def _study(library, timeline, group, frames, path):
+def _study(library, timeline, group, frames, path, *, cut=None, shutter=0.):
     if "FINISHED" not in bpy.ops.wm.read_factory_settings(use_empty=True):
         raise RuntimeError("Could not initialise an empty study")
     scene = bpy.context.scene
@@ -126,19 +135,35 @@ def _study(library, timeline, group, frames, path):
     scene.render.resolution_x, scene.render.resolution_y = NATIVE
     scene.render.resolution_percentage = 100
     scene.render.pixel_aspect_x = scene.render.pixel_aspect_y = 1.
-    scene.frame_end, scene.frame_start = frames[-1]+1, frames[0]-1
+    if cut is not None:
+        # Match the entire native track, including its endpoint handles,
+        # even when gate.py measures just a single inspection picture.
+        scene["Angle"] = cut.name
+        scene.render.use_motion_blur = bool(shutter)
+        scene.render.motion_blur_shutter = shutter
+        first, last, picture = cut.first-1, cut.stop, cut.sample
+    else:
+        first, last, picture = frames[0]-1, frames[-1]+1, frames[0]
+    scene.frame_end, scene.frame_start = last, first
     scene["MapV2"] = native.CLOCK
-    scene.frame_set(frames[0])
-    views = list(dict.fromkeys(_view(group, frame) for frame in frames))
-    ctx = Study(scene, library, "feet" if group == "pickup" else views[0], frames[0],
+    scene.frame_set(picture)
+    views = [cut.kind] if cut else list(dict.fromkeys(_view(group, frame) for frame in frames))
+    ctx = Study(scene, library, "feet" if group == "pickup" else views[0], picture,
                 scene.frame_start, scene.frame_end, timeline)
     if group == "pickup" and ctx.event("06", "bite") != 834:
         raise ValueError("Check the pickup window against MapV2")
     ctx.product = product.build(ctx)
+    if cut and cut.name == "release":
+        from v11 import environment
+        ctx.garden = environment.build(ctx)
     ctx.bird = anatomy.build(ctx)
     ctx.plumage = feathers.build(ctx)
     ctx.frost = impact.build(ctx)
     roster = _roster(ctx)
+    if cut:
+        roster["bird"] = sorted(o.name for o in ctx.bird.collection.objects if o.type == 'MESH')
+        # These are values, never live references into the outgoing scene.
+        roster["optics"] = {f: cinema.exterior(ctx, f) for f in frames}
     cameras = {}
     for view in views:
         override = None
@@ -146,9 +171,9 @@ def _study(library, timeline, group, frames, path):
             target = (.05, 0., .0052)
             override = cinema.fixed((.013, -.156, .064), target, target, 100, 19)
         setup = replace(ctx, kind="feet" if override else view)
-        cameras[view] = cinema.camera(setup, override, sharp=True).name
+        cameras[view] = cinema.camera(setup, override, sharp=cut is None).name
     scene.camera = scene.objects[cameras[views[0]]]
-    scene.frame_set(frames[0])
+    scene.frame_set(picture)
     bpy.context.view_layer.update()
     maps, count = _maps(library), len(scene.objects)
     if os.path.lexists(path):
@@ -161,7 +186,7 @@ def _study(library, timeline, group, frames, path):
         raise RuntimeError("Could not reopen study")
     scene = bpy.context.scene
     if (scene.get("MapV2") != native.CLOCK or len(scene.objects) != count
-            or (scene.frame_start, scene.frame_end) != (frames[0]-1, frames[-1]+1)
+            or (scene.frame_start, scene.frame_end) != (first, last)
             or maps != _maps(library)):
         raise ValueError("Study or linked assets changed on reopening")
     return roster, cameras, maps
@@ -376,11 +401,12 @@ class Obstacles:
                 flags.append(f"{src} vs {name}")
 
 
-def _inspect(matrix, camera, parts, flags, obstacles=None, clearance=None):
+def _inspect(matrix, camera, parts, flags, obstacles=None, clearance=None, *, witnesses=False):
     """Accumulate the native gate and identify the object nearest each edge."""
     data = camera.data
     bounds = np.full(4, np.inf)
     names = [None]*4
+    vertices = [None]*4
     report = dict(vertices=0, clipped_depth=0)
     for part in parts:
         if obstacles:
@@ -397,24 +423,28 @@ def _inspect(matrix, camera, parts, flags, obstacles=None, clearance=None):
             continue
         pixels = (clip[valid, :2]/depth[valid, None]*(.5, -.5)+.5)*NATIVE
         margins = np.concatenate((pixels.min(axis=0), NATIVE-pixels.max(axis=0)))
+        if witnesses:
+            ids = np.concatenate((pixels.argmin(axis=0), pixels.argmax(axis=0)))
+            ids = np.flatnonzero(valid)[ids]
         for k in np.flatnonzero(margins < bounds):
             names[k] = part.names[0]
             bounds[k] = margins[k]
+            if witnesses:
+                vertices[k] = int(ids[k])
     if matrix is None:
         return
     if report["clipped_depth"] or np.any(bounds < 0):
         flags.append(f"Check gate edges {names}, depth clips {report['clipped_depth']}")
     if np.isfinite(bounds).all():
         report.update(margins_px=bounds.tolist(), edge_objects=names)
+        if witnesses:
+            report["edge_vertices"] = vertices
     return report
 
 
-def _measure(group, frame, roster, cameras):
-    view = _view(group, frame)
+def _projection(frame):
+    """Read the actual native camera after the requested time has evaluated."""
     scene = bpy.context.scene
-    scene.camera = scene.objects[cameras[view]]
-    scene.frame_set(frame)
-    bpy.context.view_layer.update()
     graph = bpy.context.evaluated_depsgraph_get()
     cam = scene.camera.evaluated_get(graph)
     if (cam.data.type != 'PERSP' or not scene.camera.animation_data
@@ -426,6 +456,16 @@ def _measure(group, frame, roster, cameras):
     if not np.isfinite(matrix).all():
         raise ValueError(f"Check camera projection at {frame}")
     matrix[:, :3] /= 1000.  # World millimetres to the camera's metre basis.
+    return graph, cam, matrix
+
+
+def _measure(group, frame, roster, cameras):
+    view = _view(group, frame)
+    scene = bpy.context.scene
+    scene.camera = scene.objects[cameras[view]]
+    scene.frame_set(frame)
+    bpy.context.view_layer.update()
+    graph, cam, matrix = _projection(frame)
     flags, gate = [], {}
     row = dict(frame=frame, view=view, camera=cam.name, position_m=list(cam.matrix_world.translation),
                lens_mm=cam.data.lens, focus_m=cam.data.dof.focus_distance, gate=gate, review=flags)
