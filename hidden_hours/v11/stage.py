@@ -1,4 +1,4 @@
-"""Build, reopen and photograph one isolated V11 Cycles study on Windows."""
+"""Build and reopen an isolated Windows still or prepare one editable landing take."""
 import argparse
 import json
 from math import isfinite
@@ -48,6 +48,8 @@ def arguments():
     parser.add_argument("--shutter", type=float, default=0, help="Exposure in frame units")
     parser.add_argument("--no-denoise", action="store_true")
     parser.add_argument("--build-only", action="store_true", help="Save and verify project only")
+    parser.add_argument("--take", action="store_true",
+                        help="After still review, prepare all keys for one proof angle")
     args = parser.parse_args(sys.argv[sys.argv.index("--")+1:])
     if os.name != "nt" or not bpy.app.background or bpy.data.filepath:
         parser.error("Use an empty background instance of Blender on the Windows PC")
@@ -88,6 +90,17 @@ def arguments():
     if args.words and (args.kind == "capture"
                        or args.component not in ("all", "bird", "grip", "product")):
         parser.error("Keep the camera capture and isolated construction tests clean")
+    if args.take:
+        flags = set(sys.argv[:sys.argv.index("--")])
+        if (bpy.app.version[:3] != (5, 1, 2)
+                or not {"--factory-startup", "--disable-autoexec"} <= flags
+                or flags & {"-y", "--enable-autoexec"}):
+            parser.error("Prepare a take in a fresh Windows Blender 5.1.2 with scripts disabled")
+        if (not args.build_only or not args.angle or args.light != "day"
+                or args.component != "all" or not args.words or args.sharp
+                or not args.shutter or args.detail != "hero"):
+            parser.error("A take requires a full hero daylight setup, angle, words, focus, "
+                         "nonzero shutter and --build-only")
     if args.open_palms and (args.component != "hands" or not args.camera):
         parser.error("Use --open-palms with --component hands and an explicit --camera")
     if args.component == "hands":
@@ -111,6 +124,8 @@ def arguments():
             or dest.relative_to(root).parts[0] not in ("Tests", "Stills")
             or len(dest.relative_to(root).parts) < 2 or dest.exists()):
         parser.error("Use an unused V11 Tests or Stills study folder")
+    if args.take and not dest.is_relative_to(root/"Tests"):
+        parser.error("Keep proof sources in the Windows Tests directory")
     if args.kind not in OUTDOOR and args.component != "hands":
         if args.capture is None:
             parser.error("Supply the clean V11 1068 photograph")
@@ -236,6 +251,25 @@ def validate(scene, frame):
     return sorted(files)
 
 
+def outside_inputs(home):
+    """Linked textures and typefaces can change without altering a .blend file."""
+    assets = {}
+    for kind, group in (("map", bpy.data.images), ("font", bpy.data.fonts)):
+        for item in group:
+            if not item.users or item.packed_file:
+                continue
+            if kind == "map" and item.source != 'FILE':
+                continue
+            if kind == "font" and item.filepath in ("", "<builtin>"):
+                continue
+            path = Path(bpy.path.abspath(item.filepath, library=item.library)).resolve(strict=True)
+            if path not in assets:
+                assets[path] = [kind, path.name, render.signature(path)]
+    for path in (home/"Private"/"MapV2"/"words.json", home/"Private"/"OwnerV1"/"Timing.lrc"):
+        assets[path] = ["cue", path.name, render.signature(path)]
+    return sorted(assets.values())
+
+
 def run():
     args, root, dest = arguments()
     before = perf_counter()
@@ -243,8 +277,14 @@ def run():
     cards = render.optix()
     mapping = args.home/"Private"/"MapV2"/"edit.json"
     timeline = edit.read(mapping)
-    ctx = Study(bpy.context.scene, root/"Library", args.kind, args.frame,
-                max(0, args.frame-1), min(2879, args.frame+1), timeline,
+    first, last = max(0, args.frame-1), min(2879, args.frame+1)
+    if args.take:
+        from v11.check_bird import CLOCK
+        if render.signature(mapping) != CLOCK:
+            raise ValueError("Check the verified landing map")
+        cut = angles.BY_NAME[args.angle]
+        first, last = cut.first-1, cut.stop
+    ctx = Study(bpy.context.scene, root/"Library", args.kind, args.frame, first, last, timeline,
                 detail=args.detail, capture=args.capture)
     settings = configure(ctx, args)
     populate(ctx, args)
@@ -280,6 +320,12 @@ def run():
         recipe["camera_override"] = args.camera
     if args.angle:
         recipe["angle"] = args.angle
+    if args.take:
+        scene.timeline_markers.new("First picture", frame=cut.first)
+        scene.timeline_markers.new("Out (exclusive)", frame=cut.stop)
+        scene["Landing take"] = cut.name
+        recipe["take"] = dict(first=cut.first, stop=cut.stop)
+        recipe["linked"] = outside_inputs(args.home)
     if hasattr(ctx, "frost"):
         recipe["dry_half_width_m"] = ctx.frost.collection["dry_half_width_m"]
     if args.component == "hands":
@@ -308,6 +354,10 @@ def run():
     if args.words:
         from v11 import lettering
         recipe["lettering"] = lettering.inspect(scene, ctx.pages)
+    if args.take and (scene.get("Landing take") != cut.name
+                      or (scene.frame_start, scene.frame_end) != (first, last)
+                      or outside_inputs(args.home) != recipe["linked"]):
+        raise ValueError("Check the landing take handles and linked media after reopen")
     recipe["project"] = render.signature(project)
     recipe["build_and_reopen"] = round(perf_counter()-before, 3)
     camera = scene.camera
