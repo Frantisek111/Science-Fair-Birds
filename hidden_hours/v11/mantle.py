@@ -104,34 +104,45 @@ def _tufts(bird, fibres, flat, guide, x, z, rng, detail):
     slate = smooth(diagonal+1.55, diagonal-1.46, z+rng.uniform(-.69, .69))
     olive = _MEADOW.lerp(_SEDGE, .31+.15*cos(z+x*.83)+.12*sin(x*3.1+z*.87))
     steel = _STEEL.lerp(vane.SLATE, .33+.16*sin(z*1.25+x*.34)+.18*edge)
-    tone = olive.lerp(steel, slate)
-    hue = tone*rng.uniform(.67, 1.25)
-    run = rng.uniform(1.49, 3.29)+.29*slate+.49*edge
-    turn = (.052+.104*slate-.268*smooth(6., 12., z)-.126*sin(.61*x+z*.92))
-    turn += .096*cos(2.47*z-.4*x)+edge*(.15-.42*smooth(-4.2, 4.1, x))
-    turn += rng.uniform(-.235, .191)
+    # Neighbouring filaments share the slope of the back. A shallow wave
+    # runs along the row and turns towards the blue margin over the wrist.
+    # Follow the real change in height over the length of one contour.
+    strength = rng.uniform(.82, 1.134)
+    ridge = smooth(4.6, 11.6, z)
+    run = rng.uniform(1.94, 3.29)+.17*slate+.41*edge
+    slope = (guide.station(x-run)[0]-guide.station(x)[0])/run
+    stream = sin(1.57*z-.34*x+.44*sin(.62*z+.28*x))
+    ripple = cos(2.46*z-.55*x+.83)
+    turn = (.019+.092*slate)*(1.-ridge) + .70*ridge*slope
+    turn += .061*stream+.026*ripple+edge*(.151-.38*smooth(-4.2, 4.1, x))
+    turn += rng.uniform(-.072, .069)
+    tone = olive.lerp(steel, slate+.128*(1.-slate)*(1.-.52*ridge))
+    hue = tone*(strength+.041*stream+.026*ripple)
     root, n0 = guide.guide(x, z, slate)
     crest, n1 = guide.guide(x-.54*run, z+.41*run*turn, slate)
     tip, n2 = guide.guide(x-run, z+run*turn, slate)
     tangent = (tip-root).cross(n1).normalized()
     if tangent.length_squared < .98:
         return
-    radius = rng.uniform(.127, .29)
-    h = rng.uniform(.126, .445)
-    # A thin overlap catches the light on the steel margin without making
-    # a continuous ridge which would read as a hard leading edge in profile.
-    for j in range(6 if detail else 4):
-        offset = tangent*(radius*rng.uniform(-1., 1.) if j else 0.)
-        extra = rng.uniform(-.11, .26) if j else -.036
-        lift = h*(rng.uniform(.61, 1.6) if j else .81)
-        width = rng.uniform(.018, .046) if j else radius*.75
-        a = root-.21*n0+.2*offset
-        b = crest+.75*lift*n1+.73*offset
-        c = tip+(tip-crest)*extra+lift*n2+offset*(1.+.42*edge)
+    radius = rng.uniform(.147, .273)
+    h = rng.uniform(.149, .284)+.026*stream+.054*edge
+    # A smooth overlapping core carries a small fan. Keep the fine margins
+    # in order along the vane. The old independent offsets often crossed
+    # above a neighbour, casting black seams across the olive shoulder.
+    count = 5 if detail else 3
+    for j in range(count+1):
+        spread = ((j-rng.uniform(.13, .87))*2./count-1.) if j else 0.
+        offset = tangent*(radius*spread)
+        extra = rng.uniform(.018, .218)-.082*spread**2 if j else -.021
+        lift = h*(rng.uniform(.91, 1.32)-.09*spread**2 if j else .83)
+        width = rng.uniform(.014, .029) if j else radius*.83
+        a = root-.165*n0+.31*offset
+        b = crest+.73*lift*n1+.91*offset
+        c = tip+(tip-crest)*extra+lift*n2+offset*(.83+.28*edge)
         points = (a*.001, b*.001, c*.001)
         weights = tuple(bird.weight(p) for p in points)
-        fibres.tuft(*points, n1, tangent, width*.001, hue*rng.uniform(.86, 1.17),
-                    rng.uniform(.49, .66), weights, rng.uniform(.84, 1.16))
+        fibres.tuft(*points, n1, tangent, width*.001, hue*rng.uniform(.915, 1.095),
+                    rng.uniform(.47, .62), weights, rng.uniform(.907, 1.092))
         # Recover the same clump at a lower arc when the shoulder opens.
         # Olive filaments nestle in the moving body coat. The blue edging
         # retracts underneath the greater and lesser coverts as they leave.
