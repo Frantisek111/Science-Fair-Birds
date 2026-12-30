@@ -48,7 +48,7 @@ class _Nodes:
         prefix = "Node" if kind in ("GroupInput", "GroupOutput") else "ShaderNode"
         n = self.tree.nodes.new(prefix + kind)
         n.location = (column*290, self.rows.get(column, 0))
-        tall = kind in ("TexNoise", "TexImage", "Mapping")
+        tall = kind in ("TexNoise", "TexImage", "Mapping", "MapRange")
         self.rows[column] = n.location.y - (530 if tall else 270)
         return n
 
@@ -88,6 +88,13 @@ class _Nodes:
         self.feed(n, 0, x)
         if y is not None:
             self.feed(n, 1, y)
+        return n.outputs[0]
+
+    def scale_add(self, x, scale, base, column):
+        n = self.node("Math", column)
+        n.operation = 'MULTIPLY_ADD'
+        for i, value in enumerate((x, scale, base)):
+            self.feed(n, i, value)
         return n.outputs[0]
 
     def mix(self, a, b, weight, column, mode="MIX"):
@@ -194,13 +201,53 @@ def _project(s, side, rest, group):
     return s.math("ADD", layers[0], s.math("ADD", layers[1], layers[2], -9), -8)
 
 
+def _skin_regions(s, side, rest, phase, fold_mask):
+    """Keep broad joint shading and pad response attached to the neutral sculpt."""
+    m = s.math
+    x, y, _ = s.components(rest, -16)
+
+    def fade(source, start, end, label):
+        ramp = s.node("MapRange", -15)
+        ramp.label = label
+        ramp.interpolation_type = 'SMOOTHSTEP'
+        ramp.clamp = True
+        s.feed(ramp, "Value", source)
+        for key, value in (("From Min", start), ("From Max", end), ("To Min", 0.), ("To Max", 1.)):
+            s.feed(ramp, key, value)
+        return ramp.outputs["Result"]
+
+    # Flexion also carries the wrist and palm lines. Fade in beyond those
+    # lines and spread each finger crease over a wider patch of skin.
+    finger = fade(y, .062, .094, "Palm to fingers")
+    wave = m("COSINE", m("MULTIPLY", phase, pi, -14), None, -13)
+    crest = m("ABSOLUTE", wave, None, -12)
+    bend = m("MULTIPLY", m("POWER", crest, 8., -11), fold_mask, -10)
+    bend = m("MULTIPLY", bend, finger, -9)
+    shaft = m("SUBTRACT", finger, bend, -8)
+
+    area = s.attr("Pressure area", "Fac")
+    if side == "Left":
+        # The single keyed maximum describes the paired pinch. In the
+        # fitted wrist frame this ramp crosses the gap between the middle
+        # and index tips. Leave the independently moving middle pad alone.
+        pair = fade(x, .026, .036, "Left thumb and index")
+        area = m("MULTIPLY", area, pair, -8)
+    pressure = s.node("Value", -8)
+    pressure.label = "Pad compression"
+    pressure.outputs[0].default_value = 0.
+    # Narrow the spatial mask while keeping the animated load linear.
+    load = m("MULTIPLY", pressure.outputs[0], m("MULTIPLY", area, area, -7), -6)
+    return bend, shaft, pressure.outputs[0], load
+
+
 def complexion(side, group):
     s = _Surface(side + " | Capillaries and keratin", (.47, .223, .14), .49)
     m = s.math
     rest = s.attr("Dermal position", column=-18)
     detail = _project(s, side, rest, group)
     tone = s.attr("Circulation", "Color")
-    phase, fold_mask, whorl = s.components(s.attr("Flexion"))
+    phase, fold_mask, whorl = s.components(s.attr("Flexion", column=-16), -15)
+    bend, shaft, pressure, load = _skin_regions(s, side, rest, phase, fold_mask)
     mottling = s.noise(rest, 91)
     pores = s.noise(rest, 2800)
     dry = s.noise(rest, 625)
@@ -229,28 +276,34 @@ def complexion(side, group):
     folds = m("MULTIPLY", folds, fold_mask, -2)
     tone = s.mix(tone, (.195, .064, .044, 1.), m("MULTIPLY", folds, .52, -2), -2)
     ridges = m("SINE", m("MULTIPLY", whorl, tau/.00048, -6), None, -5)
-    # Keep the linked photograph visible through a lighter layer of fine
-    # noise. Taper fingerprint strength at the pad boundary, never its pitch.
-    rough_patch = m("ADD", .52, m("MULTIPLY", mottling, .91, -6), -5)
-    relief = m("ADD", m("MULTIPLY", detail, rough_patch, -4),
-               m("MULTIPLY", pores, .19, -5), -3)
+    # Resolve more of the signed photograph between joints. Centre the
+    # synthetic pores before fading them to avoid embossing the mask itself.
+    rough_patch = s.scale_add(mottling, .91, .52, -7)
+    gain = s.scale_add(m("SUBTRACT", shaft, bend, -7), .24, 1., -6)
+    photo = m("MULTIPLY", m("MULTIPLY", detail, rough_patch, -6), gain, -5)
+    stipple = s.scale_add(bend, -.13, .19, -6)
+    relief = s.scale_add(m("SUBTRACT", pores, .5, -6), stipple, photo, -4)
     ridges = m("MULTIPLY", ridges, s.attr("Ridge influence", "Fac"), -4)
-    relief = m("ADD", relief, m("MULTIPLY", ridges, .095, -4), -3)
+    relief = s.scale_add(ridges, .095, relief, -3)
+    relief = m("MULTIPLY", relief, s.scale_add(load, -.36, 1., -4), -3)
     micro = s.bump(relief, .000085, .62, -2)
     normal = s.bump(m("SUBTRACT", 1., folds, -2), .00034, .71, -1, micro)
-    pressure = s.node("Value", -4)
-    pressure.label = "Pad compression"
-    pressure.outputs[0].default_value = 0.
-    blanch = m("MULTIPLY", pressure.outputs[0], s.attr("Pressure area", "Fac"), -3)
-    tone = s.mix(tone, (.64, .36, .235, 1.), m("MULTIPLY", blanch, .33, -2), -1)
-    rough = m("ADD", .34, m("MULTIPLY", dry, .30, -3), -2)
-    rough = m("SUBTRACT", rough, m("MULTIPLY", detail, .10, -2), -1)
+    tone = s.mix(tone, (.64, .36, .235, 1.), m("MULTIPLY", load, .33, -2), -1)
+    # Break up the long highlight along a phalanx. Let the raised skin
+    # catch light across a bend, leaving the short furrows more diffuse.
+    patch = s.scale_add(mottling, .24, -.12, -7)
+    rough = s.scale_add(dry, .30, .34, -7)
+    rough = s.scale_add(shaft, patch, rough, -6)
+    rough = s.scale_add(bend, -.045, rough, -5)
+    rough = s.scale_add(load, -.035, rough, -4)
+    rough = s.scale_add(detail, -.10, rough, -3)
+    rough = s.scale_add(m("MULTIPLY", folds, bend, -2), .065, rough, -1)
     s.bsdf.subsurface_method = 'RANDOM_WALK_SKIN'
     for key, value in (("Base Color", tone), ("Normal", normal), ("Roughness", rough),
                        ("IOR", 1.4), ("Subsurface Weight", .32),
                        ("Subsurface Scale", .00105), ("Subsurface Radius", (1., .48, .25))):
         s.feed(s.bsdf, key, value)
-    return s.mat, pressure.outputs[0]
+    return s.mat, pressure
 
 
 def finishes(ctx):
