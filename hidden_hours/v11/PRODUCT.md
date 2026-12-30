@@ -148,7 +148,68 @@ Check the evaluated geometry independently.
 The feeder root's `bin_pieces` includes the deep copies. Report actual build
 time, peak commit and VRAM alongside the image checks.
 
-## Paired W04 review with Mark and Zoe
+## Closed hinge and W05 inspection
+
+The [W04 Windows pair](PRODUCT-W04.md) at `169f257` confirmed the two
+colour changes and matching geometry in all 156 inspected grain objects.
+In T2 a pale grain and a golden grain interrupt the red stripe. The six
+silhouettes still line up on the wires. Keep the pile fixed for daylight.
+If the line remains conspicuous, inspect the similarity of their highlights
+and hull markings before touching their verified seats.
+
+O2 now shows a higher broken drift over the long overhang. Its low camera
+hid a separate mechanical fault. The solid hinge barrels crossed the wood
+above and below by 1.09 mm and the seal by 0.19 mm. The pin ran through
+solid metal. The [open-cover survey](refs/BAMBOO.md) and [assembly
+guide](https://support.birdfy.com/product/birdfy-feeder-bamboo/assembly-and-device-care/)
+establish the location and use of the hinge. The internal fit below is a
+reconstruction for a closed still. An opening motion would need a separate
+study of the leaves, fasteners and swept clearances.
+
+### Nominal section in millimetres
+
+The X axis of the pin passes through Y 108.4, Z 283.5. Both ledges start
+with a slope at Y 105.9 and reach their bearing flats at 107.1. The axis
+lies 1.3 mm beyond that shoulder and 1.6 mm inside the outer edge.
+The lower seat continues from the dark return into the rear wall at X 258.
+
+| Part | Closed geometry to check |
+| --- | --- |
+| Lid | Top 296, underside 284, seat 285.09. Preserve the 185 × 280 plan and the bevel. |
+| Return and rear | Top 283, seat 281.91. Both flats touch the 1.59 radius barrels. |
+| Nine knuckles | Centres X 100 through 252 at 19 pitch. Length 18.55, gap 0.45. Through bore radius 0.75 with a short taper to 0.69 at the centre of each end knuckle. |
+| Steel pin | X 89–263, radius 0.69. Nominal radial clearance 0.06 along the straight bore, decreasing to zero at the two locating rings. Matching 64-sided sections share the same angular registration. |
+| Rubber seal | Z 283–284. Outer Y −107 to +105. The unchanged opening ends at +98. The 7 mm strip clears the nearest barrel by 1.81 mm. |
+
+### Windows pair and mesh checks
+
+Use the [Windows stage recipe](STAGE.md) at the integrated revision in fresh
+private directories. For 243 repeat O2 exactly as below with defocus and
+zero shutter. Compare the black side joint against W04, including the front
+corner, dark gaps in the snow and camera rim. Add **H** from +Y, with the
+same product component, width and sample count. Use rake light to read the
+barrel rims. The 36 mm gate spans about 225 mm here. Each gap should occupy
+about four pixels at 1920. Inspect the eight gaps, the two ends and any
+light leaking through the seam. H-end is optional if the rear join is unclear.
+
+| Diagnostic | Arguments for the stage |
+| --- | --- |
+| H · entire hinge | `--light rake --sharp --camera .176 .734 .2835 .176 .1084 .2835 .176 .1084 .2835 100 19` |
+| H-end · rear join | `--light rake --sharp --camera .333 .307 .2885 .247 .1084 .2835 .247 .1084 .2835 100 19` |
+
+Reopen with automatic execution disabled. Inspect evaluated world meshes
+after bevels. At X 100, 119, 252 and 260 intersect triangles with the YZ
+plane. Check closed contours and signed gaps against the actual facets.
+Expect contact at both bearing flats and at the two locating rings. At
+119 and 260 the pin should clear the bore all around. Report any penetration
+beyond 0.001 mm and the minimum clearance on the ramps. Inspect the whole
+seal for continuity and compare its opening, the rear cable port, post,
+rail and lens apex against W04. Check matching UVs on unchanged board faces.
+The original snow measured 8.957 mm high, 0.01267788 m² at the base with
+1.000 mm minimum setback and seven seated beads. Compare those values
+and the grain measurements below before accepting the change.
+
+## W04 comparison settings and grain checks
 
 Use the [Windows stage recipe](STAGE.md) at the integrated revision. Match
 the W03 T2 and O2 overrides below at 243 with
