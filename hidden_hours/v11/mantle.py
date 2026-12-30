@@ -1,7 +1,7 @@
 """Short contour feathers where the upper wing tucks into the neck and mantle."""
 from array import array
 from functools import lru_cache
-from math import cos, floor, pi, sin, sqrt
+from math import acos, cos, floor, pi, sin, sqrt
 from random import Random
 
 from mathutils import Vector as V
@@ -9,6 +9,7 @@ from mathutils import Vector as V
 from . import groom, vane
 from .anatomy import rgb
 from .groom import smooth
+from .leading import wrist_line
 
 
 _STEEL = rgb("687b92")
@@ -160,8 +161,51 @@ def _tufts(bird, fibres, flat, guide, x, z, rng, detail):
             flat.extend((.001*guide.side*min(y, reach), .001*seat))
 
 
+def _flank_tips(bird, guide, brush, detailed, label):
+    """The short body feathers along the front of the folded wrist stay on the bird."""
+    patch = groom.Patch(bird)
+    fibres = groom.Fibres()
+    rng = Random(84133+guide.side)
+
+    def sample(x, z):
+        top, bottom, _ = guide.station(x)
+        c = min(.999, max(-.999, (2.*z-top-bottom)/(top-bottom)))
+        return patch.get(.001*x, -guide.side*acos(c))
+
+    count = 302 if detailed else 104
+    for i in range(count):
+        z = rng.uniform(-6.65, -1.32)
+        reach = rng.uniform(2.06, 3.85)
+        # Some groups originate farther forward on the breast. The others
+        # fall across the new curved edge in small irregular partings.
+        if i % 3 == 0:
+            x = rng.uniform(8.43, 9.84)-reach
+        else:
+            x = wrist_line(z, guide.side)+rng.uniform(-1.39, 1.31)
+        fall = rng.uniform(.26, 1.03)+.19*sin(2.34*z+.79*x)
+        p, pn, pt, ink, pw = sample(x+reach, z+fall)
+        m, mn, mt, tone, mw = sample(x+.47*reach, z+.51*fall+.084*sin(2.*x))
+        e, en, et, _, ew = sample(x, z)
+        tint = ink.lerp(tone, .72)*rng.uniform(.83, 1.12)
+        height = rng.uniform(.00022, .00051)
+        width = rng.uniform(.00015, .00032)
+        n = 5 if detailed else 3
+        for j in range(n+1):
+            s = (2.*(j-rng.uniform(.15, .85))/n-1.)*width if j else 0.
+            h = height*rng.uniform(.77, 1.31) if j else .61*height
+            tip = e+et*s+en*h+(e-m)*rng.uniform(-.28, .23)
+            mid = m+mt*(s*.87)+mn*(.73*h)
+            root = p+pt*(s*.24)-pn*.000082
+            span = rng.uniform(.000014, .000031) if j else .61*width
+            fibres.tuft(root, mid, tip, mn, mt, span, tint*rng.uniform(.92, 1.13),
+                        rng.uniform(.59, .76), (pw, mw, ew), rng.uniform(.93, 1.08),
+                        root_width=.42)
+    fibres.publish(bird, label+" | Flank over wrist", brush)
+
+
 def grow(bird, guide, brush, detailed, label):
     """Build the moving contact fringe in body coordinates with baked shape keys."""
+    _flank_tips(bird, guide, brush, detailed, label)
     rng = Random(11218+guide.side)
     field = groom.Fibres()
     flat = array('f')
