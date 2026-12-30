@@ -64,14 +64,26 @@ def _cells(mm, a, phase):
     return 1.-ease(.065, 1.09, radius)
 
 
-def _skin(plate, tone, cell, soft, stain, mottling):
+def _lip_polish(plate, tone, a, phase):
+    """Short worn arcs on the turned lip, fading into the small side scales."""
+    # Use the unmodulated course tone. It falls to .28 on both sides of
+    # the row boundary, so the next shield can have its own wear pattern.
+    lip = plate*plate*ease(.63, .90, tone)
+    if not lip:
+        return 0.
+    patch = .65*sin(3.*a+phase)+.35*cos(5.*a-1.3*phase)
+    return lip*ease(-.28, .75, patch)
+
+
+def _skin(plate, tone, cell, soft, stain, mottling, *, polish, sole=1.):
     """Warm, compliant skin beneath a colder, weathered shield."""
     colour = _BLUE.lerp(_SCALE, .18+.42*plate*tone+.19*cell)
-    colour = colour.lerp(_SOLE, (.51+.34*cell)*soft).lerp(_DUST, .43*stain)
+    colour = colour.lerp(_SOLE, (.51+.34*cell)*soft*sole).lerp(_DUST, .43*stain)
     crease = plate*(1.-ease(.26, .59, tone))+(1.-plate)*.62*(1.-cell)
     colour = colour.lerp(_FOLD, (.32+.19*soft)*crease)*mottling
     hard = plate*tone
-    finish = (.65-.136*hard+.053*crease, .091+.134*soft-.063*hard, .228+.093*hard)
+    finish = (.65-.136*hard+.053*crease-.103*polish,
+              .091+.134*soft-.063*hard, .228+.093*hard+.032*polish)
     return colour, finish
 
 
@@ -88,6 +100,7 @@ def _shank(bird, parent, side, label, mat):
         shaft = ease(2.11, 4.38, z)*ease(19.72, 17.76, z)
         joint = ease(1.34, 2.12, z)*ease(5.35, 3.06, z)
         heel = ease(.026, .43, z)*ease(2.32, 1.17, z)
+        wall = ease(.12, .52, z)*ease(2.68, 1.82, z)
         # A slim bow under the tendon, fading to zero at both joint centres.
         bow = sin(pi*ease(2.1, 18.4, z))
         offset -= bow*(.146+.086*side)
@@ -123,12 +136,20 @@ def _shank(bird, parent, side, label, mat):
             relief += heel*(.071*sin(3.*a+side*.4)+.04*cos(5.*a-.41))+.119*lobe-.105*webs
             stain = exp(-((z-6.1-side*1.3)/1.13)**2-((y-.7*side)/.32)**2)
             stain += .6*exp(-((z-13.25+side*.63)/.72)**2-((x-.51)/.32)**2)
+            # Keep the actual cell relief and both lobes. Compress the
+            # colour range across the exposed wall and tuck the warm skin
+            # under its rounded edge independently of tissue softness.
+            tint = cell+.72*wall*(1.-plate)*(.48-cell)
             mottling = 1.+.078*sin(3.*a+2.7*z)+.073*sin(2.61*index+side)*plate
-            mottling += heel*(.21*(cell-.5)+.086*sin(3.*a+side+3.1*z))
-            soft = ease(2.12, .12, z+.19*sin(3.*a+side)*heel)
+            mottling += heel*(.21*(tint-.5)+.086*sin(3.*a+side+3.1*z))
+            fold = sin(3.*a+side)
+            soft = ease(2.12, .12, z+.19*fold*heel)
+            sole = ease(.83, .19, z+.09*fold*heel)
             # Small scales break up the dark seams at the flexing heel.
             contrast = 1.+(.53*relief_bias-.20)*ease(1.59, 2.61, z)*ease(9., 5., z)
-            pigment, surface = _skin(plate, .61+(tone-.61)*wear*contrast, cell, soft, stain, mottling)
+            polish = _lip_polish(plate, tone, a, side+2.37*index)
+            pigment, surface = _skin(plate, .61+(tone-.61)*wear*contrast, tint,
+                                     soft, stain, mottling, polish=polish, sole=sole)
             pigment = pigment.lerp(_FOLD, .37*shaft*trough+.28*valley+.32*webs)
             pigment = pigment.lerp(_SCALE, .52*shaft*tendon)
             # Keep the relieved cushion, both pivots and the loading keys.
@@ -305,7 +326,14 @@ def _nail(t, a, dorsal, lateral, phase):
     wear = .047+.223*ridge+.28*abs(lateral)-.19*ease(.51, .93, t)
     ink = _HORN.lerp(_EDGE, max(0., wear)).lerp(_QUICK, .68*quick)
     ink *= .92+.12*sin(15.*fibre+.8*t)+.18*ridge
-    return gap, half, ink, (.428+.11*ridge-.06*keel, .035+.139*quick, .333-.05*quick)
+    # Interrupted lengthwise wear follows the dorsal fibres. Keep the
+    # translucent root and the last fine point out of the highlight.
+    polish = ease(.14, .82, dorsal)*ease(.025, .19, t)*ease(.975, .70, t)
+    patch = .68*sin(11.*t+phase+1.3*lateral)+.32*cos(19.*t-2.*phase)
+    polish *= (.42+.58*ridge)*ease(-.35, .76, patch)
+    finish = (.428+.11*ridge-.06*keel-.076*polish,
+              .035+.139*quick, .333-.05*quick+.028*polish)
+    return gap, half, ink, finish
 
 
 def _digit_rows(side, number):
@@ -353,7 +381,9 @@ def _digit_rows(side, number):
             stain = exp(-((u-stain_at)/.105)**2-((lateral+.4*side)/.69)**2)
             mottling = (.95+.092*sin(3.*a+19.*u+phase)+.068*sin(index*3.71+phase)*plate
                         +.055*cos(7.*a-3.1*arc)-.16*crease*(1.-plate))
-            ink, finish = _skin(plate, .61+(tone-.61)*edge, cell, soft, stain, mottling)
+            polish = _lip_polish(plate, tone, a, phase+2.37*index)
+            ink, finish = _skin(plate, .61+(tone-.61)*edge, cell, soft,
+                                stain, mottling, polish=polish)
 
             # The nail bed sweeps further down one wall than the other.
             # Let colour show through the thin sheath before the section
