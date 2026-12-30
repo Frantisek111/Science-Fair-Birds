@@ -2,21 +2,38 @@
 
 ## Find the right file
 
-Paste `%USERPROFILE%\Videos\The Hidden Hours` into File Explorer. The **Proof** folder holds experiments. **Film** holds the full camera selections. Each version has its own files. Open an existing project with Blender 5.1.2 on this PC and use **File → Save As** in a new folder before making changes.
+Paste `%USERPROFILE%\Videos\The Hidden Hours` into File Explorer. All paths in this table start there. **Film → V8** contains the [reviewed two-minute cut](ANIMATIC.md). **Proof → RobinV2** is the earlier landing study. Open an existing project with Blender 5.1.2 on this PC and use **File → Save As** in a new folder before making changes.
 
 | What you want to do | Where to start |
 |---|---|
-| Watch the full review | In the selected version use `Review\Animatic\The Hidden Hours.mp4` after [review assembly](RENDERING.md). |
-| Locate a word or change a sound | The [full edit](TIMELINE.md) has line markers **L01–L30**, an index of the actual text objects and two separate audio strips. |
-| Get a still for the fair | The [stills folder](STILLS.md) uses the photographed compositions without song text. Keep the credit and all demonstration labels. |
-| Open the original 3D assets | [Append a collection](LIBRARY.md) from `Delivery\Library` to a fresh scene. |
+| Watch the full review | `Preview.mp4` is identical to `Film\V8\Review\Animatic\The Hidden Hours.mp4`. |
+| Locate a word or change a sound | `Film\V8\Edit\Review.blend` has [line markers L01–L30](TIMELINE.md), an index of the actual text objects and two separate audio strips. |
+| Get a still for the fair | `Film\V8\Delivery\Stills` contains [13 clean photographs](STILLS.md). Keep the credit and all demonstration labels. |
+| Open the original 3D assets | [Append a collection](LIBRARY.md) from `Film\V8\Delivery\Library` to a fresh scene. |
+| Change one camera in the complete film | `Film\V8\Shots` has 17 projects. Chapter 10 has six files, 10a to 10f. |
 | Watch the robin land | `Proof\RobinV2\Screening\Approach.mp4` |
 | Scrub the flight, cut and impact with sound | `Proof\RobinV2\Edit\Approach.blend` |
 | Change a wingbeat or adjust the macro focus in that test | `Proof\RobinV2\Shots\04.blend` or `05.blend` |
-| Change one camera in the complete film | Open its file inside the selected film version's `Shots` folder. Chapter 10 has six files, 10a to 10f. |
-| Change the pace or sound | Open the matching [sequencer project](TIMELINE.md) inside `Edit`. Keep the frame folders in place. |
 
-In the flight proof, move the pointer over the strip area and press **Home**. **Space** plays the film. Enter **215** in the current frame field to reach the first toe contact. In the separate 05 camera file that same pose is **74**. Use **Numpad 0** to return to the camera view if you orbit away. The picture sequence already includes the camera's AgX look. Leave the sequencer at Standard to avoid applying it twice.
+## Jump to the same pose in two files
+
+In the edit, move the pointer over the strips and press **Home** to fit the cut. **Space** plays it. Enter a frame number from the second column in the current frame field. To change the performance, open the matching camera from **Shots** and enter its local frame from the last column. Use **Numpad 0** to return to the camera view if you orbit away.
+
+| Moment | Full edit | Camera | Camera frame |
+|---|---:|---|---:|
+| Launch | 490 | `04.blend` | 22 |
+| First grip | 683 | `05.blend` | 74 |
+| The seed meets the bill | 835 | `06.blend` | 80 |
+| The photograph shown on the phone | 1069 | `07.blend` | 126 |
+| The finger taps the glass | 1215 | `08.blend` | 121 |
+| Enter key | 1383 | `09.blend` | 127 |
+| Last frame of the demonstration chart | 2373 | `11.blend` | 420 |
+| Departure | 2583 | `12.blend` | 210 |
+| Title begins | 2678 | `12.blend` | 305 |
+
+In the **11.96-second study** the first grip occurs at edit frame **215**. The [two-minute clock](SCORE.md) puts it at **683**. Both use local frame **74** of their respective 05 cameras.
+
+To balance the sound effects against the recording, select the effects strip on channel **2** and adjust its volume in the sidebar. This changes every effect. For a local change, key its volume before, during and after the impact. Channel **1** holds the recording. Keep the image folders in place. The pictures already include the camera's AgX look. Leave the sequencer at Standard to avoid applying it twice.
 
 ## Adjust the performance
 
