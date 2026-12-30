@@ -11,7 +11,9 @@ NECK = Vector((.012, 0, .009))
 EYES = tuple(Vector((.025, s*.00955, .016)) for s in (-1, 1))
 BILL = Vector((.032, 0, .013))
 TIP = Vector((.0421, 0, .01245))
-MOUTH = Vector((.0417, 0, .01055))
+# Head-space kernel centre fitted between the two distal edges at full
+# pickup gape. The lowering solve and the transfer must use this same point.
+MOUTH = Vector((.041651, 0, .0105345))
 KERNEL = Vector((.050, 0, .0052))
 SHOULDERS = tuple(Vector((.005, s*.012, .010)) for s in (-1, 1))
 TAIL = Vector((-.032, 0, -.008))
