@@ -196,7 +196,7 @@ def build(ctx, *, neutral=False):
     collection = bpy.data.collections.new("Observer | Studio hands")
     ctx.scene.collection.children.link(collection)
     source = human_rig.append(ctx, collection)
-    materials = skin.finishes()
+    materials = skin.finishes(ctx)
     rigs = []
     for left in (True, False):
         group = bpy.data.collections.new("Left | Support" if left else "Right | Touch")
