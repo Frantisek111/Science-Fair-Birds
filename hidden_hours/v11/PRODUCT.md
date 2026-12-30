@@ -275,11 +275,71 @@ proposed finish after the wood comparison.
 | Control · Garden Grasp 683, `--angle grasp` | 955–967 × 486–489 and 955–967 × 500–503 | Near heel shadow and wood. W04 median L was 31 and 117. Check the frost left of the heel and all toe tips. |
 | Control · Garden Day and SunDay 100 | 1084–1285 × 490–525 | Inspect the rod and both cheeks in cloud and break. Keep the two lower pane probes clear as in W04. |
 
-If the sockets remain unclear, reserve a new **Product E** angle for a
-first look at the outer right cheek. Use the same neutral product settings
-with `--sharp --camera -.140 -.284 .060 .017 -.105 -.004 0 -.110 -.006 88 16`.
-The 0.04 mm clearance is less than a pixel here. Use sections for fit.
-The new laminate and the matched daylight comparison await Windows review.
+[W05](PRODUCT-W05.md) at `1e55ef8` shows a pale rod against the darker lip
+in O2. T2 retains the pane line and two front accents. H resolves all eight
+hinge gaps and both pin ends. The hinge sections pass for the closed pose.
+The matched daylight comparison remains open.
+
+## W06 cheek repair and comparison
+
+The sharp [W05 E view](review/product-w05-e.jpg) reveals two fans between
+the rail end, pilot hole and screw. Thin lines extend towards the corners.
+The original broad surfaces face out. After the bevel, eight of 136
+triangles on **each** face point inwards, totalling 31.038 mm² per face.
+The broad material slot, signed depth and UVs agree across the streaks.
+
+In [cabinet.py](cabinet.py) the flat field ends 1.20 mm inside the stock
+perimeter and 1.20 mm radially beyond each drill radius. Four strips and
+three rings of quads connect those fixed edges to the real outline. Only
+the outer edges of those strips and the actual hole mouths meet the
+0.44 mm bevel. The closest two support rings still have 2.66 mm between
+them. Keep both cheeks editable with the four-segment modifier intact.
+
+### Windows repeat
+
+Use the [stage base](STAGE.md) at the integrated revision in fresh private
+`Tests/Product06` folders. Match W05 exposure, gate and zero shutter.
+Keep E sharp and O2 focused on the objective. Read the original 1920 × 804
+images at native size. Reuse O2 if already scheduled at that revision.
+
+```powershell
+$product = @('--kind','product','--component','product','--width','1920','--samples','16','--frame','243')
+& $blender @base @product --out Tests/Product06/E --light neutral --sharp --camera -.140 -.284 .060 .017 -.105 -.004 0 -.110 -.006 88 16
+if ($LASTEXITCODE) {throw 'Inspect the cheek geometry before continuing'}
+& $blender @base @product --out Tests/Product06/O2 --light neutral --camera -1.52 .74 .13 .13 0 .135 .105 0 .05 64 13
+if ($LASTEXITCODE) {throw 'Inspect the oblique comparison'}
+```
+
+In E follow the upper wedge from (805,395) towards (1155,365) and the
+lower one from (810,625) to the screw. Look past the holes to both corners.
+Reject residual lines, a visible ring at a support edge, pinched highlights
+or a break in the grain. Check the bore shadow, recessed end, screw and
+thin frost. In O2 inspect the opposite cheek at X 798–898, Y 640–735 and
+the rod against the lip. The nominal clearance is subpixel in E.
+
+### Four faces and two bores
+
+Reopen with automatic execution disabled. Compare raw and evaluated meshes
+on both sides of **Left dowel cheek** and **Right dowel cheek**.
+
+* Check world X −14 to 84, Z −24 to 13 and absolute Y 99 to 110 mm.
+  Expect 136 interior triangles and 132 margin quads per raw cap. Check for
+  two opposite uses of each mesh edge. On the evaluated mesh,
+  measure the cross product on every planar loop triangle at each Y boundary,
+  including split quads. Require positive area towards local −Y on the low
+  side of each board and +Y on the high side. Report reversed area, collapsed
+  triangles and movement of the 132 inner vertices per face.
+* Check slot 0 on both flats, slot 1 on all 64 straight socket walls per
+  board and signed stock depth against local Y. The planar UVs follow local
+  X and +Z for −Y normals, X and −Z for +Y normals, plus fixed offsets.
+  Check all four transitions into the bevel and the two 3.1 mm skins.
+* Repeat the W05 sections at Y ±104.5 mm. The three holes share Z −6 mm
+  with X 0, 13 and 27 mm and radii 6.04, 1.90 and 3.00 mm. Check the
+  64 flats against both a 6 mm circle and the actual 192-sided rail.
+  W05 measured minima of 0.03272 and 0.03352 mm respectively. Record
+  the radius range at each eased mouth. Expect a uniform radius near
+  6.48 mm and a 0.2 mm end recess. W05 varied from 6.3535 to 6.6484 mm.
+  Compare the rail, screw seats and frost directly with W05.
 
 ## W04 comparison settings and grain checks
 
