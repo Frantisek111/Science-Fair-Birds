@@ -13,7 +13,12 @@ BOUNCE_DROP = .465
 # total on sunlit, level snow fairly close as the sky becomes more directional.
 SKIES = {"cloud": (.70, 3.2, 1.56),
          "veil": (.475, 1.18, 4.55),
+         "frost": (.406, .96, 5.53),
          "break": (.345, .84, 7.65)}
+
+_FROST_SKY = (.776, .938, 1.122)
+_FROST_SUN = (1., .858, .731)
+_FORWARD = .61
 
 
 class Setup(NamedTuple):
@@ -348,7 +353,7 @@ def _surround(ctx, strength):
     ctx.scene.world = sky
 
 
-def _mist(ctx, extinction):
+def _mist(ctx, extinction, forward=.23):
     """Finite damp air inside the clearing. No surface or image-space haze."""
     if extinction <= 0.:
         return
@@ -359,7 +364,7 @@ def _mist(ctx, extinction):
     scatter = tree.nodes.new("ShaderNodeVolumeScatter")
     scatter.inputs["Color"].default_value = (.86, .932, 1., 1.)
     scatter.inputs["Density"].default_value = extinction
-    scatter.inputs["Anisotropy"].default_value = .23
+    scatter.inputs["Anisotropy"].default_value = forward
     end = tree.nodes.new("ShaderNodeOutputMaterial")
     end.location.x = 320
     tree.links.new(scatter.outputs["Volume"], end.inputs["Volume"])
@@ -384,11 +389,47 @@ def _panorama(world):
     return backgrounds[0]
 
 
+def _sky_energy(world):
+    """Luminance of the hemisphere after the optional frost balance."""
+    if world["Weather"] != "frost":
+        return world["Diffuse radiance"]
+    rgb = world["Diffuse radiance RGB"]
+    energy = sum(a*b*c for a, b, c in zip(rgb, _FROST_SKY, (.2126, .7152, .0722)))
+    if not energy > 0.:
+        raise ValueError("The winter sky must provide positive diffuse luminance")
+    return energy
+
+
+def _frost_balance(world):
+    """Cool the light from the EXR. The direct sun and snow bounce stay separate."""
+    tree = world.node_tree
+    bg = _panorama(world)
+    socket = bg.inputs["Color"]
+    source = socket.links[0].from_socket
+    for node in tree.nodes:
+        if node.location.x < bg.location.x:
+            node.location.x -= 196.
+    gain = tree.nodes.new("ShaderNodeVectorMath")
+    gain.operation = 'MULTIPLY'
+    gain.label = "Diffuse winter sky"
+    gain.location = (bg.location.x-196., bg.location.y)
+    gain.inputs[1].default_value = _FROST_SKY
+    tree.links.new(source, gain.inputs[0])
+    tree.links.new(gain.outputs[0], socket)
+
+
 def _winter_sources(scene):
     """Follow the actual connections from the background to the measured EXR."""
     world = scene.world
     sky = _panorama(world)
     panorama = sky.inputs['Color'].links[0].from_node
+    if world["Weather"] == "frost":
+        gain = panorama
+        if (gain.bl_idname != "ShaderNodeVectorMath" or gain.operation != 'MULTIPLY'
+                or gain.mute or not gain.inputs[0].is_linked or gain.inputs[1].is_linked
+                or (V(gain.inputs[1].default_value)-V(_FROST_SKY)).length > 1.e-6):
+            raise ValueError("Check the measured winter sky colour balance")
+        panorama = gain.inputs[0].links[0].from_node
     transform = panorama.inputs['Vector'].links[0].from_node
     if (panorama.bl_idname != "ShaderNodeTexEnvironment" or panorama.projection != 'EQUIRECTANGULAR'
             or transform.bl_idname != "ShaderNodeVectorRotate" or transform.rotation_type != 'Z_AXIS'
@@ -434,16 +475,29 @@ def sun_in(scene):
     name = world["Weather"]
     diffuse, diameter, watts = SKIES[name]
     strength = sky.inputs["Strength"].default_value
-    effective = world["Diffuse radiance"]*strength
+    effective = _sky_energy(world)*strength
     if ((toward-measured).length > .00001 or (toward-peak).length > .00001 or not key.normalize
             or not isclose(effective, diffuse, rel_tol=1.e-5)
             or not isclose(key.angle, radians(diameter), rel_tol=1.e-5)
             or not isclose(key.energy, watts, rel_tol=1.e-5)):
         raise ValueError("Winter sun and recorded sky no longer agree")
-    return dict(weather=name, direction=list(toward), angle_rad=key.angle,
-                sun_w_m2=key.energy, rgb=list(key.color), diffuse=effective,
-                background=strength, rotation=angle.default_value,
-                environment=panorama.image.name)
+    record = dict(weather=name, direction=list(toward), angle_rad=key.angle,
+                  sun_w_m2=key.energy, rgb=list(key.color), diffuse=effective,
+                  background=strength, rotation=angle.default_value,
+                  environment=panorama.image.name)
+    if name == "frost":
+        if (V(key.color)-V(_FROST_SUN)).length > 1.e-6:
+            raise ValueError("Check the colour of the low direct source")
+        record.update(sky_rgb=list(world["Diffuse radiance RGB"]), gain=list(_FROST_SKY))
+        layer = scene.objects.get("Winter air | Clearing")
+        if layer:
+            nodes = layer.active_material.node_tree.nodes
+            air, = (n for n in nodes if n.bl_idname == "ShaderNodeVolumeScatter")
+            phase = air.inputs["Anisotropy"]
+            if phase.is_linked or not isclose(phase.default_value, _FORWARD, abs_tol=1.e-6):
+                raise ValueError("Check the forward scattering of the winter air")
+            record.update(anisotropy=phase.default_value, density=air.inputs["Density"].default_value)
+    return record
 
 
 def light(ctx, look, mist=.014, bounce=1., openings=1., drop=BOUNCE_DROP, low_fill=1.,
@@ -483,17 +537,21 @@ def light(ctx, look, mist=.014, bounce=1., openings=1., drop=BOUNCE_DROP, low_fi
         raise ValueError("Use the winter HDRI or select neutral/rake for an isolated study")
     if look == "sky":
         return
-    _mist(ctx, mist)
+    frost = weather == "frost"
+    _mist(ctx, mist, _FORWARD if frost else .23)
     source = V(ctx.garden.sun).normalized()
     if source.z <= 0:
         raise ValueError("Check sky orientation against the ground plane")
     diffuse, diameter, direct = SKIES[weather]
     sky = ctx.scene.world
     sky["Weather"] = weather
-    _panorama(sky).inputs["Strength"].default_value = diffuse/sky["Diffuse radiance"]
+    if frost:
+        _frost_balance(sky)
+    _panorama(sky).inputs["Strength"].default_value = diffuse/_sky_energy(sky)
     key = bpy.data.lights.new("Soft break in the cloud", 'SUN')
     key.normalize = True
-    key.angle, key.energy, key.color = radians(diameter), direct, (1., .914, .808)
+    key.angle, key.energy = radians(diameter), direct
+    key.color = _FROST_SUN if frost else (1., .914, .808)
     sun = bpy.data.objects.new(key.name, key)
     ctx.scene.collection.objects.link(sun)
     sun.rotation_euler = (-source).to_track_quat('-Z', 'Y').to_euler()
