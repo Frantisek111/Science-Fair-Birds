@@ -1,0 +1,170 @@
+"""Reopen the screened Windows landing and save an independent, verified revision."""
+import argparse
+import json
+import math
+import os
+from pathlib import Path
+import sys
+from uuid import uuid4
+
+import bpy
+
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE), str(HERE.parent/"film")]
+import ankle_finish
+import edit
+from handoff import fresh, require
+import inspect_shot
+import render
+import roll
+import snow_ink
+
+
+TAG = "HH landing finish"
+
+
+def original(scene, args, source):
+    """Require the reviewed MapV2 camera, including both its words and its motion."""
+    ctx = render.shot(scene)
+    require((ctx.id, ctx.start, ctx.n, ctx.contact) == ("05", 609, 146, 73)
+            and scene["HH private words"] and TAG not in scene,
+            "Open the original lettered landing from the two-minute edit")
+    clock = edit.read(args.map)
+    require(clock == json.loads(scene["HH timeline"]), "Different embedded edit")
+    receipt = roll._reviewed_cameras(args, clock)["05"]
+    expected = dict(shot=ctx.id, first=ctx.start, frames=ctx.n,
+                    source=render.signature(source), recipe=render.signature(HERE/"render.py"),
+                    clock=render.signature(HERE/"edit.py"))
+    require(all(receipt.get(k) == v for k, v in expected.items()),
+            "The original 05 camera or its scripts differ from the screened version")
+    return expected["source"]
+
+
+def controls(scene):
+    """Keep the text in memory only. Compare every visible transform at every frame."""
+    ctx = render.shot(scene)
+    bird = json.loads(scene["HH bird"])
+    feet = [scene.objects[name] for name in bird["feet"]]
+    require(len(feet) == 2, "Expected two tracked ankle controls")
+    names = [bird["root"], bird["rig"], bird["bill"], *bird["eyes"], *bird["wrists"],
+             *bird["feet"], *bird["sockets"]]
+    tracked = [scene.camera, *(scene.objects[name] for name in names)]
+    shapes = []
+    for foot in feet:
+        shin, = [obj for obj in foot.children if "socket_z" in obj]
+        if TAG in scene:
+            wrap, = [m for m in shin.modifiers if m.type == 'SHRINKWRAP']
+            require(wrap.target and wrap.target.parent == foot and wrap.show_render
+                    and wrap.vertex_group in shin.vertex_groups,
+                    "Check the saved shank projection and its weight group")
+        digits = sorted((obj for obj in foot.children if "digit" in obj), key=lambda o: o.name)
+        require(len(digits) == 8, "Each foot needs four toes with matching claws")
+        tracked.append(shin)
+        shapes.extend(shin.data.shape_keys.key_blocks[k] for k in ("Flex", "Cuff depth"))
+        shapes.extend(obj.data.shape_keys.key_blocks["Reach"] for obj in digits)
+    letters = sorted((obj for obj in scene.objects if "voice_lines" in obj),
+                     key=lambda o: o["first_frame"])
+    require(sum(o["first_frame"] == 60 for o in letters) == 1, "Missing snow crossing")
+    pages, surfaces = [], []
+    for obj in letters:
+        font = obj.data.font
+        path = Path(bpy.path.abspath(font.filepath)).resolve(strict=True)
+        require(not font.packed_file and path.is_file(), "Check the local system font")
+        pages.append((obj.name, obj.data.body, path, obj["first_frame"], obj["last_frame"]))
+        nodes = obj.active_material.node_tree.nodes
+        mix, = [n for n in nodes if n.bl_idname == "ShaderNodeMixShader"]
+        ink, = [n for n in nodes if n.bl_idname == "ShaderNodeEmission"]
+        surfaces.append((mix.inputs[0], ink.inputs["Strength"]))
+
+    frames, exposure = [], {}
+    for frame in range(1, ctx.n+1):
+        scene.frame_set(frame)
+        camera = scene.camera.data
+        values = [camera.lens, camera.dof.focus_distance, camera.dof.aperture_fstop,
+                  scene.render.motion_blur_shutter, *(key.value for key in shapes)]
+        visible = []
+        for obj, (opacity, strength) in zip(letters, surfaces):
+            require(obj.hide_render != (obj["first_frame"] <= frame <= obj["last_frame"]),
+                    f"Voice visibility changed at frame {frame}")
+            if not obj.hide_render:
+                visible.append(obj)
+                exposure[ctx.start+frame-1, obj.name] = strength.default_value
+                values.extend((obj.data.space_character, opacity.default_value))
+        for obj in (*tracked, *visible):
+            values.extend(x for row in obj.matrix_world for x in row)
+        frames.append(values)
+    scene.frame_set(1)
+    identity = (scene["HH timeline"], scene["HH bird"], scene["HH private words"],
+                tuple(o.name for o in tracked), pages)
+    return identity, frames, exposure
+
+
+def compare(before, after, ink):
+    require(before[0] == after[0], "Unexpected edit, bird, type or timing change")
+    worst = 0.
+    for frame, (a, b) in enumerate(zip(before[1], after[1], strict=True), 1):
+        for x, y in zip(a, b, strict=True):
+            require(math.isclose(x, y, abs_tol=.00001, rel_tol=1e-7),
+                    f"Position, articulation, lens or type changed at local frame {frame}")
+            worst = max(worst, abs(x-y))
+    start, stop = ink["first_global"], ink["settled_global"]
+    require(start == 668 and 673 < stop <= 682 and before[2].keys() == after[2].keys(),
+            "Check the snow page and its exposure interval")
+    for (picture, name), original_value in before[2].items():
+        expected = original_value
+        if start <= picture < stop:
+            fall = .5 + .5*math.cos(math.pi*(picture-start)/(stop-start))
+            expected += fall*(ink["peak_strength"]-original_value)
+        require(abs(after[2][picture, name] - expected) < .00001,
+                f"Check the saved ivory curve at picture {picture}")
+    print("Landing control frames", len(before[1]), "maximum difference", worst, flush=True)
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--map", type=Path, required=True)
+    p.add_argument("--review", type=Path, required=True, help="Original animatic audit")
+    p.add_argument("--out", type=Path, required=True, help="New private Shots/05.blend")
+    args = p.parse_args(sys.argv[sys.argv.index("--")+1:])
+    source, dest = Path(bpy.data.filepath), args.out
+    require(os.name == "nt" and bpy.app.background and not bpy.data.use_autopack
+            and source.is_file() and source.name == dest.name == "05.blend"
+            and source.parent != dest.parent and not source.resolve().is_relative_to(HERE.parent),
+            "Use Windows background Blender and a separate private camera folder")
+    fresh(dest, create=True)
+    scene = bpy.context.scene
+    parent = original(scene, args, source)
+    before = controls(scene)
+    joints = ankle_finish.apply(scene)
+    require(joints["ankles"] == 2 and len(set(joints["objects"])) == 4,
+            "Expected one shank and one rear toe per ankle")
+    scene.frame_set(1)
+    ink = snow_ink.apply(scene)
+    scene.frame_set(1)
+    receipt = json.dumps(dict(original=parent, joints=joints, ink=ink), allow_nan=False)
+    scene[TAG] = receipt
+
+    # A sibling keeps all relative paths valid after the final Windows rename.
+    output = dest.parent/"Frames"/"05"
+    scene.render.filepath = bpy.path.relpath(str(output)) + "/"
+    pending = dest.with_name(f"check-{uuid4().hex}.blend")
+    fresh(pending)
+    require("FINISHED" in bpy.ops.wm.save_as_mainfile(
+        filepath=str(pending), compress=True, copy=True, relative_remap=True),
+        "Failed to write the independent copy")
+    require("FINISHED" in bpy.ops.wm.open_mainfile(
+        filepath=str(pending), use_scripts=False, load_ui=False), "Failed to reopen the copy")
+    scene = bpy.context.scene
+    require(scene[TAG] == receipt, "Lost the change receipt")
+    require(Path(bpy.path.abspath(scene.render.filepath)).resolve() == output,
+            "The manual output path should stay beside the new camera")
+    compare(before, controls(scene), ink)
+    inspect_shot.verify(scene, render.shot(scene), clean=False)
+    require(render.signature(source) == parent, "The original project changed during review")
+    fresh(dest)
+    pending.rename(dest)  # On Windows this refuses to replace even a racing writer.
+    print("Verified", dest.name, receipt, flush=True)
+
+
+if __name__ == "__main__":
+    main()
