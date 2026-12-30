@@ -128,7 +128,8 @@ def _preflight(args, home, src):
 def _prepare(root, src, dest, study, cut, cards, args):
     # A single series can use different per-camera samples and apertures.
     shared = {k: study[k] for k in ("clock", "code", "version", "exposure", "detail",
-                                     "light", "mist_per_m", "bounce_scale", "opening_scale")}
+                                     "light", "mist_per_m", "bounce_scale", "opening_scale",
+                                     "bounce_drop_m", "low_fill_scale", "daylight")}
     shared.update(first=PROOF[0], stop=PROOF[1]+1, fps=FPS, devices=cards,
                   gate={k: study["settings"][k] for k in ("width", "height", "depth")},
                   media=[row for row in study["linked"] if row[0] != "font"])

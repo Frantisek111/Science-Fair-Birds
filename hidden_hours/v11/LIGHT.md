@@ -1,0 +1,31 @@
+# From the clearing to the feeder lens
+
+The [six W03 studies](GARDEN-W03.md) show how the same physical set looks from a 35 mm approach, a 64 mm cabinet view, a 148 mm portrait and a 13 mm camera inside the housing. The second composition removed the hard cut across the right reservoir. The wider view now has an overly bright patch across the lower left reservoir. The portrait has a small clear point in the eye. The reverse view still loses the black feathers under the bill.
+
+Keep the world rotation, exposure, mist, sun and material profiles fixed for this comparison. Make both members of each pair from a single clean Windows revision. A prior image with a different tree layout, bird or surface treatment is only a visual reference.
+
+## Reflected light in the acrylic
+
+The broad snow return sits below and across the tray. Its old centre was 314 mm below its aim. Moving that centre to 465 mm below the aim should carry its reflection below the lowest visible seeds. Its wattage, colour, taper and dimensions stay constant.
+
+The reopened study records `window_reflections` at garden and product views. For each visible side of a light, the report samples a 13 × 18 grid on each slide, spanning the lowest 35 mm at about two millimetres vertically. From each point it reflects the incoming view direction about the front normal and intersects the actual emitter plane. The closest hit uses the ellipse radii as units. A radius smaller than one reaches the luminous disk. The peak fraction uses the same radial taper as the material. The count inside describes the number of grid samples. None of these fields includes obscuring trim, acrylic roughness, refraction or a brightness calibration. Compare the estimate with actual seed colour and highlight shape.
+
+## Light under the bill
+
+A small, high opening already lights the face and near iris. A second broad return sits on the other side, outside the tray at approximately the height of the breast. It aims under the head and across the rail. The sources keep the same world pose on all angles. The smaller front camera must see natural detail under the beak without an apparent flash or an extra white dot on the eye. Keep the centre of the breast black. The transition to yellow should show the true feather margins.
+
+## Windows comparisons
+
+Use the [two-process procedure](STAGE.md) at 1920 × 804, twenty samples, maps capped at 2048, the default AgX look, `--component all --light day --build-only`, zero shutter and no words in separate new directories.
+
+| Frame | Pair | Inspect |
+|---|---|---|
+| 100 | `--bounce-drop 0.314` and `--bounce-drop 0.465`, both with default low fill | Compare the left lower band at x 1132–1153, y 460–488 with seeds directly above it. Check the right pane too. |
+| 243 | 0.465 m with the new fill | Compare both seed piles, the small mark, window density, the top rail and light on the side. If the pane reflects a new lower stripe, return to a paired test here. |
+| 1068 | `--low-fill 0` and `--low-fill 1` at the new drop | Compare the throat, bib, near and far eyes, bill, boundaries of the yellow breast and unchanged snow. Watch for unusual light on the tray or a second visible source. |
+| 411 | Both new defaults | Retain a believable eye glint. Inspect pale feather margins beside the crown, cheek and folded shoulder. |
+| 683 | Both new defaults with `--kind feet --angle grasp` | Check the contact shadow under the near pad. Preserve the small grains and look for a bright rectangle in the dowel or a lost claw tip. |
+
+The old W03 lighting controls are `--bounce-drop 0.314 --low-fill 0` with openings enabled. For a test with no small openings use `--openings 0` alone. The extra lateral return varies with the other openings. A take receipt records the measured lamp centres, rotations, extents and powers. Identical world lighting across views is checked before resuming the same exposure series.
+
+These are planned comparisons. A new light position must earn its place in the photographs.
