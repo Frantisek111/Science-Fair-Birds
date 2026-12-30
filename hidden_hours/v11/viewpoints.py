@@ -110,11 +110,33 @@ def _mm(point):
     return [round(v*1000., 4) for v in point]
 
 
+def _mantle_face(obj, index, graph):
+    """Approximate the face pigment only on native, topology-preserving fibres."""
+    data = obj.data if obj.type == "MESH" else None
+    if data is None or index < 0 or index >= len(data.polygons):
+        return None
+    layer = data.attributes.get("Fibre tint")
+    if (not layer or layer.domain != "POINT" or layer.data_type != "FLOAT_COLOR"
+            or any(m.show_viewport and m.type not in ("HOOK", "ARMATURE") for m in obj.modifiers)):
+        return None
+    poly = data.polygons[index]
+    loaded = obj.evaluated_get(graph).data
+    if (len(data.polygons) != len(loaded.polygons)
+            or tuple(loaded.polygons[index].vertices) != tuple(poly.vertices)):
+        return None
+    points = [layer.data[i].color for i in poly.vertices]
+    # This is the linear tint attribute on the corners. The actual print
+    # also contains anisotropy, transmission, shadows and the AgX transform.
+    return [round(sum(rgb[channel] for rgb in points)/len(points), 6) for channel in range(3)]
+
+
 def _transects(scene, label):
     """Which evaluated feathers face the camera at these positions on the print?"""
     paths = {
         "Head": [(x, y) for y in (675, 700, 725, 740)
                  for x in (860, 894, 914, 923, 927, 931, 935, 941, 949, 964)],
+        "Mantle": _grid((760, 820, 850, 870, 887, 899, 907, 916, 928, 939),
+                        range(396, 572, 2)),
         "Sensor": [(x, y) for y in (450, 480, 497, 505, 514, 520, 525, 530)
                    for x in (933, 943, 960, 977, 987)],
         "Axis": [(x, y) for y in (450, 480, 497, 505, 514, 520, 525, 530, 540, 550)
@@ -166,7 +188,7 @@ def _transects(scene, label):
         line = point.to_3d()/(-point.z)
         start = camera @ (line*near)
         direction = camera.to_3x3() @ line
-        hit, p, _, polygon, obj, matrix = scene.ray_cast(
+        hit, p, normal, polygon, obj, matrix = scene.ray_cast(
             graph, start, direction.normalized(), distance=(far-near)*line.length)
         row = dict(pixel=[x, y], object=None)
         if hit:
@@ -180,6 +202,10 @@ def _transects(scene, label):
                 raise ValueError(f"Check ray projection at {label} {x} {y}")
             row.update(object=obj.name, polygon=polygon, error_px=round(error, 5),
                        body_mm=_mm(body @ p))
+            if label == "Mantle":
+                row.update(distance_mm=round((p-camera.translation).length*1000., 5),
+                           incidence=round(abs(normal.normalized().dot(direction.normalized())), 5),
+                           face_rgb=_mantle_face(obj, polygon, graph))
             if flight:
                 if obj.type != "MESH" or obj.hide_render or not obj.visible_camera or polygon < 0:
                     raise ValueError(f"Ambiguous first surface at {label} {x} {y}")
@@ -199,6 +225,8 @@ def _transects(scene, label):
 
 def _trace(scene, label, view):
     view["surfaces"] = _transects(scene, label)
+    if label == "Head":
+        view["mantle"] = _transects(scene, "Mantle")
     if view["frame"] in FLIGHT:
         graph = bpy.context.evaluated_depsgraph_get()
         thorax = scene.objects["Thorax | Flight"]
@@ -363,7 +391,8 @@ def run():
         final = dest/(label+".png")
         pending = dest/"printing.png"
         scene.render.filepath = str(pending)
-        print("Printing", label, {k: v for k, v in view.items() if k != "surfaces"}, flush=True)
+        print("Printing", label, {k: v for k, v in view.items()
+                                  if k not in ("surfaces", "mantle")}, flush=True)
         start = perf_counter()
         if ("FINISHED" not in bpy.ops.render.render(write_still=True)
                 or not render.complete(pending, study["settings"])):
