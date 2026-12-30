@@ -14,7 +14,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 import edit
 import render
-from v11 import stage
+from v11 import cinema, stage
 from v11.contract import FPS, STUDIES, Study
 
 
@@ -59,6 +59,8 @@ def _scene(study, blend):
             or scene.get("Angle") != study.get("angle")
             or scene.get("Opening route") != study.get("opening_route")
             or scene.get("Gesture cut") != study.get("gesture_cut")
+            or scene.get("Eave placement") != study.get("eave", {}).get("placement")
+            or scene.get("Fir spray") != ("Lower silver fir" if "fir_spray" in study else None)
             or scene.get("Word motion") != study.get("word_motion")
             or len(scene.objects) != study["objects"] or stage.validate(scene, f) != study["maps"]):
         raise ValueError("Saved objects, camera, maps or scene identity changed")
@@ -68,6 +70,8 @@ def _scene(study, blend):
             or scene.cycles.device != 'GPU' or scene.render.use_simplify
             or scene.render.use_sequencer or scene.render.image_settings.file_format != 'PNG'):
         raise ValueError("Unexpected settings on the saved still")
+    if "eave" in study and cinema.eave_in(scene, study["eave"]["placement"]) != study["eave"]:
+        raise ValueError("The soft eave return or cabinet changed after the first measurement")
     return scene
 
 
@@ -272,7 +276,6 @@ def _clean_receipt(study, source, root, dest):
 
 def _day_comparison(scene, study, plain):
     """Limit reference prints to the original unlettered exterior and its camera."""
-    from v11 import cinema
     _check_camera(scene, study)
     if (study["component"] != "all" or study["light"] != "day" or study["words"]
             or study.get("winter_sky") != cinema.sun_in(scene)
@@ -296,7 +299,6 @@ def _day_comparison(scene, study, plain):
 
 def _tray_comparison(scene, study, scale):
     """Keep the original lights in the receipt and add exactly one new patch in memory."""
-    from v11 import cinema
     if study["tray_return_scale"] != 0. or bpy.context.scene != scene:
         raise ValueError("Compare the original scene with the tray return switched off")
     lamp = cinema.tray_return(bpy.context, scale)
@@ -375,7 +377,6 @@ def run():
     relight = args.sun_bearing is not None
     tray = args.tray_return is not None
     if args.compare_agx or args.plain_barbs or relight or tray:
-        from v11 import cinema
         if (lettered or not src.is_relative_to(root/"Tests")
                 or not dest.is_relative_to(root/"Tests") or "winter_sky" not in study):
             parser.error("Use unlettered outdoor Tests for the daylight comparison")

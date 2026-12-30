@@ -138,3 +138,21 @@ if ($LASTEXITCODE) {throw 'Inspect the stronger return'}
 In **develop.py**, a positive strength up to 2 adds exactly one light to the reopened unlettered exterior in memory. A value of 1 corresponds to 0.36 W. Compare `Tray.png` against the numbered original. Use the same contrast on each side and repeat the comparison with the two `AgX.png` prints. The saved assembly remains untouched. The receipt includes the new light, the original set and both object counts. Trial pictures cannot become the phone source.
 
 Measure the W04 windows over the throat, bib, cheek, catchlight, snow and lip again. Read the actual filaments. Reject a grey throat, a second eye dot, a glaring lower edge or a change that lights only the yellow. Compare a promising setting on the product windows at 243, leg and claw shadows at 683, and the light under each wing at 574. An extra lamp may be visible on a window or generate an unwanted second shadow. If it helps across these views, use `--tray-return` in **stage.py** with the selected strength and develop without adjustments. The strength defaults to zero. A numbered capture for the app must come from the rebuilt scene.
+
+## The cabinet side and the glass above the seeds
+
+[Birdfy's installed picture](https://cdn.shopify.com/s/files/1/0868/7173/6598/files/birdfy-feeder-bamboo-store-seeds_600x600.webp?v=1764226926) shows fine branches across a bright opening at the top of the left bin. Individual seeds stay legible through the lower reflection. Only compare the upper body in that photograph, which shows additional perches. See [the configuration notes](refs/BAMBOO.md) for the other angles. In [W06 Arc](review/garden-w06-arc.jpg) the grain is easy to read, but the upper bins look open. Two separate controls help distinguish a lighting problem from a missing reflection.
+
+Use the [Garden 06 commands](GARDEN-W06.md) on one clean Windows revision with fresh output folders. Retain the veil sky, full set, default bearing, mist and soft returns. Leave out words, shutter, alternate grades and camera overrides. Apply these options to stage.py only. Each trial is a separate build followed by a fresh development process. Omit both options to retain the original set and lighting.
+
+| Study | Set | What changes |
+|---|---|---|
+| Current | `--eave current` | Measure the original soft return from the snow alongside the cabinet. |
+| Clear | `--eave clear` | Translate the return 28 mm along −X, preserving energy, colour, orientation, taper and size. |
+| Fir | `--eave clear --fir-spray` | Add a [lower silver fir branch](SPRAY.md) to the same light. No light, pane, seed or camera adjustment. |
+
+Compare Current to Clear on Arc 243, Eye 411, Grasp 683 and View 1068. Use the dawn route for Arc and Eye, the grasp angle for Grasp and the original sensor for View. Read the two slides, grain and rim of the lens. Check the eye reflection, cheek, bib, claw shadows and a second edge on the rail. Test any candidate across the entire landing before choosing a light.
+
+In the reopened project `eave` reports the maximum X of the true rotated ellipse and the minimum X of the evaluated bevelled right wall. The difference is a conservative separation along X. Overlapping ranges need a second check. Intersect each wall triangle with the source plane and express the nearest point of each resulting segment in units of ellipse radii. A `side_radius` of one touches the edge. A null value means no wall segment was found in the plane. The Clear trial requires at least 4 mm of axial separation and rejects any intersection. The second process repeats this measurement before rendering. These tests cover the right return only.
+
+Compare Clear to Fir on Arc 243 and 257, Pane 243 with the original 64 mm lens, Day 0 and 100 with the 35 mm approach, and View 1068. The goal is slight movement across the empty part of the window as the lens passes the feeder. A dark patch over the seeds, a stripe through the optical lens, a second distracting branch across Day or a new outline touching the bird rules out that placement. Inspect the new `fir_spray` samples and the actual pictures together. The original `window_reflections` values test a different region and only the lights. A centre ray through a flat interface cannot predict how a rough, refractive panel and a finite lens will photograph.

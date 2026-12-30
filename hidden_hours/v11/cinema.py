@@ -8,6 +8,7 @@ from mathutils import Vector as V
 from .contract import CONTACT, LENS_TIP, OUTDOOR, TAKEOFF
 
 BOUNCE_DROP = .465
+_EAVE = "Snow return | Open side of the eave"
 
 # Diffuse white sky value, sun diameter in degrees, direct energy. Keep the
 # total on sunlit, level snow fairly close as the sky becomes more directional.
@@ -302,6 +303,47 @@ def openings_in(scene):
     return lamps
 
 
+def eave_in(scene, placement):
+    """Measure the real reflector against the bevelled right wall after reopen."""
+    lamp = scene.objects[_EAVE]
+    light = lamp.data
+    matrix = lamp.matrix_world
+    expected = V((.035 if placement == "clear" else .063, -.091, .154))
+    if (light.shape != 'ELLIPSE' or (matrix.translation-expected).length > .000001
+            or abs(light.size-.103) > .000001 or abs(light.size_y-.066) > .000001):
+        raise ValueError("Check the fixed eave source and its dimensions")
+    # Support of a rotated ellipse along the cabinet's X axis, in metres.
+    radius_x = .5*sqrt((matrix[0][0]*light.size)**2+(matrix[0][1]*light.size_y)**2)
+    last_x = matrix.translation.x+radius_x
+    wall = scene.objects["Right return"].evaluated_get(bpy.context.evaluated_depsgraph_get())
+    mesh = wall.data
+    front_x = min((wall.matrix_world @ v.co).x for v in mesh.vertices)
+    # The control's X ranges can overlap. Intersect the actual bevel with
+    # the source plane and find the nearest point in unit-disk coordinates.
+    local = matrix.inverted() @ wall.matrix_world
+    points = [local @ v.co for v in mesh.vertices]
+    nearest = float("inf")
+    mesh.calc_loop_triangles()
+    for tri in mesh.loop_triangles:
+        p, q, r = (points[i] for i in tri.vertices)
+        cuts = []
+        for a, b in ((p, q), (q, r), (r, p)):
+            if a.z == 0. or a.z*b.z < 0.:
+                v = a if a.z == 0. else a.lerp(b, a.z/(a.z-b.z))
+                cuts.append(V((2.*v.x/light.size, 2.*v.y/light.size_y)))
+        for i, a in enumerate(cuts):
+            step = cuts[i-1]-a
+            s = max(0., min(1., -a.dot(step)/step.length_squared)) if step.length_squared else 0.
+            nearest = min(nearest, (a+step*s).length)
+    margin = front_x-last_x
+    if placement == "clear" and (margin < .004 or nearest <= 1.):
+        raise ValueError("Keep the full eave ellipse at least 4 mm forward of the cheek")
+    return dict(placement=placement, lamp_max_x_mm=round(last_x*1000., 4),
+                side_min_x_mm=round(front_x*1000., 4), x_margin_mm=round(margin*1000., 4),
+                side_radius=round(nearest, 6) if nearest < float("inf") else None,
+                reaches_side=nearest <= 1.)
+
+
 def reflected_openings(scene):
     """Direct specular sightlines in the lower 35 mm of both clear slides.
 
@@ -560,7 +602,7 @@ def sash_in(scene):
 
 
 def light(ctx, look, mist=.014, bounce=1., openings=1., drop=BOUNCE_DROP, low_fill=1.,
-          room_return="corner", weather="cloud", room_window="soft"):
+          room_return="corner", weather="cloud", room_window="soft", eave=None):
     """The winter key must agree with the bright area of the actual HDRI."""
     if ctx.kind in OUTDOOR:
         if ctx.kind == "portrait":
@@ -636,7 +678,8 @@ def light(ctx, look, mist=.014, bounce=1., openings=1., drop=BOUNCE_DROP, low_fi
         # Below the dark roof, on the garden side of the glazed bins.
         # The opening at the eave lights the bird from above and beside
         # the camera. The rim of the tray can still cast a real shadow.
-        _opening(ctx, "Snow return | Open side of the eave", (.003, 0., .049),
+        x = -.025 if eave == "clear" else .003
+        _opening(ctx, _EAVE, (x, 0., .049),
                  (.06, -.091, .105), (.103, .066), .165*openings,
                  (.916, .961, 1.))
         if low_fill > 0.:
