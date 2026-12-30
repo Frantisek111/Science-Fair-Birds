@@ -50,10 +50,13 @@ def _reveal(ctx, obj, intervals):
     # Keep both the image and the native viewport seekable after re-opening.
     if intervals == [(ctx.first, ctx.last+1)]:
         return
-    changes = {ctx.first: True}
+    # The hourly drawing carries its complete phase keys even in a still.
+    # A study in the middle must not introduce a hidden key at its first handle.
+    absolute = intervals[0][0] < ctx.first or intervals[-1][1] > ctx.last+1
+    changes = {intervals[0][0]-1 if absolute else ctx.first: True}
     for lo, hi in intervals:
         changes[lo] = False
-        if hi <= ctx.last:
+        if absolute or hi <= ctx.last:
             changes[hi] = True
     for frame, hidden in sorted(changes.items()):
         obj.hide_render = obj.hide_viewport = hidden
@@ -133,7 +136,7 @@ class _Glass:
     def box(self, name, x, y, w, h, level, colour, radius=0.):
         key = (name, x, y, w, h, level, colour, radius)
         if self._remember(key):
-            return
+            return self.objects[key]
         if abs(x)+w/2 > self.width/2+.0001 or abs(y)+h/2 > self.height/2+.0001:
             raise ValueError("Drawing outside the display in "+name)
         pts = _box(w, h, radius)
@@ -149,7 +152,7 @@ class _Glass:
             for loop in data.loops:
                 u, v = pts[loop.vertex_index]
                 uv.data[loop.index].uv = (.5+scale*u/w, .5+v/h)
-        self._new(key, data, x, y, level, colour)
+        return self._new(key, data, x, y, level, colour)
 
     def label_at(self, name, value, x, y, w, h, colour="ink", bold=False,
                  align="LEFT", level=4):
@@ -255,8 +258,14 @@ def _phone(p, state, tab):
 def _laptop(p, edit, tab):
     say = p.label_at
     p.box("Matrix", 0., 0., p.width, p.height, 0, "base", 3.)
-    say("Workbook", "Garden visits", -139, 78., 146., 9., bold=True)
-    say("Disclosure", "Demonstration data", 139., 78., 124., 7.3, "active", True, "RIGHT")
+    if isinstance(edit, logbook.Sheet):
+        say("Workbook", "Garden visits", -139, 78., 146., 9., bold=True)
+    disclosure = say("Disclosure", "Demonstration data", 139., 78., 124., 7.3,
+                     "active", True, "RIGHT")
+    if isinstance(edit, logbook.Hours):
+        from . import hourly
+        hourly.build(p, tab, edit, disclosure)
+        return
     columns = (-134., -80., -19., 41., 140.)
     fields = ("ID", "Date", "Time", "Species")
     p.box("Headers", 3., 57., 274., 16., 1, "group")
@@ -312,7 +321,7 @@ def build(ctx, phone, screen):
     tab = logbook.example()
     handset = _Glass(ctx, phone, "Phone", interaction.DISPLAY_SIZE, 2.8)
     notebook = _Glass(ctx, screen, "Notebook", interaction.SCREEN_SIZE, 2.)
-    for start, end, (state, row) in logbook.moments(ctx):
+    for start, end, (state, row) in logbook.moments(ctx, tab):
         handset.interval = notebook.interval = (start, end)
         if state in ("photo", "alert") and handset.photo is None:
             image = bpy.data.images.load(str(ctx.capture), check_existing=True)
@@ -325,5 +334,8 @@ def build(ctx, phone, screen):
     handset.finish()
     notebook.finish()
     ctx.scene.frame_set(ctx.frame)
+    if "HH chart hold" in screen:
+        from . import hourly
+        hourly.measure(notebook, tab, logbook.hours(ctx))
     ctx.scene["Visits"] = "Demonstration data"
     return handset, notebook
