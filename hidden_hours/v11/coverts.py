@@ -25,6 +25,7 @@ _RUMP = anatomy.rgb("636956")
 _SMOKE = anatomy.rgb("526273")
 _WARM = anatomy.rgb("d6d1bc")
 _PALE = anatomy.rgb("c8c8bb")
+_ASH = anatomy.rgb("a3a6a4")
 
 
 def _follow(point):
@@ -73,7 +74,53 @@ def _loose_tips(fibres, point, seed, length, crown, detail):
                         tuple(map(_follow, pts)), rng.uniform(.93, 1.14), root_width=.42)
 
 
-def _feather(surface, fibres, tier, index, count, rng, detail):
+def _flank(p, c):
+    # The wing overlaps the side of the rump. Even the horizontal part
+    # of a distal web has descended below the blue ridge at this point.
+    return smooth(-3.42, -6.61, p.z)*smooth(.58, .08, c)
+
+
+def _vent_tips(brush, point, seed, length, offset, detail):
+    """Fine separated tips falling back from each flank towards the vent."""
+    rng = Random(seed)
+    downhill = 1. if sin(offset) > 0 else -1.
+    groups = 37 if detail else 14
+    for j in range(groups):
+        t = .33+.66*(j+rng.random())/groups
+        run = min(t-.043, rng.uniform(2.54, 5.18)/length)
+        u = rng.uniform(-.86, .86)
+        shift = downhill*rng.uniform(.09, .38)
+        p, pn, _ = point(t-run, max(-.91, min(.91, u*.82-shift)))
+        m, mn, shade = point(t-.44*run, u*.94-.46*shift)
+        e, en, _ = point(t, u)
+        amount = _flank(m, mn.z)*smooth(-.97, -.42, mn.z)
+        if amount < .05 or rng.random() > amount:
+            continue
+        # Near a tip the outer edge hooks in towards the shaft. Comb
+        # across that edge, leaving individual strands clear of the web.
+        e = e.lerp(m+.79*(m-p), .86*smooth(.71, .98, t))
+        e.z -= rng.uniform(.14, .72)*smooth(-.9, -.15, mn.z)
+        flow = (e-p).normalized()
+        across = flow.cross(mn).normalized()
+        if across.length_squared < .98:
+            continue
+        height = rng.uniform(.29, .73)
+        width = rng.uniform(.16, .43)
+        tint = shade.lerp(_PALE, rng.uniform(.02, .29))*rng.uniform(.84, 1.04)
+        number = 7 if detail else 4
+        for i in range(number):
+            s = (2.*(i+rng.uniform(.1, .9))/number-1.)*width
+            lift = height*rng.uniform(.84, 1.19)
+            root = p-.083*pn+.29*s*across
+            mid = m+.71*lift*mn+.91*s*across
+            tip = e+lift*en+rng.uniform(-.25, .65)*flow+s*across
+            pts = (root*.001, mid*.001, tip*.001)
+            brush.tuft(*pts, mn, across, rng.uniform(.000018, .000042),
+                       tint*rng.uniform(.84, 1.15), rng.uniform(.56, .71),
+                       tuple(map(_follow, pts)), rng.uniform(.95, 1.13), root_width=.42)
+
+
+def _feather(surface, fibres, flanks, tier, index, count, rng, detail):
     arc = tau/count
     offset = (index+.43*tier+rng.uniform(-.083, .083))*arc
     twist = .047*sin(offset*3.17)+rng.uniform(-.021, .021)
@@ -116,7 +163,7 @@ def _feather(surface, fibres, tier, index, count, rng, detail):
             top = _RUMP.lerp(_SMOKE, smooth(20., 35., s+.91*sin(5.*a)))
             top = top.lerp(_DEEP, .43*smooth(38., 55., s))
             shade = shade.lerp(top, .67*crown)
-        colour = shade.lerp(vent, under)
+        colour = shade.lerp(_ASH, .78*_flank(p, c)).lerp(vent, under)
         colour *= brightness*(.87+.16*t+.054*u+.08*smooth(.15, .96, abs(u)))
         return p, n, colour
 
@@ -131,6 +178,8 @@ def _feather(surface, fibres, tier, index, count, rng, detail):
     surface.strip(rows, loop=False)
     if crown > 0.:
         _loose_tips(fibres, point, 42117+318*tier+index, length, crown, detail)
+    if abs(sin(offset)) > .38:
+        _vent_tips(flanks, point, 85993+113*tier+index, length, offset, detail)
 
     # Narrow separated barbs on top of each opaque web. These follow the
     # same arch, including on the ventral side when the tail tilts down.
@@ -154,15 +203,17 @@ def _feather(surface, fibres, tier, index, count, rng, detail):
 def grow(ctx, tail):
     """The trunk owns the rows. A weighted hook follows the animated pygostyle."""
     bird, rng = ctx.bird, Random(73041)
-    shell, brush = anatomy.Shell(), groom.Fibres()
+    shell, brush, flanks = anatomy.Shell(), groom.Fibres(), groom.Fibres()
     for tier, count in enumerate((16, 19, 21)):
         for i in range(count):
-            _feather(shell, brush, tier, i, count, rng, ctx.detail == "hero")
+            _feather(shell, brush, flanks, tier, i, count, rng, ctx.detail == "hero")
     coat = bird.mesh("Rump | Tail coverts", shell,
                      anatomy.material("Slate and vent | Contour", .58, grain=1630.,
                                       bump=.000021), bird.body)
-    fringe = brush.publish(bird, "Rump | Exposed barbs",
-                           groom.material("Slate and vent | Tips", .063), joint=bird.body)
-    for obj, weights in ((coat, list(map(_follow, shell.points))), (fringe, brush.weights)):
+    tips = groom.material("Slate and vent | Tips", .063)
+    fringe = brush.publish(bird, "Rump | Exposed barbs", tips, joint=bird.body)
+    edge = flanks.publish(bird, "Rump | Flank tips", tips, joint=bird.body)
+    for obj, weights in ((coat, list(map(_follow, shell.points))),
+                         (fringe, brush.weights), (edge, flanks.weights)):
         anatomy.hook(obj, tail.root, bird.tail, weights, "Tail bend")
-    return coat, fringe
+    return coat, fringe, edge
