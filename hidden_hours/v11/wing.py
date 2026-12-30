@@ -121,7 +121,8 @@ TRACTS = (Tract("P", 10, 8.6, 2), Tract("S", 9, 9.6, 1),
           Tract("Carpal", 8, 4.12, 2), Tract("Greater", 9, 5.34, 1),
           Tract("Median", 11, 5.10, 1), Tract("Lesser", 14, 4.25, 1),
           Tract("Under", 12, 5.9, 1), Tract("Alula", 3, 4.15, 2),
-          Tract("Scapular", 12, 4.75, 0), Tract("Axillary", 9, 4.93, 0))
+          Tract("Scapular", 12, 4.75, 0), Tract("Axillary", 9, 4.93, 0),
+          Tract("Palm lining", 8, 4.96, 2))
 
 
 def _flank(x, z):
@@ -140,7 +141,7 @@ def _depth(kind, u):
             "Median": 1.7+.61*u, "Lesser": 2.12+.47*u,
             "Scapular": 2.11+.54*u, "Under": -3.08-.32*u,
             "Carpal": .45+.39*u, "Alula": 1.49+.15*u,
-            "Axillary": -3.76-.26*u}[kind]
+            "Axillary": -3.76-.26*u, "Palm lining": -2.91-.33*u}[kind]
 
 
 def _rest(kind, index, u):
@@ -169,6 +170,11 @@ def _rest(kind, index, u):
     elif kind == "Under":
         x, z = 4.93-14.52*u, -1.+7.*u
         tx, tz = -10.-12.*u, -4.04+6.91*u
+    elif kind == "Palm lining":
+        # Fold underneath the primary coverts. Shorten toward the outer
+        # digits and keep the pale tips above the folded trailing edge.
+        x, z = 5.84-10.86*u, -.12-1.6*u
+        tx, tz = x-13.29+4.81*u, -3.08-.32*u
     elif kind == "Axillary":
         # These tuck between the flank and the inner wing. Keep them
         # shy of the lower edge so white underwing never rims the wrist.
@@ -189,7 +195,7 @@ def _rest(kind, index, u):
 
 def _air(kind, index, u, f):
     """Feather attachments follow the respective elbow, wrist or palm."""
-    if kind in {"P", "Carpal", "Alula"}:
+    if kind in {"P", "Carpal", "Alula", "Palm lining"}:
         normal = f.hand
         base = f.wrist.lerp(f.knuckle, .05+.94*u)
         if kind == "Alula":
@@ -198,6 +204,14 @@ def _air(kind, index, u, f):
             base = f.wrist+X*(.8+.95*u+1.3*f.brake)+normal*(.36+.45*u+.7*f.brake)
             theta = 95.+10.*u+(12.+5.*u)*f.brake
             rise = .047+.12*f.brake
+        elif kind == "Palm lining":
+            # The first vane crosses behind the last forearm covert.
+            # Keep the palm and its short row together on the upstroke.
+            base = f.wrist.lerp(f.knuckle, .012+.852*u)
+            base -= normal*(.63+.18*sin(pi*u))
+            theta = 13.41+58.63*u+.91*sin(1.48*index)
+            theta += f.brake*(5.+11.*u)-f.upstroke*(7.+24.*u)
+            rise = -.051+.016*sin(2.27*index)
         else:
             if kind == "P":
                 theta = (21., 29., 37., 46., 56., 67., 77., 87., 97., 104.)[index-1]
@@ -240,8 +254,8 @@ def _air(kind, index, u, f):
             if kind == "Under":
                 # The row changes sweep where the forearm meets the wrist.
                 # Keep the ends against the lining as this shallow fan opens.
-                rise = -.030-.018*u+.006*sin(1.69*index)
-                angle += radians(3.21*sin(pi*u)+.73*sin(2.18*index))
+                rise = -.018-.026*u+.014*sin(1.69*index)
+                angle += radians(3.21*sin(pi*u)+1.08*sin(2.18*index))
         direction = -cos(angle)*X + sin(angle)*f.span + rise*normal
     return base, direction.normalized(), normal
 
@@ -252,8 +266,8 @@ def _surface(kind, i, u, direction, normal, side, spread, phase):
         normal = folded.slerp(normal, spread)
     basis = _rotation(direction, _mirror(normal, side))
     roll = .082*sin(1.37*i) + .11*(u-.5)
-    if kind == "Under":
-        roll = .038*sin(1.19*i)+.064*(u-.5)
+    if kind in vane.LINING:
+        roll = .021*sin(1.19*i)+.046*(u-.5)
     if kind in {"P", "S"}:
         roll -= .42*(1.-spread)
         roll += .109*sin(phase-.34*u)*spread
@@ -298,7 +312,7 @@ def _seated(obj, blade, root, aim, u, inverse, guide):
         mm = 1000.*x
         s = min(1., max(0., mm/blade.length))
         line = blade.curve*blade.length*t*t*(1.-.49*blade.outer*t*t)
-        rise = (blade.length*(.043*sin(pi*t)-.020*t*t) if blade.long else .69*sin(pi*t))
+        rise = blade.camber(t)
         v = 1000.*blade.side*y-line
         tilt = (aim.z-root.z)/blade.length
         x1 = root.x+mm*dx+tilt*.73*v
@@ -385,8 +399,14 @@ class Wing:
                     length = SECONDARY[i-1] - (5.5 if i <= 6 else 3.)
                     breadth *= 1.+.19*u
                 elif tract.kind == "Under":
-                    length *= 1.01+.029*sin(1.51*i)+.018*cos(2.89*i)
+                    length *= .93+.081*sin(pi*u)+.047*sin(1.51*i)+.025*cos(2.89*i)
                     breadth *= .942+.091*sin(.38+1.86*i)
+                elif tract.kind == "Palm lining":
+                    length *= 1.+.055*cos(2.172*i+.3*side)
+                    breadth *= 1.-.24*u+.053*sin(1.92*i)
+                elif tract.kind == "Axillary":
+                    length *= .954+.076*sin(pi*u)+.039*sin(2.74*i)
+                    breadth *= .982+.056*cos(1.8*i)
                 seed = 39117 + 1000*row + i*11 + side
                 blade = vane.Vane(tract.kind, i, side, length, breadth, seed, detailed)
                 label = f"{self.label} | {tract.kind} {i:02d}"
