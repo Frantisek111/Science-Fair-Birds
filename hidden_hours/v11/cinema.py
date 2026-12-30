@@ -93,6 +93,9 @@ def exterior(ctx, frame):
         from . import angles
         return angles.optics(ctx, frame, ctx.scene["Angle"])
     kind = ctx.kind
+    if kind == "feeding":
+        from . import feeding
+        return feeding.optics(ctx, frame)
     if kind == "garden":
         t = _smooth(-35, 235, frame) - .5
         # Look across the clearing at feeder height. The branch crosses

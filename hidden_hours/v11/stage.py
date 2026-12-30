@@ -115,6 +115,10 @@ def arguments():
         allowed.update({"desk", "hands"})
     if args.component not in allowed:
         parser.error("Select a component supported by this camera")
+    if args.kind == "feeding":
+        from v11.feeding import FIRST, STOP
+        if not FIRST <= args.frame < STOP or args.component not in ("all", "grip"):
+            parser.error("Use --kind feeding with the bird and its tray at pictures 755–942")
     if args.words:
         from v11.desk_lens import hourly
         graph = args.component == "desk" and hourly(args.kind, args.frame)
@@ -227,7 +231,11 @@ def populate(ctx, a):
             ctx.garden = environment.build(ctx)
         if ctx.kind in WILDLIFE and a.component != "land":
             from v11 import anatomy
-            ctx.bird = anatomy.build(ctx)
+            actor = ctx
+            if ctx.kind == "feeding":
+                from v11 import feeding
+                actor = feeding.actor_keys(ctx)
+            ctx.bird = anatomy.build(actor)
             if a.component != "body":
                 from v11 import feathers
                 ctx.plumage = feathers.build(ctx)
@@ -408,6 +416,9 @@ def run():
         raise RuntimeError("Hand surface measurements changed across save and reopen")
     if "daylight" in recipe and args.component == "all" and ctx.kind in ("garden", "product"):
         recipe["window_reflections"] = cinema.reflected_openings(scene)
+    if ctx.kind == "feeding":
+        from v11 import feeding
+        recipe["feeding_survey"] = feeding.inspect(scene)
     if args.kind not in OUTDOOR and args.component in ("all", "desk"):
         from v11 import desk_lens
         recipe["room_return"] = args.room_return if args.light == "day" else None
