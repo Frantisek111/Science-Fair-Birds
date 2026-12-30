@@ -149,6 +149,22 @@ Repeat the [W05 build and develop pair](GARDEN-W05.md#commands-and-controls) in 
 
 These are control readings. Check the [neutral Toes and low 689 views](BIRD-W04.md#windows-evidence) for a softened side pattern with the same silhouette. Use the [reopened action](BIRD-CHECK.md) and [rail checks](CLEARANCE.md) at 682, 683, 684 and 689 to confirm contact. The far pad should be 0.925 mm clear at 683 and seated at 684. Retain the 2 µm drift and 5 µm penetration limits. Projected claw overlap alone cannot establish contact.
 
+## Outer eye feathers after Bird W07
+
+I compared the six [W07 eye views](BIRD-W07.md#eyelid) from Windows checkout `0efcdb3` with three 960 px Commons previews. In [Hobbyfotowiki’s view](https://commons.wikimedia.org/wiki/File:Great_tit_(Parus_major),_North_Rhine-Westphalia.jpg) the upper edge nearly disappears into the cap. A few pale marks sit between the dark opening and the cheek. [Franklin’s tilted head](https://commons.wikimedia.org/wiki/File:Parus_major_poised.jpg) has a narrow broken lower edge around a clear reflection. [Sharp’s front quarter](https://commons.wikimedia.org/wiki/File:Great_tit_(Parus_major)_male.jpg) retains a dark interval above the white cheek. These open eyes guide spacing and colour only. [Reference credits](refs/FEATHERS.md) apply to the photographs. All feather geometry is original.
+
+In [Open](review/bird-w07-open.jpg) the short dark ends follow the aperture. At [392](review/bird-w07-eye392.jpg), [393](review/bird-w07-eye393.jpg) and [394](review/bird-w07-eye394.jpg) they leave a stationary row near x 760–1040, y 225–345. A smooth pale strip shows near x 895–1050, y 610–640 below the lid. In [Blink](review/bird-w07-blink.jpg) the bare outer edge makes the closed eye look round even though the seam is continuous.
+
+[Orbital down](face.py) now places 16 small fans on the cap side and 11 on the cheek side of each eye. The roots start beneath the outer fold. On the lower side a few grey bases taper to dark ends. The moving edge starts at `w = 0` on the open rim. The fixed tips end at `w = 0.35–0.694` on the outer side. These are local fold coordinates. Check projection from both camera angles. Each eye retains 108 ribbons, 3,240 vertices and 3,888 triangles. The lid material uses roughness 0.71 and an 18 µm bump distance in the existing closed-surface coordinates. The aperture, 57 × 144 iris, lid vertices, 33 µm overlap and animation keys stay fixed.
+
+### W08 Windows comparison
+
+Repeat the [W07 receipt](BIRD-W07.md#windows-receipt) at 411 and 393 in fresh private folders. Use the same neutral bird, 1920 × 804, twenty samples, −0.36 EV, shutter zero. Reopen with scripts disabled. Use the normal 148 mm f/14 portraits and the sharp 165 mm f/16 [inspection views](VIEWS.md).
+
+* **Open and [Head](review/bird-w07-head.jpg), 411.** Preserve the brown iris and the whole near catch. Check both corners and the lower cheek for a floating tip, a continuous light ring or any strand across the pupil. Confirm the smaller daylight catch against [Garden W05](GARDEN-W05.md#head-at-411) under veil.
+* **Blink and Eye392–394.** Check the same upper and lower strips through closure. Only the moving lid should cut the reflection at 392. Expect a single dark join at 393 and a narrow opening at 394. W07 counted 4,183 / 886 / 0 / 0 pixels above Pillow L 125 in Open / Eye392 / Eye393 / Eye394, using x [820,1080) and y [240,540). Compare the original prints and inspect the iris directly. A zero count alone cannot show closure.
+* **Motion.** Inspect the quarter-picture handles around 393 and the next blink at 447 for sliding, exposed roots or light leaks. Compare Front at 411 with the sharp Sensor and Axis views at 1068 for overlap at the near and far eyes after the head turn.
+
 ## Action time
 
 `bird.pose(frame)` accepts fractional absolute MapV2 pictures. It returns world `position`, XYZ `rotation`, head-local `look`, `feet`, `seconds`, `phase` in radians, `spread`, `fan`, `brake`, `load`, `blink` and `gape`. Phase zero is high and π is low. Zero spread is folded. Each foot stores its world position, rotation and reach for I through IV, where zero is wrapped. The stage keys only the requested inclusive interval. Build the whole proof range for playback.
