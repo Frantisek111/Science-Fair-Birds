@@ -25,7 +25,9 @@ def arguments():
     parser.add_argument("--frame", type=int)
     parser.add_argument("--detail", choices=("hero", "draft"), default="hero")
     parser.add_argument("--component", choices=("all", "land", "product", "bird",
-                                               "body", "grip", "desk"), default="all")
+                                               "body", "grip", "desk", "hands"), default="all")
+    parser.add_argument("--open-palms", action="store_true",
+                        help="Show both hands at rest with an explicit diagnostic camera")
     parser.add_argument("--capture", type=Path, help="New V11 clean camera PNG for the desk")
     parser.add_argument("--light", choices=("day", "sky", "neutral", "rake"), default="day")
     parser.add_argument("--camera", type=float, nargs=11,
@@ -59,9 +61,16 @@ def arguments():
         if args.kind in WILDLIFE:
             allowed.update({"bird", "body", "grip"})
     else:
-        allowed.add("desk")
+        allowed.update({"desk", "hands"})
     if args.component not in allowed:
         parser.error("Select a component supported by this camera")
+    if args.open_palms and (args.component != "hands" or not args.camera):
+        parser.error("Use --open-palms with --component hands and an explicit --camera")
+    if args.component == "hands":
+        if args.light not in ("neutral", "rake"):
+            parser.error("Choose neutral or rake light for the isolated hands")
+        if args.capture is not None:
+            parser.error("Omit --capture when inspecting the hands alone")
     if args.component in ("product", "bird", "body", "grip") and args.light in ("sky", "day"):
         parser.error("Choose neutral or rake light when isolating a model from the garden")
     if args.component == "land" and args.kind in WILDLIFE and not args.camera:
@@ -78,7 +87,7 @@ def arguments():
             or dest.relative_to(root).parts[0] not in ("Tests", "Stills")
             or len(dest.relative_to(root).parts) < 2 or dest.exists()):
         parser.error("Use an unused V11 Tests or Stills study folder")
-    if args.kind not in OUTDOOR:
+    if args.kind not in OUTDOOR and args.component != "hands":
         if args.capture is None:
             parser.error("Supply the clean V11 1068 photograph")
         args.capture = args.capture.resolve()
@@ -147,6 +156,9 @@ def populate(ctx, a):
             if a.component != "body":
                 from v11 import feathers
                 ctx.plumage = feathers.build(ctx)
+    elif a.component == "hands":
+        from v11 import hand
+        ctx.hands = hand.build(ctx, neutral=True) if a.open_palms else hand.build(ctx)
     else:
         from v11 import interior
         ctx.room = interior.build(ctx)
@@ -221,6 +233,11 @@ def run():
                   code={p.name: render.signature(p) for p in
                         [*sorted(HERE.glob("*.py")), HERE.parent/"render.py",
                          HERE.parent/"edit.py"]})
+    if args.component == "hands":
+        recipe["open_palms"] = args.open_palms
+        recipe["camera_override"] = args.camera
+        if not args.open_palms:
+            recipe["hand_surfaces"] = {str(f): ctx.hands.checks[f] for f in ctx.frames}
     print("Constructed", ctx.kind, recipe["objects"], "objects in",
           round(perf_counter()-before, 2), "seconds", flush=True)
     dest.mkdir(parents=True, exist_ok=False)
@@ -234,6 +251,9 @@ def run():
     if (scene.get("MapV2") != recipe["clock"] or scene.get("Picture") != args.frame
             or validate(scene, args.frame) != maps or len(scene.objects) != recipe["objects"]):
         raise RuntimeError("The study changed across save and reopen")
+    if ("hand_surfaces" in recipe
+            and json.loads(scene["Hand surface measurements"]) != recipe["hand_surfaces"]):
+        raise RuntimeError("Hand surface measurements changed across save and reopen")
     recipe["project"] = render.signature(project)
     recipe["build_and_reopen"] = round(perf_counter()-before, 3)
     camera = scene.camera
