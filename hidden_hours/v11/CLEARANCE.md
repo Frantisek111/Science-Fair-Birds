@@ -30,6 +30,41 @@ For the next approved run choose a fresh name, e.g. `--only landing --frames 681
 | pickup | 833, 834, 835, 836 | Both jaws and the original kernel in an inspection view aimed at (50, 0, 5.2) mm from (13, −156, 64) mm at 100 mm |
 | capture | 1068 | Eyes and bill only with the physical 13 mm feeder view |
 
+## Folded wing and moving tail
+
+The [W05 profile at 411](review/bird-w05-profile.jpg) shows pale tips stacked above the tail. In [the recovery at 701](review/bird-w05-fold.jpg) several reach below it. Use `--wing-tail` to check the [revised fold](PLUMAGE.md#sweeping-the-long-feathers-over-the-tail) on both sides of the actual fan. This option selects the four short windows below. Without it the original table applies. Each group keeps its camera and any grip and obstacle checks. The 411 camera remains the 148 mm portrait. The geometry check includes feathers outside that crop.
+
+Use the PowerShell variables above on the approved Windows revision. Start with 411. Check exit status, free commit, available RAM, peak GPU memory, elapsed time and the full report before each subsequent approved command. Keep the 1024 MiB memory guard. Choose new folders for repeats.
+
+```powershell
+& $blender @options --wing-tail --only portrait --frames 411 --out Tests/WingTail411A
+if ($LASTEXITCODE) {throw 'Inspect the portrait study'}
+$run = Join-Path $homeFilm 'Film\V11\Tests\WingTail411A'
+$r = Get-Content (Join-Path $run 'summary.json') -Raw | ConvertFrom-Json
+if (!$r.complete -or $r.measured[0] -ne 411 -or $r.wing_tail.'411'.pairs -ne 456) {throw 'Incomplete check'}
+$r.wing_tail
+$r.review
+Get-Content (Join-Path $run 'poses.jsonl') | ForEach-Object {
+    $pose = $_ | ConvertFrom-Json
+    $pose.wing_tail.tested | Where-Object { $_.hits.Count } | ConvertTo-Json -Depth 9
+}
+```
+
+| Group | Separate Windows command |
+|---|---|
+| Before launch | `& $blender @options --wing-tail --only launch --frames 480 --out Tests/WingTail480A` |
+| Recovery | `& $blender @options --wing-tail --only landing --frames 701 710 719 --out Tests/WingTailRestA` |
+| Feeder view | `& $blender @options --wing-tail --only capture --frames 1068 --out Tests/WingTail1068A` |
+
+Omit `--frames` to select the entire indicated window or specify one of its subsets. Recovery keys pictures 700 through 720 with handles. If memory is tight, request one pose per process. Check `selected`, `measured`, `complete` and all six sets of 456 pairs. Compare the source and edit digests across runs. Keep the project and reports private.
+
+### Reading wing and tail evidence
+
+* **Coverage.** Compare ten primaries and nine secondaries on each wing with twelve rectrices. This excludes self-contact and pairs within the wings or within the tail. The check transforms evaluated surfaces into thorax millimetres. X points toward the bill, Y toward the far wing and Z toward the back. `profile_boxes` counts overlapping XZ boxes in strict side projection. `separated_y` counts those separated laterally by over 0.001 mm. These boxes bound the silhouette. They do not prove visible overlap in a perspective view.
+* **Intersections.** Boxes within 0.001 mm get a [triangle BVH comparison](https://docs.blender.org/api/current/mathutils.bvhtree.html?highlight=bvh). `tested` gives the count in the summary and the named pairs in the trace. `overlaps` counts returned triangle pairs. Within each hit group, `across` requires both planes straddled by over 0.0001 mm on each side and a common segment longer than 0.0001 mm. Inspect `pairs - across` as grazing or unresolved, with a `touch` example when present. Counts reflect tessellation, so several pairs may belong to one crossing.
+* **Layers.** The stored Barb field identifies each continuous web, its last narrow rim column (absolute width coordinate at least 0.96), central shaft and separate barbs. `core_across` counts transverse pairs entirely on webs or shafts. Rim and loose barb contacts remain in the trace and review flags. Examine `core_distal_30` first, then all `distal_30` pairs. Both include any segment reaching the last 30 mm along the authored wing shaft, including the whole of a shorter feather.
+* **Position.** Each group reports `body_x_mm` and distances from both feather tips over its transverse segments. The shaft stations follow the rest labels through deformation. `crossing` locates the longest segment's midpoint. `distal` locates the endpoint closest to the wing tip within 30 mm. Use `body_mm` and the zero-based wing and tail loop triangle indices in that pose. Inspect each flagged intersection in the saved file and compare the [Back411, Side701 and Back719 photographs](VIEWS.md). The six poses alone cannot establish clearance between them.
+
 ## What survives reopening
 
 Each study builds the [product](PRODUCT.md), [bird](BIRD.md), [plumage](PLUMAGE.md), [rail frost](IMPACT.md) and selected cameras. It saves `clearance.blend`, reopens it with scripts disabled and measures the evaluated meshes. There is no garden, light setup, soundtrack, lettering or rendering. The cameras retain their keyed focus distances with depth of field disabled. When inspecting a mixed landing project manually, select the camera named in that picture's row.
