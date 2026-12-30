@@ -74,18 +74,18 @@ def material():
 
 
 def _tone(kind, i, t, u, noise):
-    edge = smooth(.64, .97, abs(u))
-    leading = smooth(-.52, -.95, u)
-    end = smooth(.80+.022*noise, .94, t)
+    edge = smooth(.855, .994, abs(u))
+    leading = smooth(-.71, -.956, u)
+    end = smooth(.829+.027*noise-.052*abs(u), .921+.009*noise, t)
     # P counts from wrist out. S includes the three stepped tertials.
     if kind == "P":
         top = INK.lerp(SLATE, .25*(1.-t)+.19)
-        top = top.lerp(ASH, .72*leading + .07*edge)
+        top = top.lerp(ASH, .80*leading + .095*edge)
         underside = SLATE.lerp(SILVER, .28+.34*t)
     elif kind == "S":
         top = INK.lerp(SLATE, .34+.15*t)
         if i >= 7:
-            top = top.lerp(CHALK, .79*max(edge, smooth(.926, .985, t)))
+            top = top.lerp(CHALK, .73*max(edge, smooth(.954, .99, t)))
         else:
             top = top.lerp(ASH, .10*edge+.66*leading)
         underside = SLATE.lerp(SILVER, .39+.19*t)
@@ -105,15 +105,15 @@ def _tone(kind, i, t, u, noise):
         top = INK.lerp(ASH, .19+.68*edge)
         underside = SLATE
     elif kind == "Scapular":
-        top = MOSS.lerp(SLATE, .11+.53*t*t+.06*noise)
+        top = MOSS.lerp(SLATE, .06+.21*t*t+.048*noise)
         underside = SLATE
     else:
-        top = SLATE.lerp(ASH, .38-.18*t+.15*edge)
+        top = SLATE.lerp(ASH, .26-.17*t+.16*edge)
         if kind == "Greater":
             # The white bar belongs only to these greater-covert tips.
             top = top.lerp(CHALK, end*(.867+.047*noise))
         elif kind == "Lesser":
-            top = top.lerp(MOSS, .17+.12*t)
+            top = top.lerp(MOSS, .09+.24*(1.-t))
         elif kind == "Carpal":
             top = top.lerp(INK, .53-.23*edge)
         underside = ASH.lerp(SILVER, .33+.18*end)
@@ -166,7 +166,8 @@ class Vane:
         delta = spread*u
         # The mesh lines run from the shaft outwards and distally. A barb
         # leaving the rachis at t reaches the rim further along the vane.
-        x = self.length*t + abs(delta)*(.92+.36*outer)*smooth(1., .77, t)
+        reach = (.92+.36*outer) if self.long else .52
+        x = self.length*t + abs(delta)*reach*smooth(1., .77 if self.long else .57, t)
         line = self.curve*self.length*t*t*(1.-.49*outer*t*t)
         y = line+delta
         z = self.length*(.043*sin(pi*t)-.020*t*t) if self.long else .69*sin(pi*t)
@@ -176,10 +177,12 @@ class Vane:
 
     def form(self):
         cols = (-1., -.965, -.86, -.6, -.24, -.04, 0., .04, .26, .6, .86, .965, 1.)
-        if not self.long:
+        if not self.long and not self.detailed:
             cols = (-1., -.91, -.55, 0., .58, .92, 1.)
-        stations = 34 if self.long else 15
+        stations = (47 if self.long else 29) if self.detailed else (34 if self.long else 15)
         values = [(i/stations, 0., 0.) for i in range(stations+1)]
+        if self.detailed:
+            values.extend((q, 0., 0.) for q in (.984, .995, .999))
         if self.long and self.detailed:
             for k in range(3):
                 t = .38+.24*k+self.rng.uniform(-.041, .04)
@@ -219,20 +222,21 @@ class Vane:
 
     def strays(self):
         # Sparse separated tips, with tiny bright edges inside the darker vane.
-        count = (78 if self.detailed else 27) if self.long else (13 if self.detailed else 5)
+        count = (164 if self.detailed else 27) if self.long else (91 if self.detailed else 5)
         for k in range(count):
             sign = 1 if k%2 else -1
-            t = self.rng.uniform(.27, .972)
-            outer = self.rng.random() < .34
+            tip = not self.long and k%3 == 2
+            t = self.rng.uniform(.745, .988) if tip else self.rng.uniform(.27, .972)
+            outer = tip or self.rng.random() < .55
             root = self.rng.uniform(.64, .87) if outer else .15
-            finish = self.rng.uniform(1.015, 1.09) if outer else .95
+            finish = self.rng.uniform(1.015, 1.14) if outer else .95
             start = len(self.xyz)
             tint = self.rng.uniform(.76, 1.16)
             for j in range(4):
                 v = j/3.
                 u = sign*(root+v*(finish-root))
                 x, y, z = self.sample(t, u)
-                w = .013*(1.-.90*v)
+                w = (.022 if self.long else .028)*(1.-.90*v)
                 top, down = _tone(self.kind, self.i, t, u, -.12)
                 for dx in (-w, w):
                     self.point(x+dx, y, z+.019+.029*v*v, t, u, top*tint, down, .21)

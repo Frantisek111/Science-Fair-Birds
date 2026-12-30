@@ -1,11 +1,13 @@
 """A three-joint folding wing with separately posed feather shafts."""
 from dataclasses import dataclass
-from math import cos, radians, sin, tau
+from math import cos, pi, radians, sin
+from types import SimpleNamespace
 
 from mathutils import Matrix, Quaternion, Vector as V
 
-from . import vane
-from .anatomy import Shell, material as lining
+from . import groom, leading, vane
+from .anatomy import material as lining
+from .groom import smooth
 
 
 # Numbered outwards from P1 at the wrist. The root is buried in the hand.
@@ -122,38 +124,56 @@ TRACTS = (Tract("P", 10, 8.6, 2), Tract("S", 9, 9.6, 1),
           Tract("Scapular", 12, 4.75, 0))
 
 
+def _flank(x, z):
+    """Outer surface of the folded wing in body space, before layering."""
+    rear = max(0., -x-3.)
+    y = 17.73 - .009*min(26., rear)**2 - .166*max(0., rear-26.)
+    y -= .03*max(0., x-2.6)**2
+    # Roll from the waist onto the shoulder and from the primaries to the hip.
+    y -= .018*(z+.38)**2 + .031*max(0., z-7.5)**2
+    return max(3.21, y)
+
+
+def _depth(kind, u):
+    # The next higher row covers the base, leaving the pale tips visible.
+    return {"P": -.86+.43*u, "S": -.16+1.12*u, "Greater": 1.06+.7*u,
+            "Median": 1.7+.61*u, "Lesser": 2.12+.47*u,
+            "Scapular": 2.11+.54*u, "Under": -3.08-.32*u,
+            "Carpal": .45+.39*u, "Alula": 1.49+.15*u}[kind]
+
+
 def _rest(kind, index, u):
-    """Set the folded roots and ends of each row against the flank, in mm."""
-    wave = .22*sin(index*3.78+.19)
+    """Fold into a shallow fan, with the primaries lying *over* the tail."""
+    wave = .115*sin(index*3.78+.19)
     if kind == "P":
-        root = V((5.95-14*u, 16.32+.54*sin(3.14*u), -.7-4.1*u))
-        aim = V((-61., 4.5+5.25*u, -8.65-4.74*u))
+        x, z = 5.32-14.35*u, -1.26-.84*u
+        tx, tz = x-PRIMARY[index-1]+7., -1.24+2.35*u
     elif kind == "S":
-        root = V((5.52-15.35*u, 16.42-.86*u, -1.06+8.38*u))
-        aim = V((-56.+20.*u**4, 5.85+1.27*u, -8.11+5.0*u))
+        x, z = 5.5-15.35*u, -.97+8.53*u
+        tx, tz = x-SECONDARY[index-1]+4., .27+5.88*u
     elif kind == "Greater":
-        root = V((6.3-15.1*u, 15.41-2.31*u, 3.91+6.85*u))
-        aim = V((-6.15-14.6*u, 17.12-3.52*u, -3.18+7.86*u+.45*sin(3.14*u)))
+        x, z = 5.65-11.71*u, .12+8.3*u
+        tx, tz = -10.2-5.8*u, -3.38+11.47*u+.41*sin(3.14*u)
     elif kind == "Median":
-        root = V((7.42-14.73*u, 14.28-2.8*u, 6.+5.14*u))
-        aim = V((-3.83-12.65*u, 17.21-2.54*u, .37+6.33*u))
+        x, z = 6.88-12.65*u, 1.69+8.26*u
+        tx, tz = -6.71-6.49*u, -.85+9.32*u
     elif kind == "Lesser":
-        root = V((8.24-15.74*u, 11.46-1.6*u, 8.44+3.75*u))
-        aim = V((1.17-15.29*u, 17.02-3.12*u, 2.03+6.5*u))
+        x, z = 7.24-13.84*u, 3.28+7.61*u
+        tx, tz = -.97-10.69*u, 1.45+7.29*u
     elif kind == "Under":
-        root = V((5.1-15.*u, 13.2, -1.+7.*u))
-        aim = V((-10.-11.*u, 14.23-3.27*u, -4.04+6.91*u))
+        x, z = 4.93-14.52*u, -1.+7.*u
+        tx, tz = -10.-12.*u, -4.04+6.91*u
     elif kind == "Carpal":
-        root = V((6.41-10.55*u, 15.84, 1.12-3.26*u))
-        aim = V((-8.81-8.74*u, 16.11-1.8*u, -5.3-1.41*u))
+        x, z = 6.41-10.55*u, .19-1.6*u
+        tx, tz = -8.81-8.74*u, -4.3+.11*u
     elif kind == "Alula":
-        root = V((7.9-1.7*u, 15.43, 2.22-2.68*u))
-        aim = V((-.35-7.63*u, 17.29, -4.03-1.24*u))
+        x, z = 7.54-1.83*u, 2.22-2.68*u
+        tx, tz = -.35-8.2*u, -3.45-.67*u
     else:
-        root = V((6.21-7.39*u, 8.13+3.21*u, 12.21-3.13*u))
-        aim = V((-11.21-11.52*u, 11.31+1.2*u, 9.42-6.14*u))
-    aim.z += wave
-    return root, aim
+        x, z = 6.73-7.39*u, 12.62-6.39*u
+        tx, tz = -13.27-2.21*u, 9.84-5.63*u
+    h = _depth(kind, u)
+    return V((x, _flank(x, z)+h-1.48, z)), V((tx, _flank(tx, tz)+h, tz+wave))
 
 
 def _air(kind, index, u, f):
@@ -195,32 +215,51 @@ def _air(kind, index, u, f):
     return base, direction.normalized(), normal
 
 
-def _arm_skin(bird, parent, index, label, mat):
-    """Cover the moving leading edge from scapula to wrist under the rows."""
-    length, breadth, depth = ((16.65, 4.52, 3.08), (19.42, 3.85, 2.71),
-                              (15.88, 2.49, 1.77))[index]
-    parts = Shell()
-    rows = []
-    for i in range(25):
-        t = i/24
-        x = -.84 + (length+1.68)*t
-        profile = (.16+.84*sin(t*3.14159265)**.38)*(1.-.19*t)
-        row = []
-        for j in range(32):
-            a = tau*j/32
-            y = breadth*profile*cos(a)
-            z = depth*profile*sin(a)*(.92+.079*cos(2*a))
-            top = vane.SLATE.lerp(vane.MOSS, .49 if index == 0 else .06)
-            lining_colour = vane.ASH.lerp(vane.SILVER, .35)
-            colour = top.lerp(lining_colour, .45*(1.-sin(a)))
-            row.append((V((x,y,z))*.001, colour*(.96+.054*cos(a*7.+t*9.))))
-        rows.append(row)
-    parts.strip(rows, caps=True)
-    return bird.mesh(label, parts, mat, parent)
+def _surface(kind, i, u, direction, normal, side, spread, phase):
+    if kind == "Scapular":
+        folded = V((.11, .689, .716)).normalized()
+        normal = folded.slerp(normal, spread)
+    basis = _rotation(direction, _mirror(normal, side))
+    roll = .082*sin(1.37*i) + .11*(u-.5)
+    if kind in {"P", "S"}:
+        roll -= .42*(1.-spread)
+        roll += .109*sin(phase-.34*u)*spread
+    return Quaternion(direction, side*roll)@basis
+
+
+def _seated(obj, blade, root, aim, u, inverse):
+    """Flex each web around a common flank, preserving the raised stem and barbs."""
+    kind = blade.kind
+    if obj.data.shape_keys is None:
+        obj.shape_key_add(name="Basis", from_mix=False)
+    seat = obj.shape_key_add(name="Flank camber", from_mix=False)
+    dx = (aim-root).normalized().x
+    offset = _depth(kind, u)
+    coords = []
+    for i, (x, y, z) in enumerate(blade.xyz):
+        # The stored field coordinate follows a single rachis station even
+        # along each tilted barb and the several vertices across its shaft.
+        t = blade.space[i*3]/(blade.length*11.7)
+        mm = 1000.*x
+        s = min(1., max(0., mm/blade.length))
+        line = blade.curve*blade.length*t*t*(1.-.49*blade.outer*t*t)
+        rise = (blade.length*(.043*sin(pi*t)-.020*t*t) if blade.long else .69*sin(pi*t))
+        v = 1000.*blade.side*y-line
+        tilt = (aim.z-root.z)/blade.length
+        x1 = root.x+mm*dx+tilt*.73*v
+        z1 = root.z+(aim.z-root.z)*s+.43*sin(pi*s)+v*(.69 if blade.long else .87)
+        # Exposed rims retain the local cambers and their small stem relief.
+        # The deep part enters the leading-edge plumage instead of a gap.
+        rise = (1000.*z-rise)*.48
+        y1 = _flank(x1, z1)+offset+rise-1.48*(1.-smooth(0., .33, t))
+        local = _mirror(V((x1, y1, z1))-root, blade.side)
+        coords.extend(inverse@(local*.001))
+    seat.data.foreach_set("co", coords)
+    return seat
 
 
 class Wing:
-    def __init__(self, bird, side, layer, lining_mat, detailed):
+    def __init__(self, bird, side, layer, lining_mat, brush, detailed):
         self.bird = bird
         self.side = side
         self.hinge = bird.shoulders[0 if side < 0 else 1]
@@ -231,8 +270,12 @@ class Wing:
             obj = bird.empty(self.label+" | "+name, base)
             obj.rotation_mode = 'QUATERNION'
             self.parts.append(obj)
-            _arm_skin(bird, obj, j, self.label+" | "+name+" lining", lining_mat)
+            leading.build(bird, obj, j, self.label+" | "+name, side,
+                          lining_mat, brush, detailed)
             base = obj
+        f = joints(SimpleNamespace(spread=0., phase=0., brake=0.), side, self.hinge)
+        closed = ((f.shoulder, f.elbow, f.cover), (f.elbow, f.wrist, f.fore),
+                  (f.wrist, f.knuckle, f.hand))
         for row, tract in enumerate(TRACTS):
             for i in range(1, tract.count+1):
                 u = (i-1)/(tract.count-1)
@@ -249,7 +292,13 @@ class Wing:
                 blade = vane.Vane(tract.kind, i, side, length, breadth, seed, detailed)
                 label = f"{self.label} | {tract.kind} {i:02d}"
                 obj = blade.create(bird, self.parts[tract.joint], label, layer)
-                self.shafts.append((obj, tract, i, u, root, (aim-root).normalized()))
+                rest = (aim-root).normalized()
+                a, b, normal = closed[tract.joint]
+                q0 = _rotation(_mirror(b-a, side), _mirror(normal, side))
+                local = q0.inverted()@_mirror(root-a, side)
+                surf = _surface(tract.kind, i, u, _mirror(rest, side), normal, side, 0., 0.)
+                seat = _seated(obj, blade, root, aim, u, surf.inverted())
+                self.shafts.append((obj, tract, i, u, local, rest, seat))
 
     def pose(self, frame, pose):
         f = joints(pose, self.side, self.hinge)
@@ -266,23 +315,17 @@ class Wing:
             _key(obj, frame, inv@((pos-last_p)*.001), inv@rot)
             last_p, last_q = pos, rot
             pivots.append((pos, rot.inverted()))
-        for obj, tract, i, u, root, rest in self.shafts:
+        for obj, tract, i, u, root, rest, seat in self.shafts:
             start, axis, normal = _air(tract.kind, i, u, f)
             pos, inverse = pivots[tract.joint]
-            # Carry the roots along the turning joint. The air target is
-            # defined from this frame's joint positions even at partial fold.
-            p = _mirror(root.lerp(start, f.spread), sign)
+            # Interpolate attachment offsets on the moving bone. A world
+            # interpolation leaves sections behind during the halfway pose.
+            attachment = root.lerp(inverse@(_mirror(start, sign)-pos), f.spread)
             direction = _mirror(rest.slerp(axis, f.spread), sign)
-            if tract.kind == "Scapular":
-                folded = V((.11, .689, .716)).normalized()
-                normal = folded.slerp(normal, f.spread)
-            basis = _rotation(direction, _mirror(normal, sign))
-            roll = .082*sin(1.37*i) + .11*(u-.5)
-            if tract.kind in {"P", "S"}:
-                roll -= .42*(1.-f.spread)
-                roll += .109*sin(f.phase-.34*u)*f.spread
-            twist = Quaternion(direction, sign*roll)
-            _key(obj, frame, inverse@((p-pos)*.001), inverse@(twist@basis))
+            basis = _surface(tract.kind, i, u, direction, normal, sign, f.spread, f.phase)
+            _key(obj, frame, attachment*.001, inverse@basis)
+            seat.value = 1.-smooth(.018, .78, f.spread)
+            seat.keyframe_insert(data_path="value", frame=frame)
             if tract.kind in {"P", "S"}:
                 flex = (.32+.51*u) if tract.kind == "P" else .28-.12*u
                 force = .85*sin(f.phase-.41-.39*u)+.27*f.brake
@@ -302,7 +345,7 @@ class Tail:
                 self.shafts.append((obj, sign, i))
 
     def pose(self, frame, motion, bird):
-        pitch = .127 + .052*sin(motion.seconds*6.4) - .14*motion.spread
+        pitch = .062 + .037*sin(motion.seconds*6.4) - .12*motion.spread
         pitch -= .44*motion.brake + .095*motion.load
         yaw = .042*sin(motion.seconds*5.36+.7) + .084*motion.brake
         turn = Quaternion(Z, yaw)@Quaternion(V((0., 1., 0.)), pitch)
@@ -310,8 +353,8 @@ class Tail:
         for obj, sign, i in self.shafts:
             u = (i-.5)/6.
             root = V((-.00014*i, sign*u*.0031, -.000132*i))
-            fan = (.069+.54*motion.fan)*u
-            arc = V((-cos(fan), sign*sin(fan), -.058*u*u))
+            fan = (.086+.61*motion.fan)*u
+            arc = V((-cos(fan), sign*sin(fan), -.019*u*u))
             basis = _rotation(arc, V((0., sign*.21*u, 1.)))
             _key(obj, frame, root, basis)
             _flex(obj, frame, -.24*motion.brake+.11*motion.spread*sin(motion.phase-.21*i))
@@ -322,7 +365,8 @@ def make(ctx):
     bird, detailed = ctx.bird, ctx.detail == "hero"
     material = vane.material()
     core = lining("Parus major | Wing lining", .67, grain=3270., bump=.000024)
-    parts = [Wing(bird, s, material, core, detailed) for s in (-1, 1)]
+    brush = groom.material("Parus major | Wing margins", .083)
+    parts = [Wing(bird, s, material, core, brush, detailed) for s in (-1, 1)]
     tail = Tail(bird, material, detailed)
     for frame in ctx.frames:
         pose = bird.pose(frame)
