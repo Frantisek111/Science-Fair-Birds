@@ -47,6 +47,63 @@ In the reopened receipt, `display_survey.glare` reflects 117 nominal rays from t
 
 Check 1105 on the desk, 1158 in the lift, 1194 with the index approaching, 1212 and 1214 in contact range and 1235 after withdrawal. At 1256 and 1281 follow the return. Check 1382 from the desk lens and in the side profile, then inspect the complete demonstration row at 1396. Compare the private vocal version with its [clean pair](PLATES.md) before approving the layout.
 
+## Keeping the example label in view
+
+The [W02 Windows comparison](ROOM-W02.md) used the corner return at −0.36 EV.
+The [lift](review/room-w02-lift.jpg) lost 10 of 15 samples of the old phone
+label. During [setdown](review/room-w02-down.jpg) the hand covered that label
+and the top of the laptop left the frame. The [alert](review/room-w02-alert.jpg)
+also shows the index against the last letter of the station name even though
+all fifteen samples were clear. These photographs precede the following changes.
+
+On the phone, keep one **Phone | Disclosure** centred at (0, 41.75) mm on every
+lit page. Its maximum 54 × 4.2 mm outline leaves 1.65 mm to the clock above
+and the notification below. The photo view puts Birdfy and Moments together
+at Y 55, leaving the same line clear. Beside the thumbnail the date ends by
+X 9 and the station name tops out at Y 4.15. Compare these with the tap
+centre (16, 13). The 2.9 mm gutter to the thumbnail, the input photograph
+and the pad target stay independent of the animated hand.
+
+On the laptop, the footer beside the tabs remains in the frame in both
+[Cut](review/room-w02-cut.jpg) and Down. Until the first Enter, fit the
+right-aligned **Notebook | Disclosure** within X −50 to 49 mm at Y −82.
+Allow 4 mm after By hour, 14 mm before the count and 8.6 mm above the
+bottom of the active glass. With 7.3 mm of ink the top edge stays 6.35 mm
+below the selection handle. On confirmation, the same object steps to the
+[W02 heading](review/room-w02-log.jpg) at (139, 78). The [chart](BY-HOUR.md)
+still uses (139, 48) throughout chapter 11, including the cut.
+
+At 1381 the [56 mm camera](desk_lens.py) puts the corners of that footer
+region at roughly x 705–936 and y 478–527 in the 1920 × 804 image, measured
+from the upper left. This is a geometric estimate at the ink plane.
+Compare its right edge with the reflection in [Enter](review/room-w02-enter.jpg).
+Keep the label in the footer through 1381 and in the heading from 1382.
+
+### Windows repeat
+
+Use the [matched W02 setup](ROOM-W02.md#commands) in fresh folders with
+the same clean 1068 image and corner return. Keep both camera and hand
+motion for the contact comparisons. Use the chapter 11 settings below
+for the chart. Check the original PNGs at 1920 × 804 and at viewing size.
+
+| Study | Absolute pictures | Read through the glass |
+|---|---|---|
+| Phone | 1105, 1158, 1194, 1212–1213 | Read the entire example label and the end of the station name as the index approaches. |
+| Phone | 1214, 1235, 1255 | The label holds still through the tap. Look for an unobstructed bird, date, time and species. |
+| Desk | 1256, 1264, 1277, 1281–1282 | Read both labels as the wrist turns. Inspect the streak near x 746–757, y 462–578 in Down separately. |
+| Desk | 1316, 1339, 1381–1383, 1396 | Watch the footer through typing. On Enter the heading takes over once. Read A017 and 17 visits. |
+| Phone | 1618–1666, then 1667 | Check the actual reminder cue and both ends of the insert. The label appears only on a lit display. Keep the second notice free of the first bird image. |
+| Desk | 1759, 1761, 1784 | Inspect the second entry, its confirmation and the heading. |
+| Desk | 1953, 2025–2026, 2372 | Check page steps on handles 1952 and 2373. Both lenses should show the same four rows and chapter 11 label across the cut. |
+
+Compare the measured `ink_mm` on each named curve with the limits above.
+Seek across the tap and both sides of Enter in either direction. Look for
+one visible disclosure per active display, with no duplicate or sliding
+type. Check `display_survey.labels` against the actual frame. The survey
+samples the primary display, so inspect the other device directly in the
+picture. The dimensions above describe the drawing. Finger clearance,
+readability and the reflection on the phone still need Windows review.
+
 ## From the sheet to hours of the day
 
 The 67 mm view approaches the laptop at an angle from the left. At the [original cut](../FINAL-REVIEW.md) the sheet stays fixed and the view switches to a straight 81 mm. Both place the right edge of the lid about two thirds of the way across the frame. The words occupy the space just beyond it. Their plane changes between 72 and 122 mm behind the focal plane, with the last group of line 23 registered at 2025. All seven groups on lines 23–25 use the exact private page clock.

@@ -51,7 +51,7 @@ inside local X ±139 and Y ±52 mm. This leaves 11.8 mm at the sides and
 intervals. Each uses one 52-point mesh with a round shape and a second
 shape for the unit. Text itself stays editable. The material fades act on
 copies of the display emission. Keep the single **Notebook | Disclosure**
-opaque at Y 48 mm in chapter 11 and Y 78 mm in Visits.
+opaque at Y 48 mm in chapter 11. In Visits it moves from Y −82 to Y 78 mm on the first Enter.
 
 The [desk lens](desk_lens.py) holds its lens through both shutter handles.
 The [camera plan](DESIGN.md#from-the-sheet-to-hours-of-the-day) leaves a
