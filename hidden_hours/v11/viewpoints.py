@@ -25,6 +25,7 @@ POSES = {
     719: ("flight", "Rest"), 1068: ("capture", "Sensor"),
 }
 FLIGHT = {574: ("Under", 100, 19), 701: ("Side701", 90, 16), 719: ("Side719", 90, 16)}
+EYES = {"Open": 411, "Eye392": 392, "Eye393": 393, "Eye394": 394}
 # BIRD-W07.md, Windows receipt. SHA-256 prefixes of views.json, Views.blend,
 # the original flight.blend and the selected print, in that order.
 W07 = {
@@ -155,21 +156,36 @@ def _transects(scene, label):
                    + _grid((557, 569, 580, 600, 620, 640, 660, 680, 695, 705, 718, 730, 745),
                            (382, 388, 394, 399, 402, 405, 409, 413, 418, 424)),
     }
+    if label in EYES:
+        paths[label] = _grid((740, 790, 835, 850, 875, 900, 920, 960, 1005, 1020,
+                              1050, 1080, 1100, 1150), range(130, 611, 4))
+    elif label == "FarBar":
+        # A second set on the opposite wing. Retain the registered Under
+        # grid in full for both the current clearance study and its control.
+        paths[label] = _grid((910, 916, 922, 928, 934, 940, 946, 952, 958, 964,
+                              970, 974, 978, 980, 982, 986, 990, 996, 1002, 1008),
+                             range(290, 431, 2))
     if label not in paths:
         return []
     rend = scene.render
     w, h = rend.resolution_x, rend.resolution_y
     graph = bpy.context.evaluated_depsgraph_get()
     cam = scene.camera.evaluated_get(graph)
-    flight = label in {spec[0] for spec in FLIGHT.values()}
+    lens_name = "Under" if label == "FarBar" else label
+    flight = lens_name in {spec[0] for spec in FLIGHT.values()}
     gate = (1600, 670) if flight else (1920, 804)
     if ((w, h) != gate or rend.resolution_percentage != 100
             or rend.use_border or cam.data.type != "PERSP"):
         raise ValueError(f"{label} needs the full {gate} perspective gate")
-    if flight:
+    if flight or label in EYES:
         lens = cam.data
-        if (FLIGHT.get(scene.frame_current) != (label, lens.lens, lens.dof.aperture_fstop)
-                or scene.frame_subframe or cam.name != "Inspection | "+label or cam.parent
+        if flight:
+            expected = FLIGHT.get(scene.frame_current)
+        else:
+            lens_name = "Open" if label == "Open" else "Eye"
+            expected = (lens_name, 165, 16) if scene.frame_current == EYES[label] else None
+        if (expected != (lens_name, lens.lens, lens.dof.aperture_fstop)
+                or scene.frame_subframe or cam.name != "Inspection | "+lens_name or cam.parent
                 or lens.dof.use_dof or lens.sensor_fit != "HORIZONTAL" or lens.sensor_width != 36.
                 or lens.shift_x or lens.shift_y or abs(lens.clip_start-.00045) > 1.e-9
                 or lens.clip_end != 180. or (rend.pixel_aspect_x, rend.pixel_aspect_y) != (1., 1.)):
@@ -202,13 +218,15 @@ def _transects(scene, label):
                 raise ValueError(f"Check ray projection at {label} {x} {y}")
             row.update(object=obj.name, polygon=polygon, error_px=round(error, 5),
                        body_mm=_mm(body @ p))
-            if label == "Mantle":
+            if label in EYES or label in ("Mantle", "FarBar"):
                 row.update(distance_mm=round((p-camera.translation).length*1000., 5),
-                           incidence=round(abs(normal.normalized().dot(direction.normalized())), 5),
-                           face_rgb=_mantle_face(obj, polygon, graph))
-            if flight:
+                           incidence=round(abs(normal.normalized().dot(direction.normalized())), 5))
+            if label == "Mantle":
+                row["face_rgb"] = _mantle_face(obj, polygon, graph)
+            if flight or label in EYES:
                 if obj.type != "MESH" or obj.hide_render or not obj.visible_camera or polygon < 0:
                     raise ValueError(f"Ambiguous first surface at {label} {x} {y}")
+            if flight:
                 # Shafts have their own rotation. Skin and marginal tufts
                 # belong to a segment. A weighted rump mesh spans the tail root.
                 local = obj if "Vane length mm" in obj else obj.parent
@@ -328,7 +346,7 @@ def run():
         parser.add_argument("--"+name, type=Path, required=True)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--trace", action="store_true",
-                      help="Trace the shoulder, stripe or flight grids while printing current studies")
+                      help="Trace the eye, shoulder, stripe or flight grids on current prints")
     mode.add_argument("--measure-only", action="store_true",
                       help="Read a registered Bird07 Check folder and write only trace.json")
     flags = set(sys.argv[:sys.argv.index("--")])
@@ -356,9 +374,9 @@ def run():
     frame, kind = study["frame"], study["kind"]
     if args.trace:
         width = study["settings"]["width"]
-        if not ((frame in (411, 1068) and width == 1920)
+        if not ((frame in (393, 411, 1068) and width == 1920)
                 or (frame in FLIGHT and width == 1600 and study["sharp"] is True)):
-            parser.error("--trace needs 1920-wide 411/1068 or sharp 1600-wide 574/701/719")
+            parser.error("--trace needs 1920-wide 393/411/1068 or sharp 1600-wide 574/701/719")
     scene = develop._scene(study, project)
     develop._check_camera(scene, study)
     if study["maps"] or not _isolated(scene):
@@ -385,14 +403,16 @@ def run():
     for label, view in record.items():
         scene.camera = scene.objects[view["camera"]]
         scene.frame_set(view["frame"])
-        if args.trace and (label in ("Head", "Sensor", "Axis")
+        if args.trace and (label in EYES or label in ("Head", "Sensor", "Axis")
                            or frame in FLIGHT and label == FLIGHT[frame][0]):
             _trace(scene, label, view)
+            if label == "Under":
+                view["far_bar"] = _transects(scene, "FarBar")
         final = dest/(label+".png")
         pending = dest/"printing.png"
         scene.render.filepath = str(pending)
         print("Printing", label, {k: v for k, v in view.items()
-                                  if k not in ("surfaces", "mantle")}, flush=True)
+                                  if k not in ("surfaces", "mantle", "far_bar")}, flush=True)
         start = perf_counter()
         if ("FINISHED" not in bpy.ops.render.render(write_still=True)
                 or not render.complete(pending, study["settings"])):
