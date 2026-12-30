@@ -126,6 +126,18 @@ _LAYOUTS = {
     "keys": Placement((.690, .546, .937, .864), .152, 6., "RIGHT", -1, "semi", True, 2.),
     "row": Placement((.676, .353, .924, .717), .162, 5., "RIGHT", 1, "regular", True, 1.96),
     "edge": Placement((.063, .546, .273, .866), .128, -7., "LEFT", 1, "semi", True, 1.88),
+    # The rail stays almost fixed through the day. Leave room for the
+    # raised bill and let the tail pass under the lower line.
+    "morning": Placement((.065, .610, .415, .900), .043, -4., "LEFT", 1,
+                         "regular", True, 2.41, right_limit=.436),
+    "noon": Placement((.071, .451, .364, .786), .027, 3., "RIGHT", -1,
+                      "semi", True, 2.63, right_limit=.394),
+    "afternoon": Placement((.080, .557, .401, .850), .036, -6., "LEFT", 1,
+                           "regular", True, 2.34, right_limit=.429),
+    "departed": Placement((.068, .506, .437, .848), .094, 4., "LEFT", 1,
+                          "semi", True, 2.23, right_limit=.467),
+    "clearing": Placement((.083, .436, .408, .765), .150, 6., "RIGHT", -1,
+                          "light", True, 2.55, right_limit=.453),
     # Keep the graph and its visible disclosure clear. The angled lid
     # straightens before the camera moves in to read the date columns.
     "lid": Placement((.716, .407, .934, .819), .096, 5., "RIGHT", -1, "regular", True, 1.97),
@@ -152,6 +164,8 @@ _SHOTS = {
     "record": ("through", "reply"),
     "phone": ("pick", "tap", "rail"),
     "desk": ("keys", "row", "edge"),
+    "visits": ("morning", "noon", "afternoon"),
+    "dusk": ("departed", "clearing"),
 }
 # The landing phrase carries movement from the retreating wing to the left
 # of the foot without making the distant words sit across the point of grip.
@@ -164,9 +178,14 @@ _MARKS = {
     "feeding": {9: ("perch", "perch", "perch"), 10: ("dip", "seed"), 11: ("turn", "look")},
     "lens": {11: ("barrel", "barrel"), 12: ("barrel", "aperture")},
     "record": {12: ("through", "through"), 13: ("reply",)},
-    "phone": {13: ("rail",), 14: ("pick", "tap"), 17: ("rail", "pick")},
+    "phone": {13: ("rail",), 14: ("pick", "tap"), 17: ("rail", "pick"),
+              19: ("rail", "tap", "pick")},
     "desk": {15: ("edge", "keys"), 16: ("keys", "row"), 17: ("row", "edge"),
+             20: ("keys", "edge", "row"),
              23: ("lid", "column"), 24: ("tick", "stack", "still"), 25: ("count", "away")},
+    "visits": {19: ("morning", "noon", "morning"), 20: ("noon", "morning", "afternoon"),
+               21: ("afternoon", "morning")},
+    "dusk": {22: ("departed", "clearing")},
 }
 
 
@@ -362,6 +381,7 @@ _ENTRIES = {
     "feet": (.003, -.004, 3., .43), "phone": (.014, -.016, 5., .58),
     "desk": (.009, .004, 4., .54), "feeding": (.012, -.006, 4., .55),
     "lens": (.009, -.007, 5., .51), "record": (.008, -.005, 4., .57),
+    "visits": (.012, -.006, 4., .59), "dusk": (.004, -.018, 6., .83),
 }
 
 
@@ -440,6 +460,11 @@ def _animate(collection, page, style, key, setup, frames, scene, kind):
         first, end = WINDOWS[kind]
         if start < CUT < stop:
             style = replace(style, register=CUT-1 if kind == "lens" else CUT)
+        if start < end and stop > first:
+            start, stop = max(start, first), min(stop, end)
+    if not tracked and "Visit cut" in scene:
+        from .visits import WINDOWS
+        first, end = WINDOWS[scene["Visit cut"]]
         if start < end and stop > first:
             start, stop = max(start, first), min(stop, end)
     if not tracked and "Angle" in scene:

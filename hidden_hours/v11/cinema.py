@@ -104,6 +104,9 @@ def exterior(ctx, frame):
     if kind in ("lens", "record"):
         from . import detection
         return detection.optics(ctx, frame)
+    if kind in ("visits", "dusk"):
+        from . import visits
+        return visits.optics(ctx, frame)
     if kind == "garden":
         t = _smooth(-35, 235, frame) - .5
         # Look across the clearing at feeder height. The branch crosses
@@ -449,6 +452,8 @@ def _direction(world, heading):
 
 def aim_daylight(scene, bearing):
     """Turn the morning sky and its direct light together on the horizontal plane."""
+    if "Visit cut" in scene:
+        raise ValueError("Keep the authored daylight sweep on the outdoor montage")
     if not -180. <= bearing <= 180.:
         raise ValueError("Choose a sun bearing between -180 and 180 degrees from +X")
     world = scene.world

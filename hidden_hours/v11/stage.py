@@ -110,7 +110,7 @@ def arguments():
     allowed = {"all"}
     if args.kind in OUTDOOR:
         allowed.add("land")
-        if args.kind in ("garden", "product"):
+        if args.kind in ("garden", "product", "dusk"):
             allowed.add("product")
         if args.kind in WILDLIFE:
             allowed.update({"bird", "body", "grip"})
@@ -118,6 +118,19 @@ def arguments():
         allowed.update({"desk", "hands"})
     if args.component not in allowed:
         parser.error("Select a component supported by this camera")
+    if args.kind in ("visits", "dusk"):
+        from v11.visits import episode
+        try:
+            episode(args.kind, args.frame)
+        except ValueError as exc:
+            parser.error(str(exc))
+        isolated = "grip" if args.kind == "visits" else "product"
+        if (args.camera or args.angle or args.take or args.sharp or args.capture is not None
+                or args.sun_bearing is not None
+                or (args.component, args.light) not in (("all", "day"), (isolated, "neutral"),
+                                                      (isolated, "rake"))):
+            parser.error(f"Keep the montage camera and its daylight sweep, "
+                         f"or inspect {isolated} in neutral or rake light")
     if args.kind == "feeding":
         from v11.feeding import FIRST, STOP
         if not FIRST <= args.frame < STOP or args.component not in ("all", "grip"):
@@ -261,6 +274,12 @@ def populate(ctx, a):
         physical = detection.exposure(ctx)
         _outside(physical, a)
         detection.hold(ctx, physical)
+    elif ctx.kind in ("visits", "dusk"):
+        from v11 import visits
+        visits.configure(ctx)
+        _outside(ctx, a)
+        if ctx.kind == "dusk":
+            visits.after_visit(ctx)
     elif ctx.kind in OUTDOOR:
         _outside(ctx, a)
     elif a.component == "hands":
@@ -282,6 +301,8 @@ def populate(ctx, a):
         cinema.tray_return(ctx, a.tray_return)
     if a.sun_bearing is not None:
         ctx.garden.sun = cinema.aim_daylight(ctx.scene, a.sun_bearing)
+    if ctx.kind in ("visits", "dusk") and a.light == "day":
+        ctx.garden.sun = visits.sweep(ctx)
     ctx.camera = cinema.camera(ctx, camera_override, a.sharp)
     if a.words:
         from v11 import lettering
@@ -360,7 +381,7 @@ def run():
     mapping = args.home/"Private"/"MapV2"/"edit.json"
     timeline = edit.read(mapping)
     first, last = max(0, args.frame-1), min(2879, args.frame+1)
-    if args.take or args.kind in ("lens", "record"):
+    if args.take or args.kind in ("lens", "record", "visits", "dusk"):
         from v11.check_bird import CLOCK
         if render.signature(mapping) != CLOCK:
             raise ValueError("Check the verified MapV2 edit")
@@ -447,6 +468,9 @@ def run():
     if ctx.kind in ("lens", "record"):
         from v11 import detection
         recipe["detection_survey"] = detection.inspect(scene)
+    if ctx.kind in ("visits", "dusk"):
+        from v11 import visits
+        recipe["visit_survey"] = visits.inspect(scene)
     if args.kind not in OUTDOOR and args.component in ("all", "desk"):
         from v11 import desk_lens
         recipe["room_return"] = args.room_return if args.light == "day" else None
