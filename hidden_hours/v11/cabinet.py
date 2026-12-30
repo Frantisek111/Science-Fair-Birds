@@ -1,0 +1,336 @@
+"""Editable cut stock, joinery, feed deck and post for the standard Bamboo."""
+from math import cos, pi, sin, tau
+
+import bpy
+from mathutils import Vector
+from mathutils.geometry import delaunay_2d_cdt
+
+from . import bamboo, contract
+
+
+DECK = .004
+LIP_X = .022
+LIP_Z = .011
+LID_Z = .296
+PANE_X = .119                  # Inside surface
+PANE_BOTTOM = .020
+BIN_EDGES = (.043, .096)       # Absolute distance to centre line
+
+
+def _xyz(axis, t, u, v):
+    """Local U,V form a right-handed basis around the extrusion axis."""
+    return ((t, u, v), (v, t, u), (u, v, t))[axis]
+
+
+def circle(r, u=0, v=0, n=32):
+    return [(u + r*cos(i*tau/n), v + r*sin(i*tau/n)) for i in range(n)]
+
+
+def rectangle(w, h, r=0, u=0, v=0, n=6):
+    corners = ((1, 1), (-1, 1), (-1, -1), (1, -1))
+    if not r:
+        return [(u + a*w/2, v + b*h/2) for a, b in corners]
+    if not 0 < r < min(w, h)/2:
+        raise ValueError("Corner radius must leave a straight edge")
+    points = []
+    for k, (a, b) in enumerate(corners):
+        for i in range(n + 1):
+            angle = (k + i/n)*pi/2
+            points.append((u + a*(w/2-r) + r*cos(angle), v + b*(h/2-r) + r*sin(angle)))
+    return points
+
+
+def _edges(loop):
+    return zip(loop, loop[1:] + loop[:1])
+
+
+def _area(loop):
+    return .5 * sum(a*d - b*c for (a, b), (c, d) in _edges(loop))
+
+
+def _inside(x, y, loop):
+    return sum((b > y) != (d > y) and x < a + (c-a)*(y-b)/(d-b)
+               for (a, b), (c, d) in _edges(loop)) % 2
+
+
+def _cut(outer, holes):
+    """Triangulate the constrained outlines and keep the stock between cuts."""
+    if not holes:
+        return outer, [list(range(len(outer)))]
+    points, constraints = [], []
+    for outline in [outer, *holes]:
+        start = len(points)
+        points.extend(Vector(p) for p in outline)
+        constraints.extend(_edges(list(range(start, len(points)))))
+    points, _, triangles, *_ = delaunay_2d_cdt(points, constraints, [], 1, 1e-8, False)
+    caps, area = [], 0
+    for tri in triangles:
+        poly = [points[i] for i in tri]
+        x, y = sum(poly, Vector((0, 0))) / len(poly)
+        if not _inside(x, y, outer) or any(_inside(x, y, hole) for hole in holes):
+            continue
+        signed = _area(poly)
+        caps.append(tri if signed > 0 else tri[::-1])
+        area += abs(signed)
+    expected = _area(outer) - sum(abs(_area(hole)) for hole in holes)
+    if not caps or abs(area - expected) > max(1e-11, expected * 2e-5):
+        raise ValueError(f"Unresolved section cut: {area:g} m² vs {expected:g} m²")
+    return points, caps
+
+
+def _extrude(axis, depth, outer, holes):
+    points, caps = _cut(outer, holes)
+    count = len(points)
+    verts = [_xyz(axis, t, u, v) for t in (-depth/2, depth/2) for u, v in points]
+    faces, rim = [], set()
+    for cap in caps:
+        faces.extend((cap[::-1], [i + count for i in cap]))
+        for i, j in _edges(cap):
+            if (j, i) in rim:
+                rim.remove((j, i))
+            else:
+                rim.add((i, j))
+    faces.extend((i, j, j+count, i+count) for i, j in sorted(rim))
+    return verts, faces
+
+
+def _loft(axis, profile, n, closed):
+    # A section travels from the lower to upper end on its *outside*.
+    # Closing the profile via a smaller radius makes a true bore.
+    verts = [_xyz(axis, t, u, v) for t, r in profile for u, v in circle(r, n=n)]
+    faces = []
+    for k in range(len(profile) if closed else len(profile)-1):
+        low, high = n*k, n*((k+1) % len(profile))
+        for i in range(n):
+            j = (i+1) % n
+            faces.append((low+i, low+j, high+j, high+i))
+    if not closed:
+        faces.extend((list(reversed(range(n))), list(range(len(verts)-n, len(verts)))))
+    return verts, faces
+
+
+class Assembly:
+    """All parts use local mesh coordinates and the same identity parent."""
+
+    def __init__(self, scene, palette):
+        self.palette = palette
+        self.collection = bpy.data.collections.new("Birdfy | Bamboo")
+        scene.collection.children.link(self.collection)
+        self.group = self.collection
+        self.root = bpy.data.objects.new("Bamboo | Grip origin", None)
+        self.root.empty_display_size = .02
+        self.collection.objects.link(self.root)
+
+    def section(self, name):
+        self.group = bpy.data.collections.new("Bamboo | " + name)
+        self.collection.children.link(self.group)
+
+    def link(self, name, data, at):
+        obj = bpy.data.objects.new(name, data)
+        self.group.objects.link(obj)
+        obj.parent = self.root
+        obj.location = at
+        return obj
+
+    def mesh(self, name, material, at, verts, faces, *, bevel=0, grain=None,
+             radius=None, smooth=False):
+        mesh = bpy.data.meshes.new(name)
+        mesh.from_pydata(verts, [], faces, shade_flat=not smooth)
+        mesh.update()
+        finishes = (material,) if isinstance(material, str) else material
+        for key in finishes:
+            mesh.materials.append(self.palette[key])
+        if grain is not None:
+            mesh.materials.append(self.palette["cut" if material != "blackwood" else material])
+            bamboo.grain_uv(mesh, grain, f"{name} {at}", radius)
+        obj = self.link(name, mesh, at)
+        if bevel:
+            fillet = obj.modifiers.new("Edge radius", 'BEVEL')
+            fillet.limit_method = 'ANGLE'
+            fillet.width = bevel
+            fillet.segments = 4
+            fillet.harden_normals = True
+        return obj
+
+    def panel(self, name, mat, at, size, bevel=.0004, *, axis=0, radius=0,
+              holes=(), grain=None):
+        """Section outlines are local YZ for X, ZX for Y and XY for Z."""
+        rect = rectangle(size[(axis+1) % 3], size[(axis+2) % 3], radius)
+        v, f = _extrude(axis, size[axis], rect, holes)
+        return self.mesh(name, mat, at, v, f, bevel=bevel, grain=grain)
+
+    def turn(self, name, mat, at, axis, profile, n=48, *, closed=False, bevel=0,
+             grain=None):
+        verts, faces = _loft(axis, profile, n, closed)
+        radius = profile[0][1] if grain is not None else None
+        obj = self.mesh(name, mat, at, verts, faces, bevel=bevel, grain=grain,
+                        radius=radius, smooth=True)
+        if not closed:
+            obj.data.polygons[-1].use_smooth = False
+            obj.data.polygons[-2].use_smooth = False
+        return obj
+
+    def rod(self, name, mat, at, axis, length, radius, bevel=0, n=40):
+        return self.turn(name, mat, at, axis, [(-length/2, radius), (length/2, radius)],
+                         n, bevel=bevel)
+
+
+def _screw(a, at, axis, side, r=.0027, finish="steel", depth=.006):
+    """Recessed driver opening with a floor and a small turned rim."""
+    notch = [(-1, -3), (1, -3), (1, -1), (3, -1), (3, 1), (1, 1),
+             (1, 3), (-1, 3), (-1, 1), (-3, 1), (-3, -1), (-1, -1)]
+    cross = [(u*r*.2, v*r*.2) for u, v in notch]
+    verts, faces = _extrude(axis, r*.29, circle(r), [cross])
+    seat = list(at)
+    seat[axis] -= side*r*.215
+    a.rod("Drive recess", "alloy", seat, axis, r*.15, r*.91)
+    seat[axis] -= side*depth/2
+    a.rod("Screw shank", finish, seat, axis, depth, r*.56, n=20)
+    a.mesh("Cross head", finish, at, verts, faces, bevel=r*.042)
+
+
+def _grate(a):
+    """Two crimp layers sharing one mesh. Upper centre wire supports the kernel."""
+    verts, faces = [], []
+    wire = .00022
+    for axis, length, first, last in ((0, .228, -78, 78), (1, .200, -89, 89)):
+        half = length/2
+        tube, quads = _loft(axis, ((-half, wire), (half, wire)), 12, False)
+        for i in range(first, last+1):
+            x, y = (.145, i*.00126) if axis == 0 else (.145+i*.00126, 0)
+            z = DECK - wire*(1 + 2*axis)
+            start = len(verts)
+            verts.extend((x+u, y+v, z+w) for u, v, w in tube)
+            faces.extend(tuple(start+j for j in face) for face in quads)
+    deck = a.mesh("Removable wire floor", "mesh", (0, 0, 0), verts, faces, smooth=True)
+    deck["top_m"] = DECK
+    for s in (-1, 1):
+        a.panel("Mesh bearer", "paint", (.145, s*.097, .0021),
+                (.226, .004, .002), .00018)
+    return deck
+
+
+def _landing(a):
+    a.section("01 · Dowel and removable deck")
+    r = contract.RAIL_RADIUS
+    rail = a.turn("Landing rail", "rail", (0, 0, -r), 1,
+                  ((-.1098, r), (.1098, r)), 192, grain=1, bevel=.00018)
+    rail["radius_m"] = r
+    rail["useful_half_span_m"] = .095
+    rail["contact_top"] = contract.RAIL_TOP
+    lip = a.panel("Tray lip", "board", (LIP_X + .005, 0, (LIP_Z-.024)/2),
+                  (.010, .198, LIP_Z+.024), .00058, grain=1)
+    for s, hand in ((1, "Left"), (-1, "Right")):
+        # Local profile axes are Z and X. Keep a clean bore through each cheek.
+        holes = [circle(r+.00004, .0055-r, -.035, 64),
+                 circle(.0019, -.0005, -.022), circle(.0030, -.0005, -.008)]
+        a.panel(hand + " dowel cheek", "board", (.035, s*.1045, -.0055),
+                (.098, .011, .037), .00044, axis=1, holes=holes, grain=0)
+        _screw(a, (.027, s*.10975, -.006), 1, s, finish="alloy", depth=.016)
+    return rail, lip, _grate(a)
+
+
+def casework(a):
+    rail, lip, deck = _landing(a)
+    a.section("02 · Bins and side-opening roof")
+    port = circle(.005, .026, .112)
+    a.panel("Rear wall · cable access", "board", (.2635, 0, .1295),
+            (.011, .220, .307), .00045, holes=[port], grain=2)
+    a.turn("Cable grommet", "rubber", (.269, .026, .2415), 0,
+           ((-.002, .00495), (0, .0062), (.0008, .0062),
+            (.0008, .0037), (-.002, .0037)), closed=True)
+    roof = a.panel("Side-opening rain lid", "blackwood", (.1765, -.030, LID_Z-.006),
+                   (.185, .280, .012), .00072, grain=0)
+    # Individual hinge knuckles leave a fine alternating reveal below the lid.
+    for i in range(9):
+        a.rod("Lid knuckle", "alloy", (.100+i*.019, .1084, .2835),
+              0, .01855, .00159, .00012)
+    a.rod("Hinge pin", "steel", (.176, .1084, .2835), 0, .174, .00069)
+    a.panel("Weather seal", "rubber", (.190, 0, .2835), (.152, .214, .001),
+            .00012, axis=2, holes=[rectangle(.136, .196, .003)])
+
+    panels = []
+    for s, hand in ((1, "Left"), (-1, "Right")):
+        a.panel(hand + " return", "blackwood" if s > 0 else "board",
+                (.171, s*.1045, .1295), (.174, .011, .307), .00052, grain=2)
+        a.panel(hand + " camera partition", "board", (.1915, s*.038, .148),
+                (.133, .004, .270), .00029, grain=2)
+        for y in (.0415, .0975):
+            # Opposed beads flank a 3.2 mm slot. The clear face sits in the slot.
+            for x in (.1139, .1211):
+                a.panel(hand + " window bead", "board", (x, y*s, .1515),
+                        (.004, .003, .263), .00020, grain=2)
+            a.panel(hand + " slide stop", "board", (.1175, y*s, .0188),
+                    (.0112, .003, .0024), .00017, grain=1)
+        height = .282 - PANE_BOTTOM
+        panels.append(a.panel(hand + " acrylic slide", "acrylic",
+                              (PANE_X-.0015, s*sum(BIN_EDGES)/2, PANE_BOTTOM+height/2),
+                              (.003, .0558, height), .00026))
+
+    door = a.panel("Pivoting camera cover", "board", (.120, 0, .148),
+                   (.010, .080, .270), .00045, grain=2,
+                   holes=[rectangle(.0504, .0804, .0096, v=-.079, n=12)])
+    a.panel("Camera well floor", "board", (.1915, 0, .0145),
+            (.133, .072, .003), .00022, grain=0)
+    a.panel("Compartment top", "board", (.1915, 0, .281),
+            (.133, .072, .004), .00022, grain=0)
+    for s in (-1, 1):
+        a.panel("Pivot strap", "bronze", (.124, s*.0405, .017),
+                (.012, .001, .0045), .00012)
+        a.rod("Cover pivot", "bronze", (.121, s*.040, .017), 1, .002, .0017, .00009)
+        a.panel("Keeper", "bronze", (.126, s*.024, .274), (.002, .012, .008), .00027)
+        _screw(a, (.12735, s*.024, .274), 0, 1, .00165, "bronze")
+    return rail, lip, deck, roof, door, tuple(panels)
+
+
+def _clip(a, x, y, z):
+    """A bent band passes through two vertical slots and around the actual pole."""
+    r = .01625
+    half = .00021
+    angles = [pi*(i/48-.5) for i in range(49)]
+    arc = [((r+half)*cos(t), (r+half)*sin(t)) for t in angles]
+    arc += [((r-half)*cos(t), (r-half)*sin(t)) for t in reversed(angles)]
+    v, f = _extrude(2, .009, arc, ())
+    a.mesh("Clip · curved back", "steel", (x, y, z), v, f, bevel=.000065)
+    a.panel("Clip · bridge", "steel", (x-.027, y, z),
+            (2*half, 2*r+2*half, .009), .000065)
+    slots = [rectangle(.0052, .00085, .0003, v=.0023*i, n=3)
+             for i in range(-4, 5)]
+    for s in (-1, 1):
+        a.panel("Clip · pierced strap", "steel", (x-.0135, y+s*r, z),
+                (.027, 2*half, .009), .000045, axis=1, holes=slots)
+    a.rod("Clip · tightening barrel", "steel", (x-.002, y-.01965, z),
+          0, .013, .00365, .00032)
+    a.rod("Clip · spindle", "alloy", (x+.0065, y-.01965, z), 0, .0045, .002)
+    a.panel("Clip · wing", "steel", (x+.012, y-.01965, z),
+            (.008, .00115, .010), .00018, axis=1, radius=.0011)
+
+
+def mounting(a):
+    a.section("03 · Rear hook and pole")
+    x, y, _ = contract.SUPPORT
+    z = .145
+    holes = [circle(.00185, s*.036, t*.057, 20) for s in (-1, 1) for t in (-1, 1)]
+    a.panel("Fixed back receiver", "paint", (.2705, 0, z),
+            (.003, .098, .124), .00028, radius=.005, holes=holes)
+    for s in (-1, 1):
+        for t in (-1, 1):
+            _screw(a, (.27232, s*.036, z+t*.057), 0, 1, .003, "alloy")
+    a.panel("Hook · crown", "paint", (.276, 0, z+.0515), (.008, .090, .003), .00039)
+    a.panel("Hook · fold", "paint", (.2785, 0, z+.043), (.003, .090, .014), .00039)
+    holes = [circle(.0031, s*.038, t*.036) for s in (-1, 1) for t in (-1, 1)]
+    holes += [rectangle(.004, .056, .00185, s*.01625) for s in (-1, 1)]
+    plate = a.panel("Slotted hanging plate", "paint", (.275, 0, z),
+                    (.0025, .100, .100), .00022, radius=.004, holes=holes)
+    for s in (-1, 1):
+        a.panel("Folded hinge return", "paint", (.2795, s*.049, z-.009),
+                (.0065, .002, .082), .00031)
+        a.panel("Saddle", "rubber", (.280125, 0, z+s*.018),
+                (.00775, .022, .013), .00041)
+        _clip(a, x, y, z+s*.018)
+
+    ground = contract.GROUND
+    post = a.turn("Rear support", "paint", (x, y, 0), 2,
+                  ((ground-.105, .0008), (ground-.044, .016), (.257, .016)), 72)
+    a.rod("Pole cap", "rubber", (x, y, .259), 2, .004, .01645, .001)
+    return post, plate
