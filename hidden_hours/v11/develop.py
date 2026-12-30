@@ -288,6 +288,28 @@ def _day_comparison(scene, study, plain):
     bpy.context.view_layer.update()
 
 
+def _tray_comparison(scene, study, scale):
+    """Keep the original lights in the receipt and add exactly one new patch in memory."""
+    from v11 import cinema
+    if study["tray_return_scale"] != 0. or bpy.context.scene != scene:
+        raise ValueError("Compare the original scene with the tray return switched off")
+    lamp = cinema.tray_return(bpy.context, scale)
+    bpy.context.view_layer.update()
+    before = study["daylight"]
+    after = cinema.openings_in(scene)
+    if (lamp.name not in after or lamp.name in before
+            or {k: v for k, v in after.items() if k != lamp.name} != before
+            or len(scene.objects) != study["objects"]+1 or cinema.sun_in(scene) != study["winter_sky"]):
+        raise ValueError("Only one light below the wire tray may differ")
+    _check_camera(scene, study)
+    study.update(control="Snow light through the wire deck", original_daylight=before,
+                 original_objects=study["objects"], objects=len(scene.objects),
+                 daylight=after, tray_return_scale=scale)
+    if "window_reflections" in study:
+        study["original_reflections"] = study["window_reflections"]
+        study["window_reflections"] = cinema.reflected_openings(scene)
+
+
 def _agx_print(scene, dest, settings, original):
     """Print the same denoised linear result through AgX without the contrast look."""
     image = bpy.data.images["Render Result"]
@@ -314,10 +336,13 @@ def run():
     parser.add_argument("--clean-of", type=Path, help="Matching private lettered Tests folder")
     parser.add_argument("--compare-agx", action="store_true",
                         help="Also print the same daylight result without added contrast")
-    parser.add_argument("--plain-barbs", action="store_true",
-                        help="Suppress only the extra directional return on dark contour tips")
-    parser.add_argument("--sun-bearing", type=float,
-                        help="Relight one unlettered exterior test around world Z, in degrees")
+    control = parser.add_mutually_exclusive_group()
+    control.add_argument("--plain-barbs", action="store_true",
+                         help="Suppress only the extra directional return on dark contour tips")
+    control.add_argument("--sun-bearing", type=float,
+                         help="Relight one unlettered exterior test around world Z, in degrees")
+    control.add_argument("--tray-return", type=float,
+                         help="Compare one exterior test with a bounce through the wire floor")
     parser.add_argument("--maps", type=int, default=0, choices=(0, 1024, 2048, 4096, 8192))
     args = parser.parse_args(sys.argv[sys.argv.index("--")+1:])
     if os.name != "nt" or not bpy.app.background or bpy.data.filepath:
@@ -342,15 +367,16 @@ def run():
         parser.error("Pair only an original build-only study with one visible vocal page")
     scene = _scene(study, blend)
     relight = args.sun_bearing is not None
-    if args.compare_agx or args.plain_barbs or relight:
+    tray = args.tray_return is not None
+    if args.compare_agx or args.plain_barbs or relight or tray:
+        from v11 import cinema
         if (lettered or not src.is_relative_to(root/"Tests")
                 or not dest.is_relative_to(root/"Tests") or "winter_sky" not in study):
             parser.error("Use unlettered outdoor Tests for the daylight comparison")
         _day_comparison(scene, study, args.plain_barbs)
+    if tray:
+        _tray_comparison(scene, study, args.tray_return)
     if relight:
-        from v11 import cinema
-        if args.plain_barbs:
-            parser.error("Compare the winter bearing and feather response separately")
         cinema.aim_daylight(scene, args.sun_bearing)
         study["control"] = "Winter light from another direction"
         study["original_sky"] = study["winter_sky"]
@@ -386,8 +412,9 @@ def run():
     elapsed = round(perf_counter()-start, 3)
     if render.signature(blend) != study["project"]:
         raise RuntimeError("The assembly changed during rendering")
-    if relight and cinema.sun_in(scene) != study["winter_sky"]:
-        raise RuntimeError("The control sunlight shifted during rendering")
+    if (relight or tray) and (cinema.sun_in(scene) != study["winter_sky"]
+                              or cinema.openings_in(scene) != study["daylight"]):
+        raise RuntimeError("The control lighting shifted during rendering")
     if "pair" in record and _identity(home, root, src, lettered or dest, study) != record["pair"]:
         raise RuntimeError("The study inputs changed during rendering")
     if lettered:
@@ -401,6 +428,8 @@ def run():
         record["control"] = "Black feather reflections at zero"
     elif relight:
         photo = dest/"Bearing.png"
+    elif tray:
+        photo = dest/"Tray.png"
     else:
         photo = dest/f"{study['frame']:06d}.png"
     tmp.rename(photo)

@@ -258,6 +258,18 @@ def _opening(ctx, name, centre, vector, size, watts, tint):
     return obj
 
 
+def tray_return(ctx, scale):
+    """Test a fixed soft bounce seen through the wire deck from above the lip."""
+    name = "Snow return | Through the wire"
+    if not 0. < scale <= 2. or ctx.scene.objects.get(name) is not None:
+        raise ValueError("Use a single return under the tray at a strength in (0, 2]")
+    # From the nominal throat at (15, 0, 33) mm the centre line passes
+    # through the deck at (46.13, -17.77, 4) mm. The actual wires, seeds,
+    # post, wing and tray sides cast their own shadows over the light.
+    return _opening(ctx, name, (.015, 0., .033), (.219, -.125, -.204),
+                    (.214, .136), .36*scale, (.935, .971, 1.))
+
+
 def openings_in(scene):
     """Report the actual editable daylight sources on disk and after reload."""
     lamps = {}

@@ -46,6 +46,8 @@ def arguments():
                         help="World drop from aim to lower reflector in metres")
     parser.add_argument("--low-fill", type=float, default=1.,
                         help="Multiplier for the fixed, low, lateral outdoor return")
+    parser.add_argument("--tray-return", type=float, default=0.,
+                        help="Soft snow bounce up through the wire tray, 0 to 2")
     parser.add_argument("--room-return", choices=("corner", "wide", "none"), default="corner",
                         help="Return light on the observer's desk. Compare wide against W01")
     parser.add_argument("--openings", type=float, default=1.,
@@ -73,12 +75,13 @@ def arguments():
         parser.error("Check the shutter, noise threshold and exposure")
     if not (0. <= args.mist <= .08 and 0. <= args.bounce <= 4. and 0. <= args.openings <= 4.):
         parser.error("Check the winter mist density, snow return and sky opening strengths")
-    if not (.15 <= args.bounce_drop <= .85 and 0. <= args.low_fill <= 3.):
-        parser.error("Check the drop in metres and the low reflector multiplier")
+    if not (.15 <= args.bounce_drop <= .85 and 0. <= args.low_fill <= 3.
+            and 0. <= args.tray_return <= 2.):
+        parser.error("Check the drop in metres and the rail and tray return multipliers")
     if args.sun_bearing is not None and not -180. <= args.sun_bearing <= 180.:
         parser.error("Choose a sun bearing between -180 and 180 degrees")
     if ((args.openings != 1. or args.low_fill != 1. or args.bounce_drop != cinema.BOUNCE_DROP
-         or args.weather != "cloud" or args.sun_bearing is not None)
+         or args.tray_return or args.weather != "cloud" or args.sun_bearing is not None)
             and (args.kind not in OUTDOOR or args.light != "day")):
         parser.error("Use opening, reflector and weather controls only for exterior daylight studies")
     if args.camera and (not all(map(isfinite, args.camera)) or min(args.camera[-2:]) < .1):
@@ -257,6 +260,8 @@ def populate(ctx, a):
         camera_override = cinema.fixed(v[:3], v[3:6], v[6:9], v[9], v[10])
     cinema.light(ctx, a.light, a.mist, a.bounce, a.openings, a.bounce_drop, a.low_fill,
                  a.room_return, a.weather)
+    if a.tray_return:
+        cinema.tray_return(ctx, a.tray_return)
     if a.sun_bearing is not None:
         ctx.garden.sun = cinema.aim_daylight(ctx.scene, a.sun_bearing)
     ctx.camera = cinema.camera(ctx, camera_override, a.sharp)
@@ -368,10 +373,11 @@ def run():
         recipe["mist_per_m"], recipe["bounce_scale"] = args.mist, args.bounce
         recipe["opening_scale"] = args.openings
         recipe["bounce_drop_m"], recipe["low_fill_scale"] = args.bounce_drop, args.low_fill
+        recipe["tray_return_scale"] = args.tray_return
         recipe["daylight"] = cinema.openings_in(scene)
         recipe["winter_sky"] = cinema.sun_in(scene)
         expected = 1 + int(args.bounce > 0) + (2+int(args.low_fill > 0))*int(args.openings > 0)
-        if len(recipe["daylight"]) != expected:
+        if len(recipe["daylight"]) != expected + int(args.tray_return > 0):
             raise ValueError("Check the number of outdoor lights in this comparison")
     if args.camera:
         recipe["camera_override"] = args.camera
