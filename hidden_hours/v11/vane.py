@@ -76,18 +76,20 @@ def material():
 def _tone(kind, i, t, u, noise):
     edge = smooth(.855, .994, abs(u))
     leading = smooth(-.71, -.956, u)
-    end = smooth(.829+.027*noise-.052*abs(u), .921+.009*noise, t)
+    edge_start = .872+.018*noise-.035*abs(u)+.011*sin(2.56*i+u*5.36)
+    end = smooth(edge_start, edge_start+.067, t)
     # P counts from wrist out. S includes the three stepped tertials.
     if kind == "P":
         top = INK.lerp(SLATE, .25*(1.-t)+.19)
         top = top.lerp(ASH, .80*leading + .095*edge)
         underside = SLATE.lerp(SILVER, .28+.34*t)
     elif kind == "S":
-        top = INK.lerp(SLATE, .34+.15*t)
+        top = INK.lerp(SLATE, .25+.16*t)
+        trim = smooth(-.776, -.965, u)*smooth(.14, .41, t)
         if i >= 7:
-            top = top.lerp(CHALK, .73*max(edge, smooth(.954, .99, t)))
+            top = top.lerp(CHALK, .74*max(trim, .62*edge, smooth(.976, .997, t)))
         else:
-            top = top.lerp(ASH, .10*edge+.66*leading)
+            top = top.lerp(SILVER, .095*edge+.68*trim)
         underside = SLATE.lerp(SILVER, .39+.19*t)
     elif kind == "R":
         top = INK.lerp(SLATE, .62 if i < 4 else .27)
@@ -105,13 +107,13 @@ def _tone(kind, i, t, u, noise):
         top = INK.lerp(ASH, .19+.68*edge)
         underside = SLATE
     elif kind == "Scapular":
-        top = MOSS.lerp(SLATE, .06+.21*t*t+.048*noise)
+        top = MOSS.lerp(SLATE, .12+.22*t*t+.075*noise)
         underside = SLATE
     else:
-        top = SLATE.lerp(ASH, .26-.17*t+.16*edge)
+        top = SLATE.lerp(ASH, .26-.17*t+.17*edge+.04*noise)
         if kind == "Greater":
             # The white bar belongs only to these greater-covert tips.
-            top = top.lerp(CHALK, end*(.867+.047*noise))
+            top = top.lerp(INK, .38-.27*leading).lerp(CHALK, end*(.87+.081*noise))
         elif kind == "Lesser":
             top = top.lerp(MOSS, .09+.24*(1.-t))
         elif kind == "Carpal":
@@ -139,6 +141,8 @@ class Vane:
         self.form()
         self.stem()
         self.strays()
+        if self.detailed and self.kind in {"Greater", "Scapular", "Lesser", "Median"}:
+            self.fringe()
 
     def point(self, x, y, z, t, u, top, under, bleed):
         self.xyz.append((.001*x, .001*y*self.side, .001*z))
@@ -244,6 +248,33 @@ class Vane:
                     i = start+2*j
                     face = (i-2, i-1, i+1, i)
                     self.face(*(face if sign > 0 else face[::-1]))
+
+    def fringe(self):
+        """Tapered, splayed distal barbs follow the shaft through the folded key."""
+        for k in range(182 if self.kind == "Greater" else 104):
+            sign = 1 if k % 2 else -1
+            start = self.rng.uniform(.31, .887)
+            tip = min(.995, start+self.rng.uniform(.091, .263))
+            inner = self.rng.uniform(.034, .68)
+            outer = self.rng.uniform(.83, 1.125)
+            tint = self.rng.uniform(.70, 1.24)
+            height = self.rng.uniform(.044, .193)
+            curl = self.rng.uniform(-.090, .14)
+            width = self.rng.uniform(.018, .046)
+            for step in range(4):
+                w = step/3.
+                t = start+(tip-start)*w
+                u = sign*(inner+(outer-inner)*w+curl*sin(pi*w))
+                x, y, z = self.sample(t, u)
+                a, b = _tone(self.kind, self.i, t, u, .34*sin(.73*k+2.*w))
+                breadth = width*(1.-.94*w*w)
+                for d in (-breadth, breadth):
+                    self.point(x+d, y-sign*.61*d, z+height*(.18+1.23*w-.27*w*w),
+                               t, u, a*tint, b, .18)
+                if step:
+                    i = len(self.xyz)-2
+                    verts = (i-2, i-1, i+1, i)
+                    self.face(*(verts if sign > 0 else verts[::-1]))
 
     def create(self, bird, parent, name, mat):
         mesh = bpy.data.meshes.new(name)
