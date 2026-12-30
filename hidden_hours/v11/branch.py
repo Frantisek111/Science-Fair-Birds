@@ -54,6 +54,10 @@ class Batch:
             for j in range(sides):
                 a = tau*j/sides
                 ripple = .055*sin(3*a + phase + 2*distance) + .026*cos(7*a - 5*distance)
+                if grain > 1.3 and sides >= 12:
+                    # Intermittent raised plates along the older trunks only.
+                    ridge = cos(5*a+phase+sin(4.7*distance))
+                    ripple += .032*max(0., ridge)**3*(.5+.5*cos(31*distance-3*a))
                 self.verts.append(p + (normal*cos(a) + across*sin(a))*r*(1 + grain*ripple))
             if i:
                 for j in range(sides):
@@ -188,12 +192,35 @@ def _lower_limb(p, start):
     run = p.y-start.y
     if run <= 0.:
         return p
-    radius = .038
-    angle = min(1.09, run/radius)
+    radius = .100
+    angle = min(1.43, run/radius)
     straight = run-radius*angle
     offset = radius+p.z-start.z
     return Vector((p.x, start.y+offset*sin(angle)+straight*cos(angle),
                    start.z-radius+offset*cos(angle)-straight*sin(angle)))
+
+
+def _side_growth(grip, buds, seams, snow, grains, root, node):
+    """Two winters of regrowth below the grip. Keep the release seed separate."""
+    rng = Random(4866)
+    # A broken bud spur on the camera side of the bend, already outside
+    # the straight seat. Its exposed wood occupies the middle of the cut.
+    run = Vector((-.011, -.004, .003))
+    end = node+run
+    grip.tube([node, node+run*.59, end], [.0031, .0037, .0026], 12, grain=.68)
+    seams.oval(end, (.0021, .0019, .00038), run, 10, 3, rough=.12)
+    snow.oval(node+run*.79+UP*.0028, (.0029, .0021, .0036), run, 9, 4, rough=.28)
+    for delta, spur, radius in (((.087, -.026, .044), (.037, .008, -.019), .0045),
+                                ((-.065, .018, .035), (-.028, -.019, .042), .0032)):
+        branch, widths = _shoot(grip, buds, seams, root, Vector(delta), radius, rng)
+        _shoot(grip, buds, seams, branch[7], Vector(spur), widths[7]*.73, rng)
+        # A shallow pocket on the upper side of the crotch. Use the actual
+        # normal to the wood after bending. Leave the buds at the tips clear.
+        a, b = branch[2], branch[6]
+        axis = (b-a).normalized()
+        top = (UP-axis*axis.z).normalized()
+        deposit(snow, a+top*widths[2]*.8, b+top*widths[6]*.83,
+                radius*1.41, radius*1.12, rng, grains)
 
 
 def build(g):
@@ -213,20 +240,25 @@ def build(g):
     arm = [origin + Vector(co) for co in local]
     widths = [.010, .0106, .0083, .0071] + [RAIL_RADIUS]*6 + [.0056, .0045, .0036, .0022]
     seat, radii = smooth_path(arm, widths, 5)
-    # Seen from the feeder, bring the limb up from below the shoulder.
-    # Overlap the first ring and taper into the young wood.
-    elbow = origin + Vector((-.151, .184, -.266))
-    main = [base, base+Vector((.058, -.036, .44)), fork+Vector((-.058, .08, -.36)),
-            fork, origin+Vector((-.309, .458, -.413)), origin+Vector((-.214, .282, -.364)),
-            elbow, _lower_limb(arm[0], arm[4]), _lower_limb(seat[1], arm[4])]
-    trunk.tube(*smooth_path(main, [.142, .095, .081, .068, .044, .024, .015, .011, .009], 6),
-               28, grain=1, offset=(.62, .17))
+    # Continue the fluted trunk through the old fork. The young branch
+    # leaves a lower crotch, below the wing in the reverse 13 mm camera.
+    crotch = fork + Vector((-.058, .08, -.36))
     crown = [fork, fork+Vector((-.145, .034, .33)), fork+Vector((-.245, -.084, .73)),
              fork+Vector((-.34, -.03, 1.37)), fork+Vector((-.59, .08, 2.09))]
-    g.willow_radii = [.057, .044, .031, .021, .009]
-    trunk.tube(*smooth_path(crown, g.willow_radii, 6),
-               22, grain=1, offset=(.32, .25))
+    g.willow_radii = [.068, .044, .031, .021, .009]
     g.willow = crown
+    main = [base, base+Vector((.058, -.036, .44)), crotch, *crown]
+    trunk.tube(*smooth_path(main, [.142, .095, .081, *g.willow_radii], 6),
+               28, grain=1, offset=(.62, .17))
+    joint = _lower_limb(arm[0], arm[4])
+    low = [crotch, crotch+Vector((.046, -.063, .044)),
+           origin+Vector((-.387, .557, -.668)), origin+Vector((-.306, .361, -.631)),
+           origin+Vector((-.243, .173, -.542)), origin+Vector((-.213, .093, -.429)),
+           origin+Vector((-.164, .111, -.263)), joint, _lower_limb(seat[1], arm[4])]
+    # Swell through the bark, then end the last ring inside the young wood.
+    sizes = [.046, .054, .041, .031, .021, .016, .013, .011, .0081]
+    g.willow_arm = smooth_path(low, sizes, 6)
+    trunk.tube(*g.willow_arm, 18, grain=.84, offset=(.32, .25))
     trunk.emit(group, "Willow  •  Fluted trunk and low fork", g.bark)
     grip.tube(seat, radii, 36)
     # Keep bark pores and bud scars off the exact pad and claw surface.
@@ -240,7 +272,9 @@ def build(g):
             radius = radii[j]*(1-t) + radii[j+1]*t
             centre = seat[j].lerp(seat[j+1], t) + (normal*cos(a) + side*sin(a))*radius*.99
             seams.oval(centre, (.00014, .00013, rng.uniform(.00025, .00074)), axis, 6, 2)
-    for i, delta in ((1, (-.098, .024, .061)), (2, (-.077, -.044, .032)),
+    # The upper side shoot turns out with the longer bend. Keep its tip
+    # below the bill against the snow in the reverse view.
+    for i, delta in ((1, (-.098, .024, .021)), (2, (-.077, -.044, .032)),
                      (3, (.048, .032, -.025)), (10, (-.062, -.022, -.014)),
                      (11, (.015, -.051, -.077)), (12, (-.072, .011, .016))):
         _shoot(grip, buds, seams, arm[i], Vector(delta), rng.uniform(.0015, .0025), rng)
@@ -251,6 +285,7 @@ def build(g):
     # the 60 mm seat vertices, pore sampling and free-tip random stream exact.
     for batch in (grip, snow, grains, buds, seams):
         batch.verts = [_lower_limb(p, arm[4]) for p in batch.verts]
+    _side_growth(grip, buds, seams, snow, grains, joint, _lower_limb(seat[18], arm[4]))
     grip.emit(group, "Willow  •  Bare 12 mm seat and adventitious shoots", g.shoot)
     buds.emit(group, "Willow  •  Russet bud scales", g.bud)
     seams.emit(group, "Willow  •  Lenticels and leaf scars", g.scar)

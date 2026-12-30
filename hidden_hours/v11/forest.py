@@ -18,30 +18,48 @@ def _radial(angle):
 
 def _rime(snow, path, radii, rng, *, breadth=None, grains=None):
     """A broken cap follows the bends of an exposed branch, down to its bark."""
-    if abs((path[-1]-path[0]).normalized().z) > .84:
+    if len(path) < 3 or abs((path[-1]-path[0]).normalized().z) > .84:
         return
+    # Never sweep a cap round a vertical tangent. Its lateral would flip
+    # and turn the next strip inside out. Check before writing any rings.
+    frames = []
+    for i in range(len(path)):
+        axis = (path[min(len(path)-1, i+1)]-path[max(0, i-1)]).normalized()
+        lateral = UP.cross(axis)
+        if lateral.length < .39:
+            return
+        lateral.normalize()
+        if frames and frames[-1][0].dot(lateral) < .35:
+            return
+        frames.append((lateral, axis.cross(lateral)))
     phase = rng.random()*tau
     first = len(snow.verts)
     sides = 12 if grains is not None else 9
     for i, (p, r) in enumerate(zip(path, radii, strict=True)):
         t = i/(len(path)-1)
-        axis = (path[min(len(path)-1, i+1)]-path[max(0, i-1)]).normalized()
-        lateral = UP.cross(axis).normalized()
-        above = axis.cross(lateral)
-        width = breadth if breadth is not None else min(.049, .91*r)
+        lateral, above = frames[i]
+        width = breadth if breadth is not None else 1.14*r
         if grains is not None:
+            if breadth is None:
+                width = .91*r
             width = min(width, 2.1*r+.001, .0085)
-        depth = min(.0036 if grains is not None else .018, width*.53)
+            depth = min(.0036, width*.53)
+        else:
+            width = min(width, 2.1*r+.009, .066)
+            depth = min(.038, width*.69)
         envelope = (.06+.94*sin(pi*t)**.61)*rng.uniform(.74, 1.09)
         envelope *= .83+.17*cos(phase+12*t)
-        lift = max(.91*r, min(width*.12, depth*.21))
+        # Sink both ends into the wood. The wider, loaded centre spills
+        # down either shoulder instead of forming a round bead.
+        lift = r*(.91 if grains is not None else .71+.32*envelope)
         pivot = p + above*lift + lateral*width*.16*cos(6*t+phase)*envelope
         row = len(snow.verts)
         for j in range(sides):
             a = tau*j/sides
             k = envelope*(1.+.117*sin(3*a+phase+5*t)+rng.uniform(-.067, .067))
             z = sin(a)
-            point = pivot + (lateral*(width*cos(a)) + above*(depth*z*(1 if z > 0 else .6)))*k
+            sag = 0. if grains is not None else min(r, width)*.37*cos(a)**4
+            point = pivot + (lateral*(width*cos(a)) + above*(depth*z*(1 if z > 0 else .6)-sag))*k
             snow.verts.append(point)
             if grains is not None and 0 < i < len(path)-1 and z > .04:
                 size = min(.00062, width*.12)*rng.uniform(.22, 1.)
@@ -272,14 +290,19 @@ def _laterals(tips, snow, base, vector, radius, rng, near, leaves=None):
     """Turn a shoot back toward the light, then fork at staggered nodes."""
     length = vector.length
     cross = UP.cross(vector).normalized()
-    kink = cross*rng.uniform(-.076, .087)*length
-    bow = UP*rng.uniform(-.122, .036)*length
-    upturn = UP*(.133*length-.094*vector.z)
-    controls = [base, base+vector*.29+kink+bow*.62, base+vector*.70-kink*.22+bow,
+    kink = cross*rng.uniform(-.115, .142)*length
+    bow = UP*rng.uniform(-.179, .045)*length
+    upturn = UP*(.19*length-.125*vector.z)
+    controls = [base, base+vector*.26+kink+bow*.31, base+vector*.71+kink*.47+bow,
                 base+vector+upturn]
-    points, widths = smooth_path(controls, [radius*1.19, radius*.72, radius*.39, radius*.068],
+    tip = max(radius*.081, min(.00023, radius*.36))
+    points, widths = smooth_path(controls, [radius*1.16, radius*.79, radius*.38, tip],
                                  3 if near else 2)
     tips.tube(points, widths, 7 if near and radius > .009 else 5)
+    if radius < .00135:
+        # Stop on the young shoot. Further splitting would produce rings
+        # approaching float precision in the mesh of the high branches.
+        return
     if near and radius > .007 and rng.random() < .38:
         _rime(snow, points[1:6], widths[1:6], rng)
     sign = rng.choice((-1, 1))
@@ -293,7 +316,7 @@ def _laterals(tips, snow, base, vector, radius, rng, near, leaves=None):
                  + _radial(rng.random()*tau)*.36 + UP*rng.uniform(.06, .69))
         delta *= length*rng.uniform(.14, .43)
         arc = _radial(rng.random()*tau)*(.069*delta.length)
-        r = min(widths[j]*.73, .0076)
+        r = min(widths[j]*.74, .0093)
         sprig = [joint, joint+delta*.32+arc, joint+delta*.71+arc*.59,
                  joint+delta+UP*delta.length*.11]
         tips.tube(sprig, [r*1.12, r*.75, r*.45, r*.092], 5)
@@ -311,6 +334,28 @@ def _laterals(tips, snow, base, vector, radius, rng, near, leaves=None):
             whip = (UP*.54-lead*.22+cross*sign*.18)*delta.length
             tips.tube([sprig[1], sprig[1]+whip*.49-arc, sprig[1]+whip],
                       [r*.57, r*.35, r*.088], 5)
+        if near and r > .003 and j % 2:
+            axis = (sprig[-1]-sprig[-2]).normalized()
+            bud = min(.0031, .53*r)
+            tips.oval(sprig[-1]+axis*bud, (bud, .81*bud, 1.83*bud),
+                      axis, 5, 2, tip=.38)
+
+
+def _stub(wood, tips, snow, start, parent, radius, out, length, rng):
+    """Broken spur seated in a swollen collar, with a small russet scar."""
+    run = out.normalized()*length
+    end = start+run
+    axis = (run+UP*length*.18).normalized()
+    r = min(radius*.38, length*.21)
+    path = [start, start+run*.57+UP*length*.053, end-axis*r*.49, end]
+    sizes = [r, r*.91, r*.77, r*.62]
+    line, widths = _collar(path, sizes, parent, radius)
+    wood.tube(line, widths, 10, grain=1.5, offset=(rng.random(), rng.random()))
+    tips.oval(end-axis*r*.036, (r*.47, r*.43, r*.081), axis, 9, 2, rough=.13)
+    _rime(snow, line[1:], widths[1:], rng)
+    # A live shoot issues behind the dead end, at a break in the bark.
+    lead = UP*rng.uniform(.36, 1.07) + UP.cross(axis)*rng.uniform(-.51, .29) + axis*.51
+    _laterals(tips, snow, path[2], lead*length*1.42, r*.26, rng, True)
 
 
 def _fork(wood, tips, snow, start, heading, reach, width, rng, near, parent, parent_radius):
@@ -321,28 +366,47 @@ def _fork(wood, tips, snow, start, heading, reach, width, rng, near, parent, par
     bend = rng.uniform(-.33, .38)
     sag = rng.uniform(-.21, .078)
     turn = rng.uniform(-.28, .27)
-    # A branch leaves its crotch upwards, carries weight and turns up at
-    # the outer buds. One bend influences the next along the whole arm.
+    # Follow the parent out of the crotch before carrying weight outwards.
+    # The crook left by an old leader displaces only the end of the arm.
+    detail = Random(f"Old wood {heading} {reach}")
+    change = detail.uniform(.34, .68)
+    drift = detail.uniform(-.17, .18)
+    join = parent.normalized()
     knots = [start]
-    for t in (.16, .37, .59, .82, 1.):
-        sideways = bend*sin(3.13*t)+turn*t*t
-        lift = .115*(1.-(1.-t)**6)+rise*t**1.67+sag*sin(pi*t)**2
-        knots.append(start+(out*t+aside*sideways+UP*lift)*reach)
+    for t in (.12, .29, .51, .74, .88, 1.):
+        fork = max(0., (t-change)/(1.-change))
+        sideways = bend*sin(pi*t)+turn*t*t+drift*fork**1.42
+        lift = .081*(1.-(1.-t)**6)+rise*t**1.67+sag*sin(pi*t)**2
+        knuckle = join*(.069*(1.-(1.-t)**9)*(1.-t)**2)
+        knots.append(start+(out*t+aside*sideways+UP*lift+knuckle)*reach)
     heavy = width > .032
-    points, radii = smooth_path(knots, [width*k for k in (1., .83, .67, .42, .18, .023)],
+    points, radii = smooth_path(knots, [width*k for k in (1., .92, .69, .44, .236, .11, .022)],
                                 3 if near or heavy else 2)
     if heavy or (near and width > .008):
         line, sizes = _collar(points, radii, parent, parent_radius)
     else:
         line, sizes = points, radii
     wood.tube(line, sizes, 14 if near else 8, grain=.93, offset=(rng.random(), rng.random()))
-    if near and width > .014:
-        j = rng.randrange(1, 5)
-        n = j + rng.randint(4, 9)
-        _rime(snow, points[j:n], radii[j:n], rng)
+    if heavy or (near and width > .014):
+        j = detail.randrange(2, 6)
+        n = j + detail.randint(5, 10)
+        _rime(snow, points[j:n], radii[j:n], detail)
+        if n+4 < len(points) and detail.random() < .72:
+            _rime(snow, points[n+1:n+6], radii[n+1:n+6], detail)
+    if heavy and near:
+        j = detail.randrange(5, 10)
+        step = aside*detail.choice((-1, 1)) + out*.34 + UP*detail.uniform(.19, .83)
+        _stub(wood, tips, snow, points[j], points[j+1]-points[j-1], radii[j],
+              step, radii[j]*detail.uniform(2.6, 4.9), detail)
+        # Older upright water shoots gather around a single pruning site.
+        for k in (j-1, j+1):
+            step = UP*detail.uniform(.15, .41) + aside*detail.uniform(-.16, .24) + out*.053
+            _laterals(tips, snow, points[k], step*reach, radii[k]*.32, detail, True)
     count = rng.randint(6, 9) if near else rng.randint(4, 6)
+    if width < .004:
+        count = 3
     side = rng.choice((-1, 1))
-    for i, j in enumerate(sorted(rng.sample(range(2, len(points)), count))):
+    for i, j in enumerate(sorted(rng.sample(range(2, len(points)-1), count))):
         side *= -1
         axis = _radial(heading + side*rng.uniform(.37, 1.53))
         extent = reach*rng.uniform(.24, .69)*(1.19-.53*j/len(points))
@@ -405,10 +469,16 @@ def _tree(wood, tips, snow, base, height, radius, rng, near, habit="open"):
               rng.uniform(.39, .475), rng.uniform(.53, .62), .738, .877, 1.):
         rise = along*(reach*f**1.25 + crook*sin(2.42*pi*f))
         rise += across*(bend*sin(1.37*pi*f)+.011*sin(4*pi*f))
+        rise += along*(.0072*sin(heading+6*pi*f)*min(1., 9*f))
         if habit == "clear":
-            rise.y *= .21
+            rise.y *= .39
         nodes.append(base + (UP*f + rise)*height)
-    radii = [radius*s for s in (1.95, 1.45, 1.15, .965, .841, .71, .55, .4, .26, .119, .017)]
+    # Carry less wood above a divided leader. A second shoulder at the
+    # first scaffold interrupts the straight cone above the root flare.
+    taper = .81 if habit in ("orchard", "split") else 1.
+    radii = [radius*s for s in (1.95, 1.45, 1.12, .94, .812)]
+    radii.extend(radius*taper*s for s in (.627, .491, .351, .213, .089, .014))
+    radii[6 if habit == "clear" else 4] *= 1.074
     wood.tube(*smooth_path(nodes, radii, 5 if near else 3), 24 if near else 12, grain=1.83,
               offset=(rng.random(), rng.random()))
     # Unequal leaders on the broad old trees. Keep the low spreading arm
@@ -422,11 +492,12 @@ def _tree(wood, tips, snow, base, height, radius, rng, near, habit="open"):
                   fork+side*(off*.68)+UP*height*(lift*.31),
                   fork+side*off+UP*height*(lift*.72)+across*off*.09,
                   fork+side*off*.91+UP*height*lift+across*off*.27]
-        widths = [radius*x for x in (.574, .461, .319, .182, .032)]
+        widths = [radius*x for x in (.57, .418, .271, .116, .025)]
         line, sizes = smooth_path(second, widths, 4 if near else 3)
         if near or widths[0] > .032:
             line, sizes = _collar(line, sizes, nodes[5]-nodes[3], radii[4])
         wood.tube(line, sizes, 16 if near else 10, grain=1.38, offset=(rng.random(), rng.random()))
+        _rime(snow, line[4:11], sizes[4:11], Random(f"Cleft {heading}"))
         for j in (1, 2, 3):
             _fork(wood, tips, snow, second[j], heading+2.17*j, height*rng.uniform(.18, .32),
                   widths[j]*.64, rng, near, second[j+1]-second[j-1], widths[j])
@@ -445,16 +516,14 @@ def _tree(wood, tips, snow, base, height, radius, rng, near, habit="open"):
     if habit in ("orchard", "clear"):
         # A low wound and sparse regrowth below the main crown. Keep the
         # new shoots on the outer side of each tree, away from the lid.
-        joint = nodes[4]
-        out = _radial(-.74 if habit == "clear" else 1.04)
-        tangent = nodes[5]-nodes[3]
-        scar = joint+out*radius*1.41+UP*.058
-        wound = [joint, joint.lerp(scar, .81), scar]
-        widths = [radius*.36, radius*.27, radius*.214]
-        wood.tube(*_collar(wound, widths, tangent, radii[4]), 13, grain=.86)
-        for _ in range(2 if habit == "clear" else 4):
-            step = out*.32 + UP*rng.uniform(.21, .87)+UP.cross(out)*rng.uniform(-.34, .18)
-            _laterals(tips, snow, wound[1], step, rng.uniform(.006, .013), rng, True)
+        j = 4 if habit == "clear" else 3
+        out = _radial(-2.01 if habit == "clear" else 1.27)
+        _stub(wood, tips, snow, nodes[j], nodes[j+1]-nodes[j-1], radii[j],
+              out+UP*.34, radius*(2.08 if habit == "clear" else 2.69), rng)
+        for k in (j, j+1):
+            step = out*rng.uniform(.21, .53)+UP*rng.uniform(.37, .98)
+            step += UP.cross(out)*rng.uniform(-.24, .21)
+            _laterals(tips, snow, nodes[k], step, rng.uniform(.008, .015), rng, True)
     elif not near and radius > .074:
         # Side buds on the older bank trees interrupt the long bare section
         # where the main scaffold is above the upper edge of the frame.
@@ -579,6 +648,9 @@ def _grove(g, group):
              (4.14, 5.32, 4.91, .139), (6.52, 8.29, 7.52, .134),
              (7.48, -5.84, 6.18, .147)]
     wood, tips, snow, straw = Batch(uv=True), Batch(), Batch(), Batch()
+    limb, radii = g.willow_arm
+    for a, b in ((8, 15), (17, 24)):
+        _rime(snow, limb[a:b], radii[a:b], Random(584+a))
     for j, angle, reach, width in ((1, 2.49, .49, .024), (2, 1.53, .85, .018),
                                    (3, 3.37, .82, .014), (4, 2.15, .41, .008)):
         _fork(wood, tips, snow, g.willow[j], angle, reach, width, Random(772+j), True,
@@ -596,33 +668,53 @@ def _grove(g, group):
     _thickets(g, group)
 
 
-def _spray(wood, blades, base, vector, rng):
-    """A drooping branchlet. At woodland distance a fold groups fine needles."""
+def _spray(wood, blades, snow, base, vector, radius, variant, rng):
+    """Groups of needles on an arched twig, turned to expose their pale backs."""
     lateral = UP.cross(vector).normalized()
-    bend = UP*vector.length*rng.uniform(-.37, -.11)
-    line = [base+vector*t+bend*(4*t*(1.-t)) for t in (0., .25, .5, .75, 1.)]
-    wood.tube(line, [.006, .0042, .0031, .0019, .00073], 5)
-    for i in range(8):
-        t = (i+rng.uniform(.09, .77))/8.
-        index = int(t*4)
-        joint = line[index].lerp(line[index+1], t*4-index)
+    droop = (.18, .056, .32)[variant]*rng.uniform(.61, 1.27)
+    bend = -UP*vector.length*droop
+    line = [base+vector*t+bend*(4*t*(1.-t)) for t in (0., .33, .67, 1.)]
+    r = min(.0065, .76*radius)
+    wood.tube(line, [r, r*.73, r*.37, r*.12], 4)
+    rows = (7, 6, 8)[variant]
+    roll = rng.uniform(-.49, .49)
+    load = rng.random() < (.48, .29, .21)[variant] and vector.length > .18
+    for i in range(rows):
+        t = (i+rng.uniform(.07, .93))/rows
+        index = int(t*3)
+        joint = line[index].lerp(line[index+1], t*3-index)
+        stem = (line[index+1]-line[index]).normalized()
         for side in (-1, 1):
-            lean = lateral*side*rng.uniform(.46, 1.1) + UP*rng.uniform(-.34, .52)
-            reach = (1.-.46*t)*min(rng.uniform(.136, .276), .055+.47*vector.length)
-            axis = (vector.normalized()+lean)*reach
-            edge = UP.cross(axis).normalized()*min(rng.uniform(.018, .041), .26*reach)
-            knee = joint + axis*.51 - UP*min(.016, .21*reach)
+            reach = min(.087+.66*vector.length, rng.uniform(.199, .388))*(1.-.47*t)
+            reach *= (1.14, .89, 1.09)[variant]
+            rake = (.04, .49, -.36)[variant]+rng.uniform(-.29, .34)
+            lead = (stem+lateral*side*rng.uniform(.54, 1.21)+UP*rake).normalized()
+            axis = lead*reach
+            width = min(rng.uniform(.039, .074), (.34, .29, .23)[variant]*reach)
+            turn = roll+side*rng.uniform(-.18, .42)
+            across = UP.cross(lead).normalized()
+            edge = (across*cos(turn)+lead.cross(across)*sin(turn))*width
+            ridge = lead.cross(edge)
+            knee = joint+axis*.51-ridge*.37
+            crest = knee+ridge*.8
+            # A cleft between two unequal ends breaks the outline against
+            # the sky. All six triangles wind towards the top of the fold.
             j = len(blades.verts)
-            blades.verts.extend((joint, knee-edge, knee+UP*(edge.length*.67), knee+edge,
-                                 joint+axis-edge*.17, joint+axis+edge*.23+UP*(edge.length*.52)))
+            blades.verts.extend((joint, knee-edge, crest, knee+edge,
+                                 joint+axis-edge*.33, joint+axis*.79+ridge*.17,
+                                 joint+axis*.92+edge*.43))
             blades.faces.extend(((j, j+1, j+2), (j, j+2, j+3),
-                                 (j+1, j+4, j+2), (j+2, j+4, j+5, j+3)))
+                                 (j+1, j+4, j+2), (j+2, j+4, j+5),
+                                 (j+2, j+5, j+6), (j+2, j+6, j+3)))
+            if load and i in (2, 3) and side == 1 and ridge.z > width*.74:
+                snow.oval(crest, (width*.74, width*.38, reach*.23), lead,
+                          6, 2, rough=.23)
 
 
 def _whorls(variant, rng):
     """Successive years leave unequal fans, partly stripped on the windy side."""
-    tiers = (9, 10, 12)[variant]
-    skirt = (.075, .14, .23)[variant]
+    tiers = (9, 11, 11)[variant]
+    skirt = (.066, .118, .279)[variant]
     phase = rng.random()*tau
     wind = rng.random()*tau
     for level in range(tiers):
@@ -632,7 +724,7 @@ def _whorls(variant, rng):
         for i in range(count):
             angle = phase+tau*(i+rng.uniform(-.24, .24))/count
             t = skirt+(1.-skirt)*(rise+rng.uniform(-.11, .16))/tiers
-            shelter = .88+.21*cos(angle-wind)+.12*sin(2*angle+level)
+            shelter = .93+(.17, .24, .38)[variant]*cos(angle-wind)+.13*sin(2*angle+level)
             if level < 3 and shelter < .7 and i % 2:
                 continue
             yield t, angle, shelter
@@ -650,27 +742,36 @@ def _fir(wood, green, snow, variant, rng):
         spine.append(((UP+tilt)*t+bend*sin(pi*t))*height)
         widths.append(radius*(.042+(1.-t)**.82+.42*(1.-t)**23))
     wood.tube([-UP*.38, *spine], [radius*1.72, *widths], 14, grain=1.32)
-    spread = (.363, .283, .213)[variant]
+    if variant == 2:
+        # A few broken lower limbs remain below the living skirt.
+        for j in (2, 4, 5):
+            step = _radial(2.4*j)*rng.uniform(.16, .43)
+            wood.tube([spine[j], spine[j]+step*.47-UP*.051, spine[j]+step-UP*.02],
+                      [.026, .016, .0084], 7, grain=.68)
+    spread = (.407, .241, .264)[variant]
+    taper = (.51, .84, .68)[variant]
     for t, phase, shelter in _whorls(variant, rng):
         out = _radial(phase)
         side = UP.cross(out)
         j = min(23, int(24*t))
         root = spine[j].lerp(spine[j+1], 24*t-j)
-        extent = (.106+spread*height*(1.-t)**.72)*shelter*rng.uniform(.79, 1.24)
-        pitch = (.11, .26, -.04)[variant]+.33*t-rng.uniform(.11, .29)
+        profile = (1.-t)**taper
+        extent = (.106+spread*height*profile)*shelter*rng.uniform(.79, 1.24)
+        pitch = (.054, .39, -.13)[variant]+.36*t-rng.uniform(.09, .24)
         tip = root + (out+UP*pitch)*extent
         bow = root.lerp(tip, .54)+(side*rng.uniform(-.18, .15)-UP*rng.uniform(.06, .18))*extent
         path, radii = smooth_path([root, bow, tip], [.036*(1-t)+.003, .017*(1-t)+.002,
                                                     .0016], 3)
         wood.tube(path, radii, 7, grain=.42)
-        for j in range(2, 7):
+        for j in range(1, 7):
             axis = (path[j]-path[j-1]).normalized()
-            delta = side*(-1 if j % 2 else 1)+axis*rng.uniform(.34, 1.21)
-            delta -= UP*rng.uniform(-.06, .44)
-            vector = delta*extent*(1.14-.125*j)*rng.uniform(.36, .64)
-            _spray(wood, green, path[j], vector, rng)
-        if rng.random() < .46 and extent > .42:
-            _rime(snow, path[1:6], radii[1:6], rng, breadth=rng.uniform(.028, .077))
+            delta = side*(-1 if j % 2 else 1)*(.4 if j == 6 else 1.)
+            delta += axis*rng.uniform(.47, 1.21)
+            delta += UP*((-.13, .15, -.57)[variant]+rng.uniform(-.18, .21))
+            vector = delta*extent*(1.15-.12*j)*rng.uniform(.37, .68)
+            _spray(wood, green, snow, path[j], vector, radii[j], variant, rng)
+        if rng.random() < (.69, .48, .37)[variant] and extent > .42:
+            _rime(snow, path[1:6], radii[1:6], rng, breadth=rng.uniform(.031, .067))
     return radius
 
 

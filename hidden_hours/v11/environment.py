@@ -172,32 +172,32 @@ def _willow(lib, *, woodland=False):
         along = s.node("VectorMath", -1110, 1180)
         along.operation = 'MULTIPLY'
         s.put(along.inputs[0], uv)
-        along.inputs[1].default_value = (1., .23, 1.)
-        ridges = s.noise(along.outputs[0], 19., 3., -840, 1350)
+        along.inputs[1].default_value = (1., .18, 1.)
+        ridges = s.noise(along.outputs[0], 17., 3., -890, 1350)
         plate = s.node("MapRange", -596, 1350, "Dry ridges above damp grooves")
         plate.interpolation_type = 'SMOOTHSTEP'
         s.put(plate.inputs["Value"], ridges)
-        plate.inputs["From Min"].default_value = .398
-        plate.inputs["From Max"].default_value = .558
+        plate.inputs["From Min"].default_value = .428
+        plate.inputs["From Max"].default_value = .549
         exposed = plate.outputs["Result"]
-        dark = s.mix(exposed, (.31, .26, .21, 1.), (1., .98, .93, 1.), -351, 1370)
-        colour = s.mix(.81, colour, dark, -227, 602, 'MULTIPLY')
+        dark = s.mix(exposed, (.29, .22, .18, 1.), (1.21, 1.16, 1.09, 1.), -351, 1370)
+        colour = s.mix(.83, colour, dark, -227, 602, 'MULTIPLY')
         # The same centimetre-scale plates vary colour, moisture and shadow
         # at a distance where the fine pores on the scan are barely resolved.
-        relief = s.bump(exposed, .0031, .41, 237, -151, relief)
+        relief = s.bump(exposed, .0043, .46, 237, -151, relief)
         dryness = s.mix(exposed, (.48, .48, .48, 1.), (.89, .89, .89, 1.), -401, 243)
-        finish = s.mix(.29, finish, dryness, 4, 272)
+        finish = s.mix(.43, finish, dryness, 4, 272)
         xyz = coord.outputs["Object"]
-        bloom = s.noise(xyz, 3.65, 5., -1080, 875)
+        bloom = s.noise(xyz, 5.2, 5., -1080, 875)
         patch = s.node("MapRange", -566, 942, "Lichens on older wood")
         patch.interpolation_type = 'SMOOTHSTEP'
         s.put(patch.inputs["Value"], bloom)
-        for label, value in (("From Min", .452), ("From Max", .628),
-                             ("To Min", .022), ("To Max", .73)):
+        for label, value in (("From Min", .488), ("From Max", .607),
+                             ("To Min", .012), ("To Max", .82)):
             patch.inputs[label].default_value = value
         age = s.node("ObjectInfo", -565, 1650).outputs["Random"]
         ash = s.mix(age, (.183, .175, .136, 1.), (.343, .361, .32, 1.), -351, 1660)
-        scurf = s.mix(exposed, (.041, .032, .021, 1.), ash, -47, 1054)
+        scurf = s.mix(exposed, (.017, .014, .012, 1.), ash, -47, 1054)
         colour = s.mix(patch.outputs["Result"], colour, scurf, 232, 751, 'SCREEN')
     s.put(s.inputs["Base Color"], colour)
     s.put(s.inputs["Roughness"], finish)
