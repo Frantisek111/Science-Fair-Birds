@@ -19,7 +19,7 @@ Get-Content (Join-Path $run 'poses.jsonl') | ForEach-Object {
 }
 ```
 
-For the next approved run choose a fresh name, e.g. `--only landing --frames 681 682 684 689 701 710 --out Tests/ClearanceLandA`. Omit `--frames` to take every picture in **one** group. The driver keys the short interval with one picture of handles on either side. It measures only the selected pictures in order. A smaller subset reduces keying and sampling time. Each process still needs the full geometry and veneer maps.
+For the next approved run choose a fresh name, e.g. `--only landing --frames 681 682 684 689 701 710 --out Tests/ClearanceLandA`. Omit `--frames` to take the defaults of **one** group. By default the driver keys the short interval with one picture of handles on either side. It measures only the selected pictures in order. Each process still needs the full geometry and veneer maps.
 
 | Group | Absolute pictures | Surfaces and view |
 |---|---|---|
@@ -27,7 +27,7 @@ For the next approved run choose a fresh name, e.g. `--only landing --frames 681
 | launch | 489, 501 | Eyes, bill, both wings and tail against the flight gate |
 | flight | 574, 608 | Same gate plus wing and tail clearance from the rail and cabinet |
 | landing | 681, 682, 683, 684, 689, 701, 710 | Grip, ice, wings and tail at every pose. The 100 mm macro checks digits through 689. The 108 mm flight view checks eyes, bill, wings and tail at 701 and 710 |
-| pickup | Default 833–836. Select any whole pictures from 830–836. | Both jaws and the original kernel in an inspection view aimed at (50, 0, 5.2) mm from (13, −156, 64) mm at 100 mm. Optional half pictures below. |
+| pickup | Default 833–836. Select whole pictures from 822–836. | Both jaws, wire crest and original kernel in a 100 mm inspection view from (13, −156, 64) mm toward (50, 0, 5.2) mm. Optional [native quarters and full feeding keys](#approach-and-lift-on-the-full-action). |
 | capture | 1068 | Eyes and bill only with the physical 13 mm feeder view |
 
 ## Folded wing and moving tail
@@ -76,7 +76,7 @@ Each study builds the [product](PRODUCT.md), [bird](BIRD.md), [plumage](PLUMAGE.
 * **Grip.** The ten entries are pad with shank, hallux I, II, III and IV on each foot. `cylinder_mm` is the minimum signed radial clearance of the complete triangulated surface from the 6 mm Y cylinder. Negative values penetrate it. The [contact sweep](BIRD-CHECK.md) supplies the same calculation and a 0.005 mm tolerance. An exceeded lip envelope produces a null value and a review item. Check for near contact at 682, near zero and far +0.925 mm at 683 and two seated pads from 684. These are targets for the new build.
 * **Ice and rail.** Compare `fixed` (crust and adherent grains), `moving` (thirteen fragments and two slips) and `rail` (the actual bevelled dowel). Each toe includes its nail. A separate `talon` interval covers the last scute edge through 44 horn rings and the cap. A positive ice lower bound gives evidence of separation. A zero lower bound calls for close inspection. A planted pad can graze the dowel.
 * **Wings and tail.** `clearance` splits both sides and the fan against rail and cabinet. The cabinet includes the roof, deck, fasteners, seeds and post. The rail frost is measured against the grip separately. `box_mm` gives the smallest conservative gap between world boxes over all object pairs in that group. Only pairs within 0.001 mm need detailed triangle checks. `tested` records those pairs even if no triangles meet. An overlapping box alone says nothing about a crossing.
-* **Pickup.** Inspect the two jaw intervals and pairs. A small touch can be correct. Look for an air gap, a deep crossing or the kernel passing through one side. Attachment influence should rise from zero to one at 834. The lowest evaluated kernel vertex should stay at the wire plane through 835 and lift at 836.
+* **Pickup.** Inspect both jaw intervals, finite intersections and heights over the wires. During the hold the intended kernel gaps are positive and very small. Attachment influence should rise from zero at 833 to one at 834. The lowest evaluated kernel vertex should stay at the wire plane through 835 and rise by 836.
 * **Camera.** `gate` projects evaluated vertices with the [native camera matrix](https://docs.blender.org/api/current/bpy.types.Object.html#bpy.types.Object.calc_matrix_camera). Read `margins_px` in left, top, right, bottom order at 3840 × 1608. Each signed margin names its limiting mesh in `edge_objects`. Negative values fall outside the gate. Check `clipped_depth` before using the margins. The macro excludes the upper shanks and wing tips. Projection alone cannot tell whether an eyelid, the far cheek or a feeder part hides the subject. In the [W02 feeder view](review/garden-w02-view.jpg) the head fits well inside the image but only a bright crescent of the far eye reads against the trees.
 
 ## Distance limits
@@ -89,12 +89,58 @@ Repeat **landing 683** with the command at the top in a fresh folder such as `Te
 
 ## Pickup surface distance
 
-Use the [guarded Windows setup](#measuring-v11-feathers-toes-and-bill-on-windows) above after the rail check. Keep the 1024 MiB RAM and free commit floors and 8100 MiB GPU ceiling. Use a new folder for each run. **The default `--only pickup` still selects 833–836.** The following command includes those pictures, the approach and the six intervening half pictures in one project.
+Use the [guarded Windows setup](#measuring-v11-feathers-toes-and-bill-on-windows) above. Keep the 1024 MiB RAM and free commit floors and 8100 MiB GPU ceiling. Use a new folder for each approved run. **The default `--only pickup` still selects 833–836.** Choose either `--half-frames` or `--quarter-frames` for subframes. Each requires at least two consecutive whole pickup pictures. Supply every integer in the interval. The study keeps the original integer keys and evaluates the reopened scene at each selected time, including both endpoints. These options and `--full-keys` apply only to pickup.
+
+### Approach and lift on the full action
+
+For comparison with [native feeding](BIRD-CHECK.md), `--full-keys` builds pictures **792–878 inclusive**, starting the scene at bite 834. The [Windows W02 comparison](CLEARANCE-W02.md#transfer) found different automatic curve handles near the end of a short action. At 835.5 the kernel rose 0.046793 mm with 829–837 keys and 0.085282 mm with all feeding keys. Both gave 0.336679 mm at 836. Keep the key range fixed when comparing subframes or rechecking a smaller interval.
+
+Start with 41 samples from 826 through 836. The full action adds keying work even for a short measurement. Record elapsed time, memory and the last completed time on any interruption. Keep the trace and project private.
 
 ```powershell
-& $blender @options --only pickup --frames 830 831 832 833 834 835 836 --half-frames --out Tests/ClearanceFeedB
+& $blender @options --only pickup --frames 826 827 828 829 830 831 832 833 834 835 836 --quarter-frames --full-keys --out Tests/ClearanceFeedQ
+if ($LASTEXITCODE) {throw 'Inspect the quarter-picture log and summary'}
+$run = Join-Path $homeFilm 'Film\V11\Tests\ClearanceFeedQ'
+$r = Get-Content (Join-Path $run 'summary.json') -Raw | ConvertFrom-Json
+$rows = @(Get-Content (Join-Path $run 'poses.jsonl') | ForEach-Object { $_ | ConvertFrom-Json })
+if (!$r.complete -or !$r.pickup_keys.full -or $r.pickup_keys.first -ne 792 -or $r.pickup_keys.last -ne 878) {throw 'Check feeding keys'}
+if ($rows.Count -ne 41 -or $r.selected.Count -ne 41 -or $r.measured.Count -ne 41) {throw 'Incomplete trace'}
+for ($i = 0; $i -lt 41; $i++) {
+    $t = 826.0 + $i / 4
+    $pose = $rows[$i]
+    $p = $pose.pickup
+    if ($t -ne $r.selected[$i] -or $t -ne $r.measured[$i] -or $t -ne $pose.frame -or $t -ne $p.evaluated) {throw 'Check time'}
+    foreach ($jaw in 'Culmen', 'Mandible | Gape') {
+        $j = $p.jaws.$jaw
+        $w = $j.wire_plane
+        $s = $j.surface
+        if (!$w -or !$s -or !$j.kernel_state -or $s.lower_mm -gt $s.upper_mm -or ($s.upper_mm - $s.lower_mm) -gt .001) {throw 'Check measurements'}
+        $height = $w.jaw_world_mm[2] - $p.crest_mm
+        if ($w.plane_world_mm[2] -ne $p.crest_mm -or [math]::Abs($height - $w.height_mm) -gt 1e-8) {throw 'Check wire plane'}
+        if ([math]::Abs([math]::Max(0.0, $height - .0001) - $w.lower_mm) -gt 1e-8) {throw 'Check wire bound'}
+        [pscustomobject]@{Frame=$t; Jaw=$jaw; State=$j.kernel_state; Low=$s.lower_mm; High=$s.upper_mm;
+            Height=$w.height_mm; WireBound=$w.lower_mm; Lift=$p.deck_mm; Transfer=$p.influence}
+        $j.hits | ConvertTo-Json -Depth 8
+    }
+}
+$r.review
+```
+
+For a focused follow-up retain `--quarter-frames --full-keys` and use a new folder. Select `--frames 830 831 832 833` for 13 samples across the approach or `--frames 835 836` for five across lift. To check onset, select `--frames 822 823 824 825 826` for 17 samples including one common endpoint. Selecting all integers from 822 through 836 gives 57 unique samples. Compare shared times on the same revision, including the actual `pickup.evaluated` time, the two intervals, `hits`, transfer and lift. A change in the selected samples alone should leave those poses unchanged with full keys.
+
+### Wire height and kernel contact
+
+* **Crest.** `pickup.crest_mm` is the maximum world Z over the reopened, evaluated wire floor at this sample. Compare with the nominal 4 mm. The existing `deck_mm` remains the kernel's signed height above the nominal plane. Each jaw's `wire_plane.height_mm` subtracts the evaluated crest from the lowest vertex Z. Linear height reaches its minimum on a triangle at a vertex. Thus `wire_plane.lower_mm` bounds separation from every wire by the positive part of that height less 0.0001 mm allowance. Zero calls for inspection. Even a negative height can put the tip between individual wires or beyond the grate.
+* **Location.** `wire_plane.vertex` identifies the lowest evaluated jaw vertex. Compare `jaw_world_mm`, its mesh coordinates `jaw_local_mm` and the common upper-jaw coordinates `jaw_bill_mm`. The point directly below or above it on the infinite plane appears as `plane_world_mm` and `plane_bill_mm`. This projection need not touch a wire. The probe performs no jaw–wire triangle intersection test.
+* **Contact.** Inspect each jaw's `kernel_state` alongside the original coarse warnings. `finite_crossing` requires a clipped transverse segment. `unresolved` covers other hits and intervals reaching zero. A separated interval before 833 gives `approach_clear`. From 833 through 836 `hold_target` requires the entire refined interval inside 0.002–0.008 mm and no hits. Other positive gaps give `hold_review`. A coarse zero lower bound can still accompany a confirmed positive refined gap.
+* **Comparison.** The [short-key Windows study](CLEARANCE-W02.md#jaw-evidence) found 231, 238, 228, 232, 246 and 220 finite lower-jaw pairs at 830 through 832.5 in half steps. The longest at 832.5 spanned 0.068850 mm on triangles [28840, 343]. Check both jaws at every quarter, including 832.75. Compare the [834 and 836 close-ups](PRODUCT-W06.md#transfer) at the left shoulder of the grain and the opposite dark tip. Neither photograph resolves the minute gaps or the earlier approach.
+
+### Short-key control
+
+```powershell
+& $blender @options --only pickup --frames 830 831 832 833 834 835 836 --half-frames --out Tests/ClearanceFeedShort
 if ($LASTEXITCODE) {throw 'Inspect the pickup log and summary'}
-$run = Join-Path $homeFilm 'Film\V11\Tests\ClearanceFeedB'
+$run = Join-Path $homeFilm 'Film\V11\Tests\ClearanceFeedShort'
 $r = Get-Content (Join-Path $run 'summary.json') -Raw | ConvertFrom-Json
 $rows = @(Get-Content (Join-Path $run 'poses.jsonl') | ForEach-Object { $_ | ConvertFrom-Json })
 if (!$r.complete -or $rows.Count -ne 13 -or $r.measured.Count -ne 13) {throw 'Incomplete pickup'}
@@ -121,7 +167,7 @@ At [W01](CLEARANCE-W01.md#pickup-requires-review) the upper jaw returned 105 pai
 
 * Each jaw retains its original interval and hit groups. A finite hit also gives `longest.bill_mm`. Under `surface`, `triangles` identifies the nearest jaw and kernel loop triangles. The two points appear as `jaw_world_mm`, `kernel_world_mm`, `jaw_bill_mm` and `kernel_bill_mm`. Bill coordinates use the current culmen's origin at BILL and axes even for the open lower jaw. `jaw_normal_bill` follows the triangle winding. `toward_kernel_bill` is a unit vector between the points for a positive lower bound. It stays null at unresolved contact.
 * The distance search uses the coarse witness only to start with a real pair. A larger gap on any box axis excludes a triangle pair. For every remaining pair the search tests projected corners, edges piercing faces and all nine finite edge pairs. Each point stays on its triangle. Their separation gives an upper bound. Projecting both triangles onto that direction gives an independent lower bound. Keep the least lower and upper bounds over the search, with 0.0001 mm allowance on each side. A width above 0.001 mm fails the measurement.
-* A jaw has 28,892 triangles and the pickup has 448, giving 12,943,616 potential pairs per jaw. Compare `surface.tested` after box exclusion with `surface.pairs`. Box comparisons use at most 64 × 512 entries per tile. Feature batches contain at most 1,024 pairs. The two raw triangle arrays and their boxes use about 3.4 MiB per jaw check before scratch space. W01 took 59.94 s wall time and reached 6,977 MiB minimum free commit on the older four-picture pickup. The extended check evaluates 26 jaw distances instead of eight coarse readings. Record the new elapsed time and memory separately.
+* A jaw has 28,892 triangles and the pickup has 448, giving 12,943,616 potential pairs per jaw. Compare `surface.tested` after box exclusion with `surface.pairs`. Box comparisons use at most 64 × 512 entries per tile. Feature batches contain at most 1,024 pairs. The two raw triangle arrays and their boxes use about 3.4 MiB per jaw check before scratch space. [W02](CLEARANCE-W02.md#windows-receipt) took 73.02 s wall time and reached 7,810 MiB minimum free commit for 26 jaw distances. Record time and memory separately for the 82 distances at 826–836 with full keys.
 
 ## Following the five moving cameras
 

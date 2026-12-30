@@ -36,6 +36,7 @@ WING_TAIL = {"portrait": (411,), "launch": (480,), "landing": (701, 710, 719),
              "capture": (CAPTURE,)}
 
 _TRANSVERSE = .0001  # mm, on each side of both planes and along their common line
+_GAP_ALLOWANCE = .0001  # mm on each bound of a pickup measurement
 _BATCH = 1024
 
 
@@ -45,24 +46,33 @@ def _arguments():
     parser.add_argument("--frames", type=int, nargs="+")
     parser.add_argument("--wing-tail", action="store_true",
                         help="Measure the long wing feathers against the moving tail")
-    parser.add_argument("--half-frames", action="store_true",
-                        help="Also sample between consecutive pickup pictures")
+    parser.add_argument("--full-keys", action="store_true",
+                        help="Key the entire feeding action (792–878) for pickup")
+    sampling = parser.add_mutually_exclusive_group()
+    sampling.add_argument("--half-frames", dest="steps", action="store_const", const=2,
+                          help="Sample native halves between consecutive pickup pictures")
+    sampling.add_argument("--quarter-frames", dest="steps", action="store_const", const=4,
+                          help="Sample native quarters between consecutive pickup pictures")
     args = _options(parser)
     schedule = WING_TAIL if args.wing_tail else GROUPS
     if args.only not in schedule:
         parser.error("Use portrait, launch, landing or capture with --wing-tail")
+    if args.full_keys and args.only != "pickup":
+        parser.error("Use --full-keys with pickup only")
     frames = sorted(set(args.frames or schedule[args.only]))
-    allowed = range(830, 837) if args.only == "pickup" else schedule[args.only]
+    allowed = range(822, 837) if args.only == "pickup" else schedule[args.only]
     if not set(frames).issubset(allowed):
         parser.error("Select pictures from the chosen group only")
-    if args.half_frames:
+    if args.steps:
         if (args.only != "pickup" or len(frames) < 2
                 or frames != list(range(frames[0], frames[-1]+1))):
-            parser.error("Use --half-frames with consecutive pickup pictures")
-        # Both endpoints remain integers. The build still keys the original
-        # whole pictures and one handle on each side, even for this survey.
-        frames = [n/2 if n % 2 else n//2 for n in range(2*frames[0], 2*frames[-1]+1)]
-    return (*_paths(parser, args), args.only, frames, args.wing_tail)
+            parser.error("Half and quarter steps need consecutive pickup pictures")
+        # Integer ticks include the final picture. Keep every whole frame an
+        # int for native keying, handles and the original JSON frame labels.
+        steps = args.steps
+        frames = [n/steps if n % steps else n//steps
+                  for n in range(steps*frames[0], steps*frames[-1]+1)]
+    return (*_paths(parser, args), args.only, frames, args.wing_tail, args.full_keys)
 
 
 def _options(parser):
@@ -148,7 +158,7 @@ def _roster(ctx):
                 bill=["Culmen", "Mandible | Gape"])
 
 
-def _study(library, timeline, group, frames, path, *, cut=None, shutter=0.):
+def _study(library, timeline, group, frames, path, *, cut=None, shutter=0., full_keys=False):
     if "FINISHED" not in bpy.ops.wm.read_factory_settings(use_empty=True):
         raise RuntimeError("Could not initialise an empty study")
     scene = bpy.context.scene
@@ -165,6 +175,10 @@ def _study(library, timeline, group, frames, path, *, cut=None, shutter=0.):
         scene.render.use_motion_blur = bool(shutter)
         scene.render.motion_blur_shutter = shutter
         first, last, picture = cut.first-1, cut.stop, cut.sample
+    elif full_keys:
+        # Match check_bird's feeding study, including its initial scene time.
+        # Native curves can change between keys near a truncated action end.
+        first, last, picture = 792, 878, 834
     else:
         first, last, picture = frames[0]-1, frames[-1]+1, frames[0]
     scene.frame_end, scene.frame_start = last, first
@@ -183,6 +197,8 @@ def _study(library, timeline, group, frames, path, *, cut=None, shutter=0.):
     ctx.plumage = feathers.build(ctx)
     ctx.frost = impact.build(ctx)
     roster = _roster(ctx)
+    if group == "pickup":
+        roster["deck"] = ctx.product.deck.name
     if cut:
         roster["bird"] = sorted(o.name for o in ctx.bird.collection.objects if o.type == 'MESH')
         # These are values, never live references into the outgoing scene.
@@ -447,6 +463,26 @@ def _features(p, q):
     return float((low-high).min()), float(distance[k]), k, left[k], right[k]
 
 
+def _bill_point(bill, point):
+    """Use the culmen's rigid basis for both tips, including during gape."""
+    return (bill[:3, :3].T @ (np.asarray(point)-1000*bill[:3, 3])).tolist()
+
+
+def _wire_plane(jaw, crest, bill):
+    """Bound wire distance below by the gap between horizontal support planes."""
+    vertex = int(jaw.points[:, 2].argmin())
+    point = jaw.points[vertex]
+    height = float(point[2]-crest)
+    foot = point.copy()
+    foot[2] = crest
+    # A vertex attains the lowest Z of a triangle. Its projection onto the
+    # infinite plane can fall in a hole or completely outside the wire floor.
+    return dict(vertex=vertex, height_mm=height, lower_mm=max(0., height-_GAP_ALLOWANCE),
+                jaw_world_mm=point.tolist(), jaw_bill_mm=_bill_point(bill, point),
+                jaw_local_mm=[1000*x for x in jaw.mesh.vertices[vertex].co],
+                plane_world_mm=foot.tolist(), plane_bill_mm=_bill_point(bill, foot))
+
+
 def _jaw_surface(jaw, seed, info, bill):
     """Bound the entire jaw against the evaluated kernel, in world millimetres."""
     p, q = jaw.points[jaw.faces], seed.points[seed.faces]
@@ -457,7 +493,7 @@ def _jaw_surface(jaw, seed, info, bill):
     i = int(np.flatnonzero((jaw.faces == info["vertex"]).any(axis=1))[0])
     j = info["triangle"]
     _, best, _, x, y = _features(p[i:i+1], q[j:j+1])
-    allowance = .0001
+    allowance = _GAP_ALLOWANCE
     radius = best+allowance
     near = np.flatnonzero(((ph >= seed.low-radius) & (pl <= seed.high+radius)).all(axis=1))
     lower, tested = best, 0
@@ -483,25 +519,20 @@ def _jaw_surface(jaw, seed, info, bill):
     if not tested or not np.isfinite(lo+hi) or not 0. <= hi-lo <= .001:
         raise ValueError(f"Unresolved {jaw.names[0]} surface gap {lo} to {hi} mm")
 
-    # Both jaws use the upper jaw's basis, including during gape.
-    origin, axes = 1000*bill[:3, 3], bill[:3, :3]
-
-    def local(point):
-        return (axes.T @ (np.asarray(point)-origin)).tolist()
-
     def direction(v):
-        v = axes.T @ v
+        v = bill[:3, :3].T @ v
         length = np.linalg.norm(v)
         return (v/length).tolist() if length else None
 
     for hit in info["hits"]:
         if hit["finite"]:
             witness = hit["longest"]
-            witness["bill_mm"] = local(witness["world_mm"])
+            witness["bill_mm"] = _bill_point(bill, witness["world_mm"])
     normal = np.cross(p[i, 1]-p[i, 0], p[i, 2]-p[i, 0])
     return dict(lower_mm=lo, upper_mm=hi, triangles=(i, j), pairs=len(p)*len(q),
                 tested=tested, jaw_world_mm=x.tolist(), kernel_world_mm=y.tolist(),
-                jaw_bill_mm=local(x), kernel_bill_mm=local(y), jaw_normal_bill=direction(normal),
+                jaw_bill_mm=_bill_point(bill, x), kernel_bill_mm=_bill_point(bill, y),
+                jaw_normal_bill=direction(normal),
                 toward_kernel_bill=direction(y-x) if lo > 0. else None)
 
 
@@ -515,7 +546,7 @@ def _pickup(graph, roster, frame, flags):
             or transfer.target.name != "Tip grip | Kernel" or transfer.mix_mode != "REPLACE"
             or (transfer.owner_space, transfer.target_space) != ("WORLD", "WORLD")):
         raise ValueError("Check the original kernel transfer")
-    if abs(scene.frame_current_final-frame) > 1.e-6:
+    if scene.frame_current_final != frame:
         raise ValueError(f"Unexpected pickup time at {frame}")
     world = np.asarray(kernel.matrix_world, dtype=np.float64)
     rest = np.asarray(kernel.parent["pickup_rest_m"], dtype=np.float64)
@@ -526,14 +557,17 @@ def _pickup(graph, roster, frame, flags):
     axes = basis[:3, :3]
     if np.linalg.det(axes) <= 0. or not np.allclose(axes.T @ axes, np.eye(3), atol=1.e-6):
         raise ValueError("Check the culmen reference frame")
-    report = dict(name=name, evaluated=scene.frame_current_final,
+    crest = float(Surface(graph, roster["deck"]).high[2])
+    report = dict(name=name, evaluated=scene.frame_current_final, crest_mm=crest,
                   deck_mm=float(seed.low[2]-roster["deck_mm"]),
                   rest_error_mm=float(1000*np.linalg.norm(world[:3, 3]-rest)),
                   grip_error_mm=float(1000*np.linalg.norm(world[:3, 3]-target[:3, 3])),
                   rest_basis_error=float(np.max(np.abs(world[:3, :3]-np.eye(3)))),
                   grip_basis_error=float(np.max(np.abs(world[:3, :3]-target[:3, :3]))),
                   influence=transfer.influence, jaws={})
-    # At 833.5 the native curve can blend coincident rest and grip poses.
+    if abs(crest-roster["deck_mm"]) > _GAP_ALLOWANCE:
+        flags.append("Check evaluated wire crest against nominal deck")
+    # Between 833 and 834 the native curve can blend coincident rest and grip poses.
     if (not 0. <= report["influence"] <= 1.
             or (not 833 < frame < 834 and abs(report["influence"]-float(frame >= 834)) > .00001)
             or (frame <= 835 and (report["rest_error_mm"] > .003 or report["rest_basis_error"] > .00003))
@@ -546,12 +580,27 @@ def _pickup(graph, roster, frame, flags):
         part = Surface(graph, jaw)
         info = report["jaws"][jaw] = _proximity(part, seed)
         gap = info["surface"] = _jaw_surface(part, seed, info, basis)
+        plane = info["wire_plane"] = _wire_plane(part, crest, basis)
+        if not plane["lower_mm"]:
+            flags.append(f"Check {jaw} against individual wires at the crest plane")
+        # Preserve the coarse review labels. Classify seating separately using
+        # the refined interval and actual clipped segments on this same pose.
         if info["hits"] or not info["lower_mm"]:
             flags.append(f"{jaw} vs kernel")
         elif frame >= 834:
             flags.append(f"{jaw} separated from kernel by at least {info['lower_mm']:.5f} mm")
         if any(hit["finite"] for hit in info["hits"]):
+            info["kernel_state"] = "finite_crossing"
             flags.append(f"{jaw} crosses the kernel surface")
+        elif info["hits"] or not gap["lower_mm"]:
+            info["kernel_state"] = "unresolved"
+        elif frame < 833:
+            info["kernel_state"] = "approach_clear"
+        elif gap["lower_mm"] >= .002 and gap["upper_mm"] <= .008:
+            info["kernel_state"] = "hold_target"
+        else:
+            info["kernel_state"] = "hold_review"
+            flags.append(f"Check {jaw} against the 0.002–0.008 mm hold interval")
         if frame >= 833 and gap["lower_mm"] > .010:
             flags.append(f"{jaw} surface gap exceeds 0.010 mm")
     return report
@@ -911,7 +960,7 @@ def _source():
 
 
 def run():
-    library, mapping, dest, group, frames, wing_tail = _arguments()
+    library, mapping, dest, group, frames, wing_tail, full_keys = _arguments()
     start = perf_counter()
     trace, project = dest/"poses.jsonl", dest/"clearance.blend"
     report = dict(blender=bpy.app.version_string, group=group, selected=frames, measured=[],
@@ -926,7 +975,10 @@ def run():
         report["code_sha256"] = _source()
         timeline = native.edit.read(mapping)
         phase = "build and reopen"
-        roster, cameras, maps = _study(library, timeline, group, frames, project)
+        roster, cameras, maps = _study(library, timeline, group, frames, project, full_keys=full_keys)
+        if group == "pickup":
+            scene = bpy.context.scene
+            report["pickup_keys"] = dict(full=full_keys, first=scene.frame_start, last=scene.frame_end)
         report.update(project_sha256=native._digest(project), meshes=roster, cameras=cameras, maps=maps)
         with trace.open("x", encoding="utf-8") as output:
             for frame in frames:
