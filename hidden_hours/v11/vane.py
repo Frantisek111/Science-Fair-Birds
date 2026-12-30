@@ -101,19 +101,25 @@ def _tone(kind, i, t, u, noise):
     # P counts from wrist out. S includes the three stepped tertials.
     if kind == "P":
         top = INK.lerp(SLATE, .25*(1.-t)+.19)
-        trim = smooth(-.735, -.951, u)*smooth(.12, .43, t)
-        top = top.lerp(ASH, .89*trim + .058*edge)
+        trim = smooth(-.845, -.969, u)*smooth(.12, .43, t)
+        trim *= .31+.69*smooth(.991, .825+.046*sin(i*1.41), t)
+        top = top.lerp(ASH.lerp(SILVER, .25), .84*trim+.045*edge)
         underside = SLATE.lerp(SILVER, .28+.34*t)
     elif kind == "S":
-        top = INK.lerp(SLATE, .265+.12*t+.049*sin(1.48*i+.6))
-        trim = smooth(-.782, -.974, u)*smooth(.14, .41, t)
+        top = INK.lerp(SLATE, .232+.089*t+.075*sin(1.48*i+.6))
+        wear = .021*sin(2.05*i+4.3*t)+.014*noise
+        trim = smooth(-.842+wear, -.962+wear, u)*smooth(.14, .41, t)
+        # A long pale outer line breaks up before curling around each
+        # terminal. A full-width stripe at the bend reads as a staircase.
+        last = .845+.034*sin(1.84*i)
+        trim *= .22+.78*smooth(.996, last, t)
         if i >= 7:
             # The pale margin thins as it turns around the tip. A white
             # cap on the whole distal surface drew three regular wedges.
-            worn = smooth(.922, .998, u)*(.30+.09*noise)
-            top = top.lerp(CHALK, .79*max(trim, worn, .16*smooth(.986, .999, t)))
+            worn = smooth(.922, .998, u)*(.19+.067*noise)
+            top = top.lerp(CHALK, .90*max(trim, worn, .094*smooth(.986, .999, t)))
         else:
-            top = top.lerp(SILVER, .066*edge+.77*trim)
+            top = top.lerp(SILVER, .043*edge+.86*trim)
         underside = SLATE.lerp(SILVER, .39+.19*t)
     elif kind == "R":
         top = INK.lerp(SLATE, .62 if i < 4 else .27)
@@ -135,14 +141,15 @@ def _tone(kind, i, t, u, noise):
         top = INK.lerp(ASH, .19+.68*edge)
         underside = SLATE
     elif kind == "Scapular":
-        top = MOSS.lerp(SLATE, .12+.22*t*t+.075*noise)
+        top = MOSS.lerp(SLATE, .107+.26*t*t+.084*noise+.053*sin(2.75*i))
+        top *= .914+.095*abs(u)+.085*sin(2.41*i+4.11*t)
         underside = SLATE
     else:
         top = SLATE.lerp(ASH, .26-.17*t+.17*edge+.04*noise)
         if kind == "Greater":
             # The white bar belongs only to these greater-covert tips.
-            top = top.lerp(INK, .38-.27*leading)
-            top = top.lerp(ASH, .32*leading*smooth(.46, .74, t))
+            top = top.lerp(INK, .433-.35*leading+.057*sin(1.83*i))
+            top = top.lerp(ASH, .49*leading*smooth(.46, .74, t))
             top = top.lerp(CHALK, end*(.85+.058*noise+.046*sin(i*1.95)))
         elif kind == "Lesser":
             top = top.lerp(MOSS, .09+.24*(1.-t))
@@ -217,6 +224,9 @@ class Vane:
 
     def form(self):
         cols = (-1., -.965, -.86, -.6, -.24, -.04, 0., .04, .26, .6, .86, .965, 1.)
+        if self.detailed and self.kind in {"P", "S"}:
+            cols = (-1., -.973, -.921, -.848, -.72, -.56, -.24, -.04,
+                    0., .04, .26, .6, .86, .965, 1.)
         if not self.long and not self.detailed:
             cols = (-1., -.91, -.55, 0., .58, .92, 1.)
         stations = (47 if self.long else 29) if self.detailed else (34 if self.long else 15)

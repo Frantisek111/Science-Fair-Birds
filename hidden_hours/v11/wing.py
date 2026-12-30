@@ -249,7 +249,7 @@ def _surface(kind, i, u, direction, normal, side, spread, phase):
     return Quaternion(direction, side*roll)@basis
 
 
-def _seated(obj, blade, root, aim, u, inverse):
+def _seated(obj, blade, root, aim, u, inverse, guide):
     """Flex each web around a common flank, preserving the raised stem and barbs."""
     kind = blade.kind
     if obj.data.shape_keys is None:
@@ -297,6 +297,14 @@ def _seated(obj, blade, root, aim, u, inverse):
             relief *= .46
         bury = 2.83 if kind in {"Scapular", "Lesser", "Median", "Alula"} else 1.69
         y1 = _flank(x1, z1)+offset+relief-bury*(1.-smooth(0., .34, t))
+        if kind == "S":
+            # The near edge of a distal web turns under its neighbour at
+            # the end of the shaft. Keep the thin, straight rim visible
+            # further up, especially along the outer secondaries.
+            tuck = smooth(.839+.018*cos(blade.phase), .993, s)
+            y1 -= tuck*(.14+.67*smooth(.55, 1., u))
+        if kind in {"Scapular", "Lesser", "Median"} and z1 > 5.89:
+            y1, z1 = guide.roll(x1, y1, z1, relief)
         local = _mirror(V((x1, y1, z1))-root, blade.side)
         coords.extend(inverse@(local*.001))
     seat.data.foreach_set("co", coords)
@@ -310,7 +318,8 @@ class Wing:
         self.hinge = bird.shoulders[0 if side < 0 else 1]
         self.parts, self.shafts = [], []
         self.label = "Near" if side < 0 else "Far"
-        self.mantle = mantle.grow(bird, side, _flank, brush, detailed, self.label)
+        guide = mantle.Saddle(bird, _flank, side)
+        self.mantle = mantle.grow(bird, guide, brush, detailed, self.label)
         base = bird.body
         for j, name in enumerate(("Shoulder", "Elbow", "Wrist")):
             obj = bird.empty(self.label+" | "+name, base)
@@ -343,7 +352,7 @@ class Wing:
                 q0 = _rotation(_mirror(b-a, side), _mirror(normal, side))
                 local = q0.inverted()@_mirror(root-a, side)
                 surf = _surface(tract.kind, i, u, _mirror(rest, side), normal, side, 0., 0.)
-                seat = _seated(obj, blade, root, aim, u, surf.inverted())
+                seat = _seated(obj, blade, root, aim, u, surf.inverted(), guide)
                 self.shafts.append((obj, tract, i, u, local, rest, seat))
 
     def pose(self, frame, pose):
