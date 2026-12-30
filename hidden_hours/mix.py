@@ -13,6 +13,8 @@ FRAME = edit.SAMPLES
 SCORE = "Waterfalls.wav"
 EFFECTS = "Foley.wav"
 COMBINED = "Screening mix.wav"
+CONTACT = ("Near pad", "Far pad", "Rail")
+CEILING = 10**(-1.6/20)
 
 
 def decode(path, start=0, stop=None):
@@ -65,7 +67,7 @@ def knock(rng, stiffness):
     return base
 
 
-def prepare_effects(scenes):
+def prepare_effects(scenes, *, landing=None):
     first, end = scenes[0].start, scenes[-1].start+scenes[-1].n
     effects = np.zeros(((end-first)*FRAME, 2), dtype=np.float32)
     cues = []
@@ -78,7 +80,12 @@ def prepare_effects(scenes):
             return
         pan = max(-1, min(1, pan))
         stereo = np.array([sqrt(.5-.5*pan), sqrt(.5+.5*pan)], dtype=np.float32)
-        effects[a:b] += waveform[a-index:b-index, None] * (stereo*gain)
+        sound = waveform[a-index:b-index, None] * (stereo*gain)
+        effects[a:b] += sound
+        if landing is not None and label in CONTACT:
+            if label in landing or len(sound) != len(waveform):
+                raise ValueError("Expected one complete pair of feet on the bamboo")
+            landing[label] = (a, sound)
         cues.append(dict(cue=label, global_frame=round(frame, 3), local_sample=a, count=b-a))
 
     for ctx in scenes:
@@ -142,22 +149,26 @@ def prepare_effects(scenes):
     return effects, sorted(cues, key=lambda row: row["local_sample"])
 
 
-def stems(music, timeline, scenes, folder, level=1.):
+def stems(music, timeline, scenes, folder, level=1., *, impact_db=0.):
+    if not -12. <= impact_db <= 12. or (impact_db and not level):
+        raise ValueError("Use a landing trim between -12 and +12 dB with audible effects")
     first, end = scenes[0].start, scenes[-1].start+scenes[-1].n
     a = timeline["start_sample"] + first*FRAME
     b = timeline["start_sample"] + end*FRAME
     track = decode(music, a, b)
     if not 0 <= level <= 2 or np.max(np.abs(track)) < .001:
         raise ValueError("Check the score and effects gain")
-    effects, cues = prepare_effects(scenes)
+    landing = {}
+    effects, cues = prepare_effects(scenes, landing=landing)
     effects *= level
     track *= 10**(-2.6/20)
     # MapV2 starts singing almost immediately and reaches the natural tail of
     # the source. Keep its short edge envelopes clear of both phrases. Retain
     # the old handles for MapV1 and for isolated excerpts.
-    lead, tail = timeline.get("edge_fade_samples", (round(.22*RATE), round(1.84*RATE)))
-    for n, reverse in ((lead if first == 0 else round(.055*RATE), False),
-                       (tail if end == timeline["frames"] else round(.14*RATE), True)):
+    lead, release = timeline.get("edge_fade_samples", (round(.22*RATE), round(1.84*RATE)))
+    head = lead if first == 0 else round(.055*RATE)
+    tail = release if end == timeline["frames"] else round(.14*RATE)
+    for n, reverse in ((head, False), (tail, True)):
         if type(n) is not int or not 1 <= n < len(track):
             raise ValueError("Check the edge fades against the selected excerpt")
         envelope = np.sin(np.linspace(0, pi/2, n, dtype=np.float32))**2
@@ -165,12 +176,33 @@ def stems(music, timeline, scenes, folder, level=1.):
             part = stem[::-1] if reverse else stem
             part[:n] *= envelope[:, None]
     peak = max(float(np.max(abs(signal))) for signal in (track, track+effects, effects))
-    gain = min(1., 10**(-1.6/20)/peak)
+    gain = min(1., CEILING/peak)
     track *= gain
     effects *= gain
+    # Keep the original gain even when the owner changes the contact. Add only
+    # the difference from the three panned waveforms, never the overlapping air,
+    # falling snow or claw movement. This preserves the score sample for sample.
+    span = None
+    if impact_db:
+        if set(landing) != set(CONTACT):
+            raise ValueError("Include camera 05 to adjust the landing")
+        hit = landing["Near pad"][0]
+        stop = max(i+len(sound) for i, sound in landing.values())
+        if (landing["Rail"][0] != hit or landing["Far pad"][0] != hit+2*FRAME
+                or hit < head or stop > len(track)-tail):
+            raise ValueError("Check both grips and their distance from the edge fades")
+        span = [hit, stop]
+        change = (10**(impact_db/20)-1.) * level * gain
+        for i, sound in landing.values():
+            effects[i:i+len(sound)] += change*sound
     mixed = track+effects
+    if span:
+        window = slice(*span)
+        if max(float(np.max(np.abs(s[window]))) for s in (effects, mixed)) > CEILING+1e-6:
+            raise ValueError("Lower the landing trim to keep the original mix headroom")
     for name, signal in ((SCORE, track), (EFFECTS, effects), (COMBINED, mixed)):
         save(folder/name, signal)
     return dict(first_sample=a, last_sample_exclusive=b, sample_count=b-a, cues=cues,
                 mix_peak=float(np.max(abs(mixed))), gain=gain, foley_gain=level,
+                impact_db=impact_db, impact_samples=span,
                 foley_peak=float(np.max(abs(effects)))), mixed
