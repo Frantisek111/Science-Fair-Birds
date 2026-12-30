@@ -93,10 +93,65 @@ def _optics(scene, views, study):
     return result
 
 
+def _transects(scene, label):
+    """Which evaluated feathers face the camera at these positions on the print?"""
+    paths = {
+        "Head": [(x, y) for y in (675, 700, 725, 740)
+                 for x in (860, 894, 914, 923, 927, 931, 935, 941, 949, 964)],
+        "Sensor": [(x, y) for y in (450, 480, 497, 505, 514, 520, 525, 530)
+                   for x in (933, 943, 960, 977, 987)],
+        "Axis": [(x, y) for y in (450, 480, 497, 505, 514, 520, 525, 530, 540, 550)
+                 for x in (935, 946, 960, 974, 985)],
+    }
+    if label not in paths:
+        return []
+    rend = scene.render
+    w, h = rend.resolution_x, rend.resolution_y
+    graph = bpy.context.evaluated_depsgraph_get()
+    cam = scene.camera.evaluated_get(graph)
+    if ((w, h) != (1920, 804) or rend.resolution_percentage != 100
+            or rend.use_border or cam.data.type != "PERSP"):
+        raise ValueError("The reference transects need a full 1920 × 804 perspective gate")
+    projection = cam.calc_matrix_camera(graph, x=w, y=h, scale_x=rend.pixel_aspect_x,
+                                        scale_y=rend.pixel_aspect_y)
+    inverse = projection.inverted()
+    body = scene.objects["Thorax | Flight"].evaluated_get(graph).matrix_world.inverted()
+    camera = cam.matrix_world.normalized()
+    world_to_clip = projection @ camera.inverted()
+    near, far = cam.data.clip_start, cam.data.clip_end
+    rows = []
+    for x, y in paths[label]:
+        # A perspective ray through the centre of one pixel, before defocus.
+        point = inverse @ V(((x+.5)*2./w-1., 1.-(y+.5)*2./h, 0., 1.))
+        line = point.to_3d()/(-point.z)
+        start = camera @ (line*near)
+        direction = camera.to_3x3() @ line
+        hit, p, _, polygon, obj, _ = scene.ray_cast(
+            graph, start, direction.normalized(), distance=(far-near)*line.length)
+        row = dict(pixel=[x, y], object=None)
+        if hit:
+            clip = world_to_clip @ V((*p, 1.))
+            if clip.w <= 0.:
+                raise ValueError(f"Ray behind the gate at {label} {x} {y}")
+            px = .5*w*(1.+clip.x/clip.w)-.5
+            py = .5*h*(1.-clip.y/clip.w)-.5
+            error = max(abs(px-x), abs(py-y))
+            if not error < .1:
+                raise ValueError(f"Check ray projection at {label} {x} {y}")
+            row.update(object=obj.name, polygon=polygon, error_px=round(error, 5),
+                       body_mm=[round(v*1000., 4) for v in body @ p])
+        rows.append(row)
+    if not any(row["object"] for row in rows):
+        raise ValueError(f"All reference rays missed the bird at {label}")
+    return rows
+
+
 def run():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("home", "input", "out"):
         parser.add_argument("--"+name, type=Path, required=True)
+    parser.add_argument("--trace", action="store_true",
+                        help="Measure the shoulder at 411 or the stripe at 1068")
     flags = set(sys.argv[:sys.argv.index("--")])
     args = parser.parse_args(sys.argv[sys.argv.index("--")+1:])
     if (os.name != "nt" or bpy.app.version[:3] != (5, 1, 2) or not bpy.app.background
@@ -113,6 +168,8 @@ def run():
 
     study, project = develop._project(home, src)
     frame, kind = study["frame"], study["kind"]
+    if args.trace and (frame not in (411, 1068) or study["settings"]["width"] != 1920):
+        parser.error("--trace requires a 1920-wide 411 or 1068 study")
     if (frame not in POSES or POSES[frame][0] != kind or study["clock"] != CLOCK
             or study["component"] != "bird" or study["detail"] != "hero" or study["words"]
             or study["light"] != "neutral" or study["shutter"]
@@ -144,10 +201,12 @@ def run():
     for label, view in record.items():
         scene.camera = scene.objects[view["camera"]]
         scene.frame_set(view["frame"])
+        if args.trace and label in ("Head", "Sensor", "Axis"):
+            view["surfaces"] = _transects(scene, label)
         final = dest/(label+".png")
         pending = dest/"printing.png"
         scene.render.filepath = str(pending)
-        print("Printing", label, view, flush=True)
+        print("Printing", label, {k: v for k, v in view.items() if k != "surfaces"}, flush=True)
         start = perf_counter()
         if ("FINISHED" not in bpy.ops.render.render(write_still=True)
                 or not render.complete(pending, study["settings"])):
